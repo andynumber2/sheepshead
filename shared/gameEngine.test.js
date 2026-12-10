@@ -1772,50 +1772,50 @@ describe('bestVoidBury', () => {
 })
 
 describe('handScore', () => {
-  it('returns schwanzerPts × 4 for an all-trump-no-QC hand', () => {
-    // QH=3, QD=3, JS=2, JH=2, JD=2, 9D=1 → schwanzer 13 → 13*4 = 52
+  it('returns schwanzerPts × 4.4 for an all-trump-no-QC hand', () => {
+    // QH=3, QD=3, JS=2, JH=2, JD=2, 9D=1 → schwanzer 13 → 13*4.4 = 57.2
     // No QC, no fail aces, no fail tens
     const hand = [c('Q','H'), c('Q','D'), c('J','S'), c('J','H'), c('J','D'), c('9','D')]
-    expect(handScore(hand)).toBe(52)
+    expect(handScore(hand)).toBeCloseTo(57.2)
   })
 
-  it('adds 5 when QC is held', () => {
-    // QC=3, JS=2, JH=2, 7C=0, 8C=0, 9C=0 → schwanzer 7 → 7*4 = 28; +5 QC = 33
+  it('adds 2 when QC is held', () => {
+    // QC=3, JS=2, JH=2, 7C=0, 8C=0, 9C=0 → schwanzer 7 → 7*4.4 = 30.8; +2 QC = 32.8
     const hand = [c('Q','C'), c('J','S'), c('J','H'), c('7','C'), c('8','C'), c('9','C')]
-    expect(handScore(hand)).toBe(33)
+    expect(handScore(hand)).toBeCloseTo(32.8)
   })
 
-  it('adds 3 per non-trump ace', () => {
-    // QH=3, JH=2, AC=0, AH=0, 7S=0, 8S=0 → schwanzer 5 → 20; +3*2 fail aces = 26
+  it('adds 1.1 per non-trump ace', () => {
+    // QH=3, JH=2, AC=0, AH=0, 7S=0, 8S=0 → schwanzer 5 → 22; +1.1*2 fail aces = 24.2
     // No QC, no tens
     const hand = [c('Q','H'), c('J','H'), c('A','C'), c('A','H'), c('7','S'), c('8','S')]
-    expect(handScore(hand)).toBe(26)
+    expect(handScore(hand)).toBeCloseTo(24.2)
   })
 
-  it('adds 2 per non-trump ten', () => {
-    // QH=3, JH=2, 10C=0, 10H=0, 7S=0, 8S=0 → schwanzer 5 → 20; +2*2 fail tens = 24
+  it('adds 1 per non-trump ten', () => {
+    // QH=3, JH=2, 10C=0, 10H=0, 7S=0, 8S=0 → schwanzer 5 → 22; +1*2 fail tens = 24
     const hand = [c('Q','H'), c('J','H'), c('10','C'), c('10','H'), c('7','S'), c('8','S')]
-    expect(handScore(hand)).toBe(24)
+    expect(handScore(hand)).toBeCloseTo(24)
   })
 
   it('does not count A♦ or 10♦ as a fail ace/ten (they are trump)', () => {
     // AD and 10D are diamonds → trump. They contribute schwanzerPts=1 each (diamond pips)
     // but are NOT fail aces/tens.
-    // QH=3, JH=2, AD=1, 10D=1, 7S=0, 8S=0 → schwanzer 7 → 28; no QC, no fail A/10 → 28
+    // QH=3, JH=2, AD=1, 10D=1, 7S=0, 8S=0 → schwanzer 7 → 30.8; no QC, no fail A/10 → 30.8
     const hand = [c('Q','H'), c('J','H'), c('A','D'), c('10','D'), c('7','S'), c('8','S')]
-    expect(handScore(hand)).toBe(28)
+    expect(handScore(hand)).toBeCloseTo(30.8)
   })
 
   it('combines all terms', () => {
-    // QC=3, QS=3, JC=2, AC=0, AH=0, 10S=0 → schwanzer 8 → 32; +5 QC; +3*2 aces; +2*1 ten = 45
+    // QC=3, QS=3, JC=2, AC=0, AH=0, 10S=0 → schwanzer 8 → 35.2; +2 QC; +1.1*2 aces; +1*1 ten = 40.4
     const hand = [c('Q','C'), c('Q','S'), c('J','C'), c('A','C'), c('A','H'), c('10','S')]
-    expect(handScore(hand)).toBe(45)
+    expect(handScore(hand)).toBeCloseTo(40.4)
   })
 
   it('ignores hidden cards', () => {
-    // Only QC visible: schwanzer 3 → 12; +5 QC = 17
+    // Only QC visible: schwanzer 3 → 13.2; +2 QC = 15.2
     const hand = [c('Q','C'), { id: 'HIDDEN', hidden: true }, { id: 'HIDDEN', hidden: true }]
-    expect(handScore(hand)).toBe(17)
+    expect(handScore(hand)).toBeCloseTo(15.2)
   })
 })
 
@@ -1832,39 +1832,39 @@ describe('pickThreshold', () => {
 
 describe('decidePick', () => {
   it('picks a strong hand at seat 0', () => {
-    // QC=3, QS=3, JC=2, JS=2, AD=1, 10D=1 → schwanzer 12 → 48; +5 QC; trump 6 → score 53
+    // QC=3, QS=3, JC=2, JS=2, AD=1, 10D=1 → schwanzer 12 → 52.8; +2 QC; trump 6 → score 54.8
     // Threshold at pickIndex=0 = BASE (35). Picks.
     const hand = [c('Q','C'), c('Q','S'), c('J','C'), c('J','S'), c('A','D'), c('10','D')]
     expect(decidePick({ hands: { p1: hand }, pickIndex: 0 }, 'p1')).toBe(true)
   })
 
   it('passes a low-score hand at seat 0 (score below threshold, no veto)', () => {
-    // QH=3, JH=2, 9D=1, 7C, 8C, 9S → schwanzer 6 → 24; trump 3 (QH, JH, 9D); no QC, no fail A/10 → score 24.
-    // Threshold at pickIndex=0 = BASE=35 → 24 < 35 → pass. Trump count = 3 so veto does NOT fire.
+    // QH=3, JH=2, 9D=1, 7C, 8C, 9S → schwanzer 6 → 26.4; trump 3 (QH, JH, 9D); no QC, no fail A/10 → score 26.4.
+    // Threshold at pickIndex=0 = BASE=35 → 26.4 < 35 → pass. Trump count = 3 so veto does NOT fire.
     const hand = [c('Q','H'), c('J','H'), c('9','D'), c('7','C'), c('8','C'), c('9','S')]
     expect(decidePick({ hands: { p1: hand }, pickIndex: 0 }, 'p1')).toBe(false)
   })
 
-  it('hard veto: never picks with trumpCount ≤ 2 even if score is high', () => {
-    // QH=3, QD=3, AC=0, AH=0, AS=0, 10C(fail ten) → schwanzer 6 → 24; +3*3 aces +2*1 ten = 35
+  it('hard veto: never picks with trumpCount ≤ 2 even if score clears the threshold', () => {
+    // QH=3, QD=3, AC=0, AH=0, AS=0, 10C(fail ten) → schwanzer 6 → 26.4; +1.1*3 aces +1*1 ten = 30.7 ≥ 27 (last seat)
     // But trump count = 2 (QH, QD) → hard veto → false.
     const hand = [c('Q','H'), c('Q','D'), c('A','C'), c('A','H'), c('A','S'), c('10','C')]
-    expect(decidePick({ hands: { p1: hand }, pickIndex: 0 }, 'p1')).toBe(false)
+    expect(decidePick({ hands: { p1: hand }, pickIndex: 4 }, 'p1')).toBe(false)
   })
 
   it('position-aware: a marginal hand passes early-seat but picks late-seat', () => {
-    // Hand: QH=3, JH=2, JD=2, 9D=1, 7C, 8C → schwanzer 8 → score 32; trump 4 (QH, JH, JD, 9D); no QC, no fail A/10.
+    // Hand: QH=3, JH=2, 9D=1, 8D=1, 7C, 8C → schwanzer 7 → score 30.8; trump 4 (QH, JH, 9D, 8D); no QC, no fail A/10.
     // BASE=35, DISCOUNT=2.
-    // At pickIndex=0 (threshold 35): 32 < 35 → pass.
-    // At pickIndex=3 (threshold 35 - 3×2 = 29): 32 ≥ 29 → pick.
-    const hand = [c('Q','H'), c('J','H'), c('J','D'), c('9','D'), c('7','C'), c('8','C')]
+    // At pickIndex=0 (threshold 35): 30.8 < 35 → pass.
+    // At pickIndex=3 (threshold 35 - 3×2 = 29): 30.8 ≥ 29 → pick.
+    const hand = [c('Q','H'), c('J','H'), c('9','D'), c('8','D'), c('7','C'), c('8','C')]
     expect(decidePick({ hands: { p1: hand }, pickIndex: 0 }, 'p1')).toBe(false)
     expect(decidePick({ hands: { p1: hand }, pickIndex: 3 }, 'p1')).toBe(true)
   })
 
   it('defaults pickIndex to 0 when undefined', () => {
     // Same marginal hand as above; without pickIndex, behaves as seat 0 → pass.
-    const hand = [c('Q','H'), c('J','H'), c('J','D'), c('9','D'), c('7','C'), c('8','C')]
+    const hand = [c('Q','H'), c('J','H'), c('9','D'), c('8','D'), c('7','C'), c('8','C')]
     expect(decidePick({ hands: { p1: hand } }, 'p1')).toBe(false)
   })
 })
@@ -2256,10 +2256,10 @@ describe('decidePlay (botStrategy)', () => {
     expect(decidePlay(view, 'p3')).toBe('8S')
   })
 
-  it('partner with no trump leads called suit when previous trick had few trump', () => {
-    // p2 (partner, revealed) leads with no trump; last trick had 1 trump (≤3)
+  it('partner with no trump leads lowest non-called fail when previous trick had few trump', () => {
+    // p2 (partner, revealed) leads with no trump; last trick had 1 trump (trump count is irrelevant)
     // hand: 9♥ (called suit, 0pts), 10♣ (10pts), 7♠ (0pts)
-    // current code would lead 10♣ (highestValueCard); fix should lead 9♥ (called suit)
+    // partner never volunteers the called suit → 7♠, the lowest non-called fail
     const view = makeView({
       userId: 'p2',
       hand: [c('9','H'), c('10','C'), c('7','S')],
@@ -2273,7 +2273,7 @@ describe('decidePlay (botStrategy)', () => {
         { userId: 'p5', card: c('9','C') },
       ],
     })
-    expect(decidePlay(view, 'p2')).toBe('9H')
+    expect(decidePlay(view, 'p2')).toBe('7S')
   })
 
   it('partner with no trump leads lowest fail when previous trick had many trump', () => {
@@ -2899,13 +2899,13 @@ describe('decidePlay — opponent-team schmear guard (#121)', () => {
     expect(decidePlay(view, 'p4')).toBe('QC')
   })
 
-  it('opponent schmears when no takeover available', () => {
-    // Same trick; p4 has no trump. Fall back to schmear.
+  it('opponent does not schmear when teammate can be overtaken and no takeover available (#165)', () => {
+    // Same trick; p4 has no trump. Play lowest non-trump.
     // partnerRevealed=true in fixture; p4 is opponent. teammateWinning(p4):
     //   winner p3, p3 is not picker (p1) nor partner (p2) → teammate of p4 → true.
     //   threats = picker + partner still to play = 2.
-    //   teammateSafe = false AND no trump in hand → winningOpp=[] → takeover=null → schmear.
-    //   schmear nonTrump = [AS, 7C, 9S]. highestValueCard → AS (11pts).
+    //   teammateSafe = false AND no trump in hand → winningOpp=[] → takeover=null → no schmear.
+    //   Lowest non-trump of [AS, 7C, 9S] → 7C (0pts), keeping AS off a trick the picker team may win.
     const view = makeTrumpEfficiencyView({
       userId: 'p4', picker: 'p1', partner: 'p2',
       hand: [c('A','S'), c('7','C'), c('9','S')],
@@ -2913,7 +2913,7 @@ describe('decidePlay — opponent-team schmear guard (#121)', () => {
         { userId: 'p3', card: c('A','H') },
       ],
     })
-    expect(decidePlay(view, 'p4')).toBe('AS')
+    expect(decidePlay(view, 'p4')).toBe('7C')
   })
 })
 
