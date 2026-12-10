@@ -10,6 +10,7 @@ import GameLog from '../components/GameLog.jsx'
 import ScoreBoard from '../components/ScoreBoard.jsx'
 import GameOptionsPanel from '../components/GameOptionsPanel.jsx'
 import SettingsSummary from '../components/SettingsSummary.jsx'
+import { resolveLogNames } from '../lib/logNames.js'
 
 const SUIT_SYMBOLS = { C: '♣', D: '♦', H: '♥', S: '♠' }
 
@@ -27,20 +28,6 @@ function getRelativeSeats(players, myUserId) {
     topRight: get(3),
     right:    get(4),
   }
-}
-
-// ── Replace user IDs in log entries with player usernames ────────────────────
-// Only replace a numeric ID when it follows start-of-line, '(', ', ', or '! '
-// to avoid matching hand numbers ("Hand 1 complete") or multipliers ("×1").
-function resolveLogNames(entries, players) {
-  return entries.map(entry => {
-    let s = entry
-    for (const p of players) {
-      const uid = String(p.user_id)
-      s = s.replace(new RegExp(`(^|\\(|, |! )${uid}\\b`, 'gm'), `$1${p.username}`)
-    }
-    return s
-  })
 }
 
 // ── Current turn helper ───────────────────────────────────────────────────────
