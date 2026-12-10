@@ -1,5 +1,7 @@
 # Sheepshead
 
+[![Test](https://github.com/andynumber2/sheepshead/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/andynumber2/sheepshead/actions/workflows/test.yml)
+
 A web app for playing the card game Sheepshead, built on **Cloudflare Pages** with a React frontend and Cloudflare Workers Functions backend, backed by Cloudflare D1 (SQLite).
 
 ## Tech Stack
