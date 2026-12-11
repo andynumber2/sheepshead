@@ -29,6 +29,8 @@ export const api = {
     join:           (id)                            => request('POST',  `/games/${id}/join`),
     fillWithBots:   (id)                            => request('POST',  `/games/${id}/fill-with-bots`),
     leave:          (id)                            => request('POST',  `/games/${id}/leave`),
+    end:            (id)                            => request('POST',  `/games/${id}/end`),
+    makeAdmin:      (id, userId)                    => request('POST',  `/games/${id}/admin`, { user_id: userId }),
     action:         (id, type, payload, actAs)      => request('POST',  `/games/${id}/action`, { type, payload, ...(actAs ? { act_as: actAs } : {}) }),
     updateSettings: (id, settings)                  => request('PATCH', `/games/${id}/settings`, settings),
   },

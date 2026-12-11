@@ -105,6 +105,17 @@ export default function LobbyPage({ user, onNavigate, onLogout }) {
     }
   }
 
+  async function handleEnd(gameId) {
+    if (!window.confirm('End this game for everyone?')) return
+    setError(null)
+    try {
+      await api.games.end(gameId)
+      await loadGames()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
   return (
     <div className="lobby-container">
       {/* Header */}
@@ -248,6 +259,9 @@ export default function LobbyPage({ user, onNavigate, onLogout }) {
                 </small>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
+                {user.is_admin && (
+                  <button className="outline contrast" onClick={() => handleEnd(game.id)}>End</button>
+                )}
                 {game.is_member ? (
                   <>
                     <button onClick={() => onNavigate(`/game/${game.id}`)}>Rejoin</button>

@@ -7,6 +7,7 @@ import PlayerSeat from '../components/PlayerSeat.jsx'
 import TrickArea, { LastTrickArea } from '../components/TrickArea.jsx'
 import ActionPanel from '../components/ActionPanel.jsx'
 import GameLog from '../components/GameLog.jsx'
+import GameControls from '../components/GameControls.jsx'
 import ScoreBoard from '../components/ScoreBoard.jsx'
 import GameOptionsPanel from '../components/GameOptionsPanel.jsx'
 import SettingsSummary from '../components/SettingsSummary.jsx'
@@ -122,6 +123,10 @@ export default function GamePage({ gameId, user, onNavigate }) {
     const effectiveUserId = isActingForBot ? String(turnUserId) : myUserId
     if (String(turnUserId) !== effectiveUserId) return
 
+    // A stand-in bot is playing for me; the bot-play trigger handles it.
+    const me = gameData?.players?.find(p => String(p.user_id) === myUserId)
+    if (me?.stand_in) return
+
     // Are we in the last trick? Total cards remaining (across all hands +
     // any unplayed under card + the current trick) should equal pickOrder.length.
     const handsSum = Object.values(state.hands ?? {}).reduce((s, h) => s + (h?.length ?? 0), 0)
@@ -169,7 +174,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
     if (!turnUserId) return
 
     const currentPlayerData = players?.find(p => String(p.user_id) === turnUserId)
-    if (currentPlayerData?.bot_type !== 'play') return
+    if (currentPlayerData?.bot_type !== 'play' && !currentPlayerData?.stand_in) return
 
     const key = `${state.handNumber}:${turnUserId}:${state.tricks?.length ?? 0}:${state.currentTrick?.length ?? 0}`
     if (botPlayRef.current.key === key) return
@@ -271,6 +276,40 @@ export default function GamePage({ gameId, user, onNavigate }) {
     }
   }
 
+  async function runControl(fn) {
+    try {
+      await fn()
+      await refresh()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  async function handleControlAction(type, payload) {
+    await runControl(() => api.games.action(gameId, type, payload, null))
+  }
+
+  async function handleLeaveNow() {
+    if (!window.confirm('Leave now? A bot will finish this hand for you, and its result counts toward your score.')) return
+    setLeaving(true)
+    try {
+      await api.games.action(gameId, 'leave_now', {}, null)
+      onNavigate('/lobby')
+    } catch (e) {
+      setError(e.message)
+      setLeaving(false)
+    }
+  }
+
+  async function handleEndGame() {
+    if (!window.confirm("End this game for everyone? The current hand won't count.")) return
+    await runControl(() => api.games.end(gameId))
+  }
+
+  async function handleMakeAdmin(userId) {
+    await runControl(() => api.games.makeAdmin(gameId, userId))
+  }
+
   async function handleLeave() {
     if (!window.confirm('Leave this game?')) return
     setLeaving(true)
@@ -337,7 +376,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
     return (
       <div style={{ padding: 32, color: '#fff', maxWidth: 500, margin: '40px auto', textAlign: 'center' }}>
         <h2>Game Over</h2>
-        <p>This game has ended (a player left or the game was completed).</p>
+        <p>This game has ended.</p>
         <ScoreBoard players={players} />
         <button style={{ marginTop: 16 }} onClick={() => onNavigate('/lobby')}>Back to lobby</button>
       </div>
@@ -398,6 +437,9 @@ export default function GamePage({ gameId, user, onNavigate }) {
             <button className="secondary" onClick={handleFillWithBots}>
               Fill with Bots
             </button>
+          )}
+          {isGameAdmin && (
+            <button className="outline contrast" onClick={handleEndGame}>End game</button>
           )}
           <button className="outline" onClick={() => onNavigate('/lobby')}>
             Back to lobby
@@ -590,11 +632,18 @@ export default function GamePage({ gameId, user, onNavigate }) {
             onBotSuggestionChange={handleBotSuggestionChange}
           />
         </div>
-        <div style={{ marginTop: 'auto', width: '100%', display: 'flex', justifyContent: 'flex-end', paddingTop: 8 }}>
-          <button className="outline contrast" style={{ fontSize: '0.8rem' }}
-            onClick={handleLeave} aria-busy={leaving} disabled={leaving}>
-            Leave game
-          </button>
+        <div style={{ marginTop: 'auto', width: '100%', paddingTop: 8 }}>
+          <GameControls
+            players={players}
+            myUserId={myUserId}
+            isGameAdmin={isGameAdmin}
+            adminUserId={adminUserId}
+            busy={leaving}
+            onAction={handleControlAction}
+            onLeaveNow={handleLeaveNow}
+            onEndGame={handleEndGame}
+            onMakeAdmin={handleMakeAdmin}
+          />
         </div>
       </div>
 
