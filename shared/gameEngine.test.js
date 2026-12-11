@@ -1189,6 +1189,38 @@ describe('computeScores', () => {
       expect(scores.p5).toBe(4)
     })
   })
+
+  describe('picker team takes no tricks', () => {
+    const trickless = () => ['p3', 'p3', 'p4', 'p4', 'p5', 'p5'].map(w => makeTrick(w, []))
+
+    it('only the picker pays', () => {
+      expect(computeScores(baseState(trickless())))
+        .toEqual({ p1: -9, p2: 0, p3: 3, p4: 3, p5: 3 })
+    })
+
+    it('applies every multiplier to the picker', () => {
+      // schwarz 3 x doubler 2 x crack 2 x blitz 2 x DOB 2 = 48
+      const scores = computeScores(baseState(trickless(), {
+        doublerMultiplier: 2,
+        handCrackMultiplier: 2,
+        blitzes: [{ userId: 'p1', type: 'black' }],
+        double_on_bump: true,
+      }))
+      expect(scores).toEqual({ p1: -144, p2: 0, p3: 48, p4: 48, p5: 48 })
+    })
+
+    it('going alone is unchanged', () => {
+      expect(computeScores(baseState(trickless(), { goingAlone: true, partner: null })))
+        .toEqual({ p1: -12, p2: 3, p3: 3, p4: 3, p5: 3 })
+    })
+
+    it('partner still pays when the partner took a trick', () => {
+      const tricks = trickless()
+      tricks[0] = makeTrick('p2', [])
+      expect(computeScores(baseState(tricks)))
+        .toEqual({ p1: -4, p2: -2, p3: 2, p4: 2, p5: 2 })
+    })
+  })
 })
 
 describe('resolveLeaster', () => {
