@@ -67,11 +67,14 @@ export default function PlayerSeat({
             const faceUp = showFaceUp && !card.hidden
             const playable = playableIds?.includes(card.id)
             const suggested = suggestedIds?.includes(card.id)
+            let label = 'card'
+            if (faceUp) label = card.id
+            else if (card.isUnderCard) label = 'Under card'
             return (
               <img
                 key={i}
                 src={faceUp ? `/cards/${card.id}.png` : CARD_BACK_SRC}
-                alt={faceUp ? card.id : 'card'}
+                alt={label}
                 className={`mini-card${playable ? ' mini-card-playable' : ''}${suggested ? ' card-suggested' : ''}`}
                 onClick={playable ? () => onCardClick?.(card) : undefined}
               />

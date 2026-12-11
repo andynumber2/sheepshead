@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { replayActions } from './actionReplay.js'
 import { dealHand, pick, bury, pass, setupLeaster, awardLeasterBlind, playCard, currentPlayer } from './gameEngine.js'
 
+const c = (rank, suit) => ({ id: `${rank}${suit}`, rank, suit })
+
 describe('replayActions', () => {
   it('throws if no actions provided', () => {
     expect(() => replayActions([])).toThrow('no actions provided')
@@ -38,6 +40,10 @@ describe('replayActions', () => {
     const playerIds = ['1', '2', '3', '4', '5']
     const initial = dealHand(playerIds, 0, 1, 1)
     const pickerId = initial.pickOrder[0]
+
+    // Fixed cards: a random deal can give the picker fail aces or tens they may not bury.
+    initial.hands[pickerId] = [c('Q','C'), c('J','C'), c('K','D'), c('9','C'), c('8','C'), c('7','H')]
+    initial.blind = [c('9','H'), c('8','S')]
 
     // Direct engine path
     let direct = pick(initial, pickerId)

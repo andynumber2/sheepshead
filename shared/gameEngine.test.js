@@ -389,7 +389,11 @@ describe('pick / pass / blitz', () => {
 describe('bury', () => {
   function makeBuryingState() {
     const state = dealHand(['p1','p2','p3','p4','p5'], 0, 1, 1)
-    return pick(state, state.pickOrder[0])
+    // Fixed cards: a random deal can give the picker fail aces or tens they may not bury.
+    const picker = state.pickOrder[0]
+    state.hands[picker] = [c('Q','C'), c('J','C'), c('K','D'), c('9','C'), c('8','C'), c('7','H')]
+    state.blind = [c('9','H'), c('8','S')]
+    return pick(state, picker)
     // picker now has 8 cards; phase = 'burying'
   }
 
