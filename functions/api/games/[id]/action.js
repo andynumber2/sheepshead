@@ -4,10 +4,11 @@ import {
   crack, recrack,
   setupLeaster, awardLeasterBlind,
   resolveSchwanzer,
-  dealHand, currentPlayer,
+  currentPlayer, playerMarker,
 } from '../../../../shared/gameEngine.js'
 import { replayActions } from '../../../../shared/actionReplay.js'
-import { finishHand, processBotTurns } from '../../_botHelpers.js'
+import { finishHand, dealNextHand, processBotTurns } from '../../_botHelpers.js'
+import { loadSeats, isPlayingHuman } from '../../_seats.js'
 import { loadGameState, actionInsert, commitGame, ConflictError } from '../../_gameWrites.js'
 
 const MAX_TRIES = 3
@@ -17,6 +18,9 @@ const CONFLICT_MESSAGE = 'The game changed. Please try again.'
 const NEVER_RETRY = new Set(['rewind_play', 'rewind_trick'])
 // Requests that only advance a bot and are safe to drop if the turn moved on.
 const TURN_BASED = new Set(['bot_play', 'next_hand'])
+// Seat changes do not depend on which hand is in progress, so a retry re-applies
+// them to the fresh state instead of failing when the hand number moved on.
+const SEAT_ACTIONS = new Set(['leave_after_hand', 'leave_now', 'replace_with_bot', 'take_seat_back'])
 
 // Identifies "whose turn is it, in which hand". Two reads with the same key
 // mean no move was made between them.
@@ -90,7 +94,7 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
     // Someone else already moved the game on; nothing left for this request to do.
     return json({ ok: true })
   }
-  if (isRetry && !TURN_BASED.has(type) && state.handNumber !== firstRead.handNumber) {
+  if (isRetry && !TURN_BASED.has(type) && !SEAT_ACTIONS.has(type) && state.handNumber !== firstRead.handNumber) {
     return err(CONFLICT_MESSAGE, 409)
   }
 
@@ -139,32 +143,16 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
           statements.push(actionInsert(DB, gameId, handNumberBeforePass, 'schwanzer_score', null, JSON.stringify({ scores })))
           state = await finishHand(DB, gameId, state, statements)
         } else {
-          // Doublers — deal a new hand with doubled multiplier
+          // Doublers: redeal with a doubled multiplier (or pause if seats are leaving)
           const newMultiplier = state.doublerMultiplier * 2
-          const { results: players } = await DB.prepare(
-            'SELECT user_id FROM game_players WHERE game_id = ? ORDER BY seat'
-          ).bind(gameId).all()
-          const playerIds = players.map(p => String(p.user_id))
-          const nextDealer = (state.dealerSeat + 1) % 5
-          const nextHandNumber = state.handNumber + 1
-          const newState = dealHand(playerIds, nextDealer, nextHandNumber, newMultiplier)
-          newState.doublerMultiplier = newMultiplier
-          newState.reveal_partner = settings.reveal_partner
-          newState.double_on_bump = settings.double_on_bump
-          newState.log = [...state.log, ...newState.log, `Doubler! Stakes are now ×${newMultiplier}.`]
-
-          const { rewindHistory: _dNew, ...newStateToStore } = newState
           statements.push(
             DB.prepare("UPDATE hands SET variant = 'no_pick', completed_at = datetime('now') WHERE game_id = ? AND hand_number = ?").bind(gameId, handNumberBeforePass),
-            DB.prepare("UPDATE games SET settings_json = json_set(settings_json, '$.doubler_multiplier', ?), updated_at = datetime('now') WHERE id = ?").bind(newMultiplier, gameId),
-            DB.prepare('INSERT INTO hands (game_id, hand_number) VALUES (?, ?)').bind(gameId, nextHandNumber),
-            DB.prepare('INSERT INTO hand_actions (game_id, hand_number, seq, type, user_id, payload_json) VALUES (?, ?, 0, ?, NULL, ?)').bind(gameId, nextHandNumber, 'deal', JSON.stringify(newStateToStore)),
-            DB.prepare(
-              `INSERT INTO hand_players (game_id, hand_number, seat, user_id)
-               SELECT ?, ?, seat, user_id FROM game_players WHERE game_id = ?`
-            ).bind(gameId, nextHandNumber, gameId),
           )
-          state = newState
+          state = await dealNextHand(
+            DB, gameId, state,
+            { multiplier: newMultiplier, extraLog: [`Doubler! Stakes are now ×${newMultiplier}.`] },
+            statements
+          )
         }
       }
       break
@@ -282,11 +270,39 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       break
     }
 
+    case 'leave_after_hand': {
+      const on = !!payload?.on
+      const targetId = payload?.user_id === undefined || payload?.user_id === null
+        ? String(user.user_id)
+        : String(payload.user_id)
+      const seats = await loadSeats(DB, gameId)
+      const caller = seats.find(seat => seat.user_id === String(user.user_id))
+      if (!caller || !isPlayingHuman(caller)) return err('Only a seated player can do this.', 403)
+      const target = seats.find(seat => seat.user_id === targetId)
+      if (!target) return err('That player is not in this game.', 400)
+      if (targetId !== String(user.user_id)) {
+        if (String(game.admin_user_id) !== String(user.user_id)) return err('Only the game admin can do this.', 403)
+        if (!target.is_bot) return err('Only a bot can be set to leave by someone else.', 403)
+      }
+      if (target.leave_after_hand === on) break
+      statements.push(
+        DB.prepare('UPDATE game_players SET leave_after_hand = ? WHERE game_id = ? AND user_id = ?')
+          .bind(on ? 1 : 0, gameId, Number(targetId))
+      )
+      const line = on
+        ? `${playerMarker(targetId)} will leave the game after this hand.`
+        : `${playerMarker(targetId)} will stay in the game.`
+      state = { ...state, log: [...state.log, line] }
+      break
+    }
+
     default:
       return err(`Unknown action type: ${type}`)
   }
 
-  if ((type !== 'play_card' && type !== 'rewind_play' && type !== 'rewind_trick') || state.phase !== 'playing') {
+  const skipsBots = type === 'play_card' || type === 'rewind_play' || type === 'rewind_trick'
+  // Seat changes never advance a bot.
+  if (!SEAT_ACTIONS.has(type) && (!skipsBots || state.phase !== 'playing')) {
     state = await processBotTurns(state, gameId, DB, game, statements, { allowTrick1Lead: type === 'bot_play' })
   }
 

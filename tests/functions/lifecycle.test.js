@@ -1,5 +1,9 @@
 import { describe, test, expect, beforeEach, afterEach } from 'vitest'
-import { createTestDb, createHuman, seedHumanGame, callHandler } from './helpers.js'
+import {
+  createTestDb, createHuman, seedHumanGame, callHandler, post, count, driveUntil, pauseAfterStateRead,
+} from './helpers.js'
+import { playerMarker, pass } from '../../shared/gameEngine.js'
+import { getNextActor } from '../../functions/api/_botHelpers.js'
 import { onRequestPost as fillWithBots } from '../../functions/api/games/[id]/fill-with-bots.js'
 import { onRequestPost as joinPost } from '../../functions/api/games/[id]/join.js'
 
@@ -120,5 +124,156 @@ describe('starting and resuming games', () => {
     await callHandler(joinPost, DB, gameId, { cookie: joiner.cookie })
     const row = await DB.prepare("SELECT (strftime('%s','now') - strftime('%s', updated_at)) AS age FROM games WHERE id = ?").bind(gameId).first()
     expect(row.age).toBeLessThan(5)
+  })
+})
+
+describe('leaving after this hand', () => {
+  const handsDone = gameId => count(DB, 'SELECT COUNT(*) AS n FROM hands WHERE game_id = ? AND completed_at IS NOT NULL', gameId)
+  const setLeave = (gameId, human, on, extra = {}) =>
+    post(DB, gameId, { type: 'leave_after_hand', payload: { on, ...extra } }, human.cookie)
+  const status = async gameId => (await DB.prepare('SELECT status FROM games WHERE id = ?').bind(gameId).first()).status
+  const seatRow = (gameId, userId) =>
+    DB.prepare('SELECT * FROM game_players WHERE game_id = ? AND user_id = ?').bind(gameId, userId).first()
+
+  test('toggling on then off adds two log lines and changes nothing at hand end', async () => {
+    const { gameId, humans } = await seedHumanGame(DB)
+    await setLeave(gameId, humans[1], true)
+    await setLeave(gameId, humans[1], false)
+    const { state } = await readState(gameId)
+    expect(state.log.slice(-2)).toEqual([
+      `${playerMarker(humans[1].userId)} will leave the game after this hand.`,
+      `${playerMarker(humans[1].userId)} will stay in the game.`,
+    ])
+    await driveUntil(DB, gameId, humans, async () => (await handsDone(gameId)) >= 1)
+    expect(await status(gameId)).toBe('active')
+  })
+
+  test('setting the value it already has is a no-op with no log line', async () => {
+    const { gameId, humans } = await seedHumanGame(DB)
+    const before = (await readState(gameId)).state.log.length
+    const res = await setLeave(gameId, humans[1], false)
+    expect(res.status).toBe(200)
+    expect((await readState(gameId)).state.log.length).toBe(before)
+  })
+
+  test('a human set to leave is removed at hand end and the game pauses', async () => {
+    const { gameId, humans } = await seedHumanGame(DB)
+    await setLeave(gameId, humans[1], true)
+    await driveUntil(DB, gameId, humans, async () => (await handsDone(gameId)) >= 1)
+    expect(await status(gameId)).toBe('waiting')
+    expect(await seatRow(gameId, humans[1].userId)).toBeNull()
+    expect(await count(DB, 'SELECT COUNT(*) AS n FROM game_players WHERE game_id = ?', gameId)).toBe(4)
+    const { state } = await readState(gameId)
+    expect(state.phase).toBe('paused')
+    expect(await count(DB, 'SELECT COUNT(*) AS n FROM score_events WHERE game_id = ? AND user_id = ? AND hand_number = 1', gameId, humans[1].userId)).toBe(1)
+  })
+
+  test('the admin set to leave hands the role to the other human at hand end', async () => {
+    const { gameId, humans } = await seedHumanGame(DB)
+    await setLeave(gameId, humans[0], true)
+    await driveUntil(DB, gameId, humans, async () => (await handsDone(gameId)) >= 1)
+    const game = await DB.prepare('SELECT admin_user_id FROM games WHERE id = ?').bind(gameId).first()
+    expect(game.admin_user_id).toBe(humans[1].userId)
+  })
+
+  test('the last human set to leave ends the game at hand end', async () => {
+    const { gameId, humans } = await seedHumanGame(DB, { humans: 1 })
+    await setLeave(gameId, humans[0], true)
+    await driveUntil(DB, gameId, humans, async () => (await handsDone(gameId)) >= 1)
+    expect(await status(gameId)).toBe('complete')
+  })
+
+  test('the admin can set a bot to leave; others cannot', async () => {
+    const { gameId, humans } = await seedHumanGame(DB)
+    const bot = await DB.prepare(
+      'SELECT gp.user_id FROM game_players gp JOIN users u ON u.id = gp.user_id WHERE gp.game_id = ? AND u.is_bot = 1 LIMIT 1'
+    ).bind(gameId).first()
+    const denied = await setLeave(gameId, humans[1], true, { user_id: bot.user_id })
+    expect(denied.status).toBe(403)
+    const allowed = await setLeave(gameId, humans[0], true, { user_id: bot.user_id })
+    expect(allowed.status).toBe(200)
+    await driveUntil(DB, gameId, humans, async () => (await handsDone(gameId)) >= 1)
+    expect(await status(gameId)).toBe('waiting')
+    expect(await seatRow(gameId, bot.user_id)).toBeNull()
+  })
+
+  test('a doubler redeal pauses the game and keeps the doubled stake', async () => {
+    const { gameId, humans } = await seedHumanGame(DB, { noPickVariant: 'doublers' })
+    // humans[0] is the dealer (seat 0) and picks last; the four before them pass.
+    let { state } = await readState(gameId)
+    for (let i = 0; i < 4; i++) state = pass(state, state.pickOrder[state.pickIndex])
+    await DB.prepare('UPDATE game_state SET state_json = ? WHERE game_id = ?')
+      .bind(JSON.stringify(state), gameId).run()
+    expect(getNextActor(state)).toBe(String(humans[0].userId))
+
+    await setLeave(gameId, humans[1], true)
+    const res = await post(DB, gameId, { type: 'pass' }, humans[0].cookie)
+    expect(res.status).toBe(200)
+
+    const hand = await DB.prepare('SELECT variant FROM hands WHERE game_id = ? AND hand_number = 1').bind(gameId).first()
+    expect(hand.variant).toBe('no_pick')
+    expect(await status(gameId)).toBe('waiting')
+    const game = await DB.prepare('SELECT settings_json FROM games WHERE id = ?').bind(gameId).first()
+    expect(JSON.parse(game.settings_json).doubler_multiplier).toBe(2)
+    expect(await seatRow(gameId, humans[1].userId)).toBeNull()
+    expect((await readState(gameId)).state.phase).toBe('paused')
+
+    const fill = await callHandler(fillWithBots, DB, gameId, { cookie: humans[0].cookie })
+    expect(fill.status).toBe(200)
+    const after = (await readState(gameId)).state
+    expect(after.doublerMultiplier).toBe(2)
+    expect(after.handNumber).toBe(2)
+  })
+
+  // Plays hand 1 until one card remains and that card belongs to a bot.
+  async function seedOneCardLeft() {
+    for (let attempt = 0; attempt < 25; attempt++) {
+      const game = await seedHumanGame(DB)
+      const playsDone = () => count(
+        DB, "SELECT COUNT(*) AS n FROM hand_actions WHERE game_id = ? AND hand_number = 1 AND type = 'play_card'", game.gameId
+      )
+      let usable = false
+      try {
+        await driveUntil(DB, game.gameId, game.humans, async () => (await playsDone()) >= 29)
+        const { state } = await readState(game.gameId)
+        usable = !game.humans.some(h => String(h.userId) === getNextActor(state))
+      } catch (e) {
+        if (!/no legal cards to play/.test(e.message)) throw e
+      }
+      if (usable) return game
+      await DB.prepare("UPDATE games SET status = 'complete' WHERE id = ?").bind(game.gameId).run()
+    }
+    throw new Error('seedOneCardLeft: no usable deal found')
+  }
+
+  test('toggle commits first, then the hand-ending card: player removed at this hand end', async () => {
+    const { gameId, humans } = await seedOneCardLeft()
+    const paused = pauseAfterStateRead(DB)
+    const lastCard = post(paused.DB, gameId, { type: 'bot_play' }, humans[0].cookie)
+    await paused.reached
+    const toggle = await setLeave(gameId, humans[1], true)
+    paused.release()
+    const card = await lastCard
+    expect(toggle.status).toBe(200)
+    expect(card.status).toBe(200)
+    expect(await seatRow(gameId, humans[1].userId)).toBeNull()
+    expect(await status(gameId)).toBe('waiting')
+  })
+
+  test('hand-ending card commits first, then the toggle: applied to the next hand, not dropped', async () => {
+    const { gameId, humans } = await seedOneCardLeft()
+    const paused = pauseAfterStateRead(DB)
+    const pendingToggle = post(paused.DB, gameId, { type: 'leave_after_hand', payload: { on: true } }, humans[1].cookie)
+    await paused.reached
+    const card = await post(DB, gameId, { type: 'bot_play' }, humans[0].cookie)
+    paused.release()
+    const toggled = await pendingToggle
+    expect(card.status).toBe(200)
+    expect(toggled.status).toBe(200)
+    expect(await status(gameId)).toBe('active')
+    const { state } = await readState(gameId)
+    expect(state.handNumber).toBe(2)
+    expect((await seatRow(gameId, humans[1].userId)).leave_after_hand).toBe(1)
+    expect(state.log).toContain(`${playerMarker(humans[1].userId)} will leave the game after this hand.`)
   })
 })

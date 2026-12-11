@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { onRequestPost as actionHandler } from '../../functions/api/games/[id]/action.js'
 import { onRequestPost as fillWithBots } from '../../functions/api/games/[id]/fill-with-bots.js'
 import { onRequestGet as gameGet } from '../../functions/api/games/[id]/index.js'
+import { getNextActor, applyBotDecision } from '../../functions/api/_botHelpers.js'
+import { getPlayerView } from '../../shared/gameEngine.js'
 
 // Splits a migration file into single statements. Comment lines are dropped
 // first so that a semicolon inside a comment cannot split a statement.
@@ -261,4 +263,31 @@ export async function readState(DB, gameId) {
     'SELECT state_json, version FROM game_state WHERE game_id = ?'
   ).bind(gameId).first()
   return { state: JSON.parse(row.state_json), version: row.version }
+}
+
+// Plays a game forward until `done()` is true. Human actors act with the bot
+// strategy's decision (posted with their own cookie); bot cards are driven with
+// bot_play as humans[0]. Stops quietly if the game is no longer active.
+export async function driveUntil(DB, gameId, humans, done, maxSteps = 400) {
+  for (let step = 0; step < maxSteps; step++) {
+    if (await done()) return
+    const game = await DB.prepare('SELECT status FROM games WHERE id = ?').bind(gameId).first()
+    if (game.status !== 'active') return
+    const { state } = await readState(DB, gameId)
+    const actor = getNextActor(state)
+    const human = humans.find(h => String(h.userId) === actor)
+    let body = null
+    let cookie = humans[0].cookie
+    if (human) {
+      const { actionType, payload } = applyBotDecision(state, actor, getPlayerView(state, actor))
+      body = { type: actionType, payload }
+      cookie = human.cookie
+    } else if (state.phase === 'playing') {
+      body = { type: 'bot_play' }
+    }
+    if (!body) throw new Error(`driveUntil: nothing to do in phase ${state.phase}`)
+    const res = await post(DB, gameId, body, cookie)
+    if (res.status !== 200) throw new Error(`driveUntil: ${body.type} returned ${res.status}: ${await res.text()}`)
+  }
+  throw new Error('driveUntil: ran out of steps')
 }
