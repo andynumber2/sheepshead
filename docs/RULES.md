@@ -82,6 +82,7 @@ The player left of the dealer leads the first trick. Players must follow suit if
 - The under card has no trick-taking power (it cannot win a trick).
 - The picker must play the under card when the called suit is led.
 - The picker may also lead with the under card (this declares the called suit as the led suit).
+- If the under card is the only card the picker has left, they may play it no matter which suit was led.
 
 **Crack / Recrack**
 

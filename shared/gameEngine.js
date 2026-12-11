@@ -561,7 +561,7 @@ export function getCalledCardId(state) {
 }
 
 // Returns the legal cards a player can play given the current game state.
-// Mirrors getLegalCardIds in the frontend — these rules must stay in sync.
+// The frontend calls this too, so the rules live only here.
 export function getLegalCards(state, userId) {
   const hand = state.hands[userId] ?? []
   const {
@@ -589,8 +589,9 @@ export function getLegalCards(state, userId) {
   const first = currentTrick[0]
   const ledSuit = first.declaredSuit ?? effectiveSuit(first.card)
 
-  // Picker with under card must play it when called suit is led
-  if (userId === picker && hasUnderCard && ledSuit === calledSuit) {
+  // Picker with under card must play it when called suit is led, or when it is
+  // the only card they have left
+  if (hasUnderCard && (ledSuit === calledSuit || handCards.length === 0)) {
     return [{ id: UNDER_CARD_ID, isUnderCard: true }]
   }
 

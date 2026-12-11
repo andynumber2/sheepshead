@@ -3443,4 +3443,51 @@ describe('getLegalCards', () => {
     })
     expect(getLegalCards(state, 'p1').map(c => c.id)).toEqual(['KC'])
   })
+
+  // Trick 6 of the example hand in issue #226: the picker (p5) called the Ace of
+  // Clubs under, Clubs were never led, and only the under card is left.
+  const stuckState = () => lcs({
+    phase: 'playing',
+    pickOrder: ['p1', 'p2', 'p3', 'p4', 'p5'],
+    currentLeader: 'p2',
+    picker: 'p5',
+    partner: 'p3',
+    goingAlone: false,
+    calledSuit: 'C',
+    calledAce: { aceId: 'AC', suit: 'C', under: true },
+    underCard: { id: '7D', suit: 'D', rank: '7', ownerId: 'p5', played: false },
+    hands: { p1: [c('8','H')], p2: [], p3: [], p4: [], p5: [] },
+    currentTrick: [
+      { userId: 'p2', card: c('7','H') },
+      { userId: 'p3', card: c('A','C') },
+      { userId: 'p4', card: c('9','S') },
+    ],
+    tricks: ['p5', 'p5', 'p2', 'p5', 'p2'].map(winner => ({ leader: winner, plays: [], winner })),
+    lastTrick: [],
+    blind: [],
+    buried: [],
+    blitzes: [],
+    log: [],
+    doublerMultiplier: 1,
+    handCrackMultiplier: 1,
+  })
+
+  it('following: under card is legal when it is the only card the picker has left', () => {
+    expect(getLegalCards(stuckState(), 'p5').map(x => x.id)).toEqual(['UNDER_CARD'])
+  })
+
+  it('bot picker finishes the hand when only the under card is left', () => {
+    const state = stuckState()
+    const cardId = decidePlay(getPlayerView(state, 'p5'), 'p5')
+    expect(cardId).toBe('UNDER_CARD')
+    const done = playCard(playCard(state, 'p5', cardId), 'p1', '8H')
+    expect(done.phase).toBe('scoring')
+  })
+
+  it('following: under card is not legal while the picker holds another card', () => {
+    const state = stuckState()
+    state.hands.p5 = [c('8','S')]
+    expect(getLegalCards(state, 'p5').map(x => x.id)).toEqual(['8S'])
+    expect(() => playCard(state, 'p5', 'UNDER_CARD')).toThrow('Under card can only be played')
+  })
 })
