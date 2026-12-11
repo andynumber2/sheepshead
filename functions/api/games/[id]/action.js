@@ -8,7 +8,7 @@ import {
 } from '../../../../shared/gameEngine.js'
 import { replayActions } from '../../../../shared/actionReplay.js'
 import { finishHand, dealNextHand, processBotTurns } from '../../_botHelpers.js'
-import { loadSeats, isPlayingHuman, isBotDriven, reassignAdminStatement, endGameStatement } from '../../_seats.js'
+import { loadSeats, isPlayingHuman, isBotDriven, reassignAdminStatement, endGameStatement, replaceableUserIds } from '../../_seats.js'
 import { loadGameState, actionInsert, commitGame, ConflictError } from '../../_gameWrites.js'
 
 const MAX_TRIES = 3
@@ -319,13 +319,57 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       break
     }
 
+    case 'replace_with_bot': {
+      const callerId = String(user.user_id)
+      const targetId = String(payload?.user_id)
+      const seats = await loadSeats(DB, gameId)
+      const caller = seats.find(seat => seat.user_id === callerId)
+      if (!caller || !isPlayingHuman(caller)) return err('Only a seated player can do this.', 403)
+      if (targetId === callerId) return err('You cannot replace yourself.', 400)
+      const replaceable = await replaceableUserIds(DB, gameId, state)
+      if (!replaceable.has(targetId)) return err('That player cannot be replaced right now.', 400)
+      const overrides = new Map([[targetId, { stand_in: 'replaced', leave_after_hand: false }]])
+      statements.push(
+        DB.prepare("UPDATE game_players SET stand_in = 'replaced', leave_after_hand = 0 WHERE game_id = ? AND user_id = ?")
+          .bind(gameId, Number(targetId))
+      )
+      state = { ...state, log: [...state.log, `${playerMarker(targetId)} was replaced by a bot.`] }
+      statements.push(reassignAdminStatement(DB, gameId))
+      seatOverridesForBots = overrides
+      const remaining = (await loadSeats(DB, gameId, overrides)).filter(isPlayingHuman)
+      if (remaining.length === 0) {
+        statements.push(endGameStatement(DB, gameId))
+        gameEnded = true
+      }
+      break
+    }
+
+    case 'take_seat_back': {
+      const callerId = String(user.user_id)
+      if (playerRow.stand_in !== 'replaced') return err('You have no replaced seat to take back.', 400)
+      const other = await DB.prepare(
+        `SELECT 1 AS found FROM game_players gp
+         JOIN games g ON g.id = gp.game_id
+         WHERE gp.user_id = ? AND gp.game_id != ? AND g.status IN ('waiting', 'active') AND gp.stand_in IS NULL`
+      ).bind(user.user_id, gameId).first()
+      if (other) return err('You are already in another game.', 409)
+      statements.push(
+        DB.prepare("UPDATE game_players SET stand_in = NULL, last_seen_at = datetime('now') WHERE game_id = ? AND user_id = ?")
+          .bind(gameId, user.user_id)
+      )
+      state = { ...state, log: [...state.log, `${playerMarker(callerId)} is back.`] }
+      seatOverridesForBots = new Map([[callerId, { stand_in: null }]])
+      break
+    }
+
     default:
       return err(`Unknown action type: ${type}`)
   }
 
   const skipsBots = type === 'play_card' || type === 'rewind_play' || type === 'rewind_trick'
-  // Seat changes never advance a bot, except leave_now: the leaver's seat may be the next actor.
-  const advancesBots = !SEAT_ACTIONS.has(type) || (type === 'leave_now' && !gameEnded)
+  // Seat changes never advance a bot, except those that hand a seat to a bot or take it back.
+  const seatAdvancesBots = type === 'leave_now' || type === 'replace_with_bot' || type === 'take_seat_back'
+  const advancesBots = !SEAT_ACTIONS.has(type) || (seatAdvancesBots && !gameEnded)
   if (advancesBots && (!skipsBots || state.phase !== 'playing')) {
     state = await processBotTurns(state, gameId, DB, game, statements, {
       allowTrick1Lead: type === 'bot_play',

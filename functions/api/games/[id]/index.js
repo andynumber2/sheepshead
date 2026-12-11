@@ -1,5 +1,6 @@
 import { json, err, requireUser, getDayScoreRange, getScoreTimezone, AuthError } from '../../_helpers.js'
 import { getPlayerView } from '../../../../shared/gameEngine.js'
+import { touchPresenceStatement, replaceableUserIds, loadSeats, isPlayingHuman } from '../../_seats.js'
 
 export async function onRequestGet({ request, env, params }) {
   try {
@@ -18,8 +19,11 @@ export async function onRequestGet({ request, env, params }) {
       double_on_bump: !!rawSettings.double_on_bump,
     }
 
+    // Polling counts as presence for a seated caller (written at most every 30 seconds).
+    await touchPresenceStatement(env.DB, gameId, user.user_id).run()
+
     const { results: players } = await env.DB.prepare(
-      `SELECT gp.seat, gp.user_id, u.username, u.is_bot, u.bot_type
+      `SELECT gp.seat, gp.user_id, gp.stand_in, gp.leave_after_hand, u.username, u.is_bot, u.bot_type
        FROM game_players gp
        JOIN users u ON u.id = gp.user_id
        WHERE gp.game_id = ?
@@ -51,8 +55,25 @@ export async function onRequestGet({ request, env, params }) {
 
     const adminUserId = game.admin_user_id
 
+    let replaceable = new Set()
+    let callerCanReplace = false
+    let loadedState = null
+    if (game.status === 'active') {
+      const stateRow = await env.DB.prepare(
+        'SELECT state_json FROM game_state WHERE game_id = ?'
+      ).bind(gameId).first()
+      if (stateRow) loadedState = JSON.parse(stateRow.state_json)
+      const seats = await loadSeats(env.DB, gameId)
+      const callerSeat = seats.find(seat => seat.user_id === String(user.user_id))
+      callerCanReplace = !!callerSeat && isPlayingHuman(callerSeat)
+      if (callerCanReplace) replaceable = await replaceableUserIds(env.DB, gameId, loadedState)
+    }
+
     const playersWithScores = players.map(p => ({
       ...p,
+      stand_in:         p.stand_in ?? null,
+      leave_after_hand: !!p.leave_after_hand,
+      can_be_replaced:  callerCanReplace && p.user_id !== user.user_id && replaceable.has(String(p.user_id)),
       score:          scoreMap[p.user_id]?.game_score  ?? 0,
       day_score:      scoreMap[p.user_id]?.day_score    ?? 0,
       lifetime_score: lifetimeMap[p.user_id]            ?? 0,
@@ -61,12 +82,8 @@ export async function onRequestGet({ request, env, params }) {
 
     let stateView = null
     if (game.status === 'active') {
-      const stateRow = await env.DB.prepare(
-        'SELECT state_json FROM game_state WHERE game_id = ?'
-      ).bind(gameId).first()
-
-      if (stateRow) {
-        const state = JSON.parse(stateRow.state_json)
+      if (loadedState) {
+        const state = loadedState
         const userId = String(user.user_id)
         const isTestModeAdmin = settings.is_test_mode && user.is_admin
         stateView = isTestModeAdmin ? state : getPlayerView(state, userId)

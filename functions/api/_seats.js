@@ -1,4 +1,5 @@
 // Seat helpers shared by the leave, presence, and action handlers.
+import { getNextActor } from './_botHelpers.js'
 
 // Reads the seats of a game. seatOverrides is a Map<string userId, { stand_in?, leave_after_hand? }>
 // applied over the stored rows, so a request can see changes it has queued but not committed.
@@ -58,4 +59,38 @@ export function endGameStatement(DB, gameId) {
   return DB.prepare(
     "UPDATE games SET status = 'complete', updated_at = datetime('now') WHERE id = ?"
   ).bind(gameId)
+}
+
+// Records that a seated human is polling. Writes at most every 30 seconds per seat.
+export function touchPresenceStatement(DB, gameId, userId) {
+  return DB.prepare(
+    `UPDATE game_players SET last_seen_at = datetime('now')
+     WHERE game_id = ? AND user_id = ?
+       AND (last_seen_at IS NULL OR last_seen_at < datetime('now', '-30 seconds'))`
+  ).bind(gameId, userId)
+}
+
+// Seated playing humans another player may replace with a bot: absent for 2 minutes,
+// or on turn with no hand action for 60 seconds. Time is compared in SQL.
+export async function replaceableUserIds(DB, gameId, state) {
+  const { results: absent } = await DB.prepare(
+    `SELECT gp.user_id FROM game_players gp
+     JOIN users u ON u.id = gp.user_id
+     WHERE gp.game_id = ? AND u.is_bot = 0 AND gp.stand_in IS NULL
+       AND gp.last_seen_at IS NOT NULL AND gp.last_seen_at < datetime('now', '-2 minutes')`
+  ).bind(gameId).all()
+  const ids = new Set(absent.map(row => String(row.user_id)))
+
+  const actor = state ? getNextActor(state) : null
+  if (actor) {
+    const idle = await DB.prepare(
+      `SELECT 1 AS idle FROM game_players gp
+       JOIN users u ON u.id = gp.user_id
+       WHERE gp.game_id = ?1 AND gp.user_id = ?2 AND u.is_bot = 0 AND gp.stand_in IS NULL
+         AND (SELECT MAX(created_at) FROM hand_actions WHERE game_id = ?1 AND hand_number = ?3)
+             < datetime('now', '-60 seconds')`
+    ).bind(gameId, Number(actor), state.handNumber).first()
+    if (idle) ids.add(String(actor))
+  }
+  return ids
 }
