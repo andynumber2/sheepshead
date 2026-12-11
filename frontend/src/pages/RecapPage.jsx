@@ -35,12 +35,23 @@ export default function RecapPage({ gameId, handNumber, onNavigate }) {
         <div className="sub">Game #{digest.gameId}{dateStr && ` · played ${dateStr}`}</div>
       </div>
       <MetaStrip digest={digest} />
+      {digest.variant === 'no_pick' && (
+        <p className="recap-no-pick">Everyone passed. Stakes doubled for the next hand.</p>
+      )}
+      {digest.variant !== 'no_pick' && <RecapBody digest={digest} onCardClick={onCardClick} />}
+    </div>
+  )
+}
+
+function RecapBody({ digest, onCardClick }) {
+  return (
+    <>
       <BlindStrip blind={digest.blind} pickerBuried={digest.pickerBuried} />
       <TrickTable digest={digest} onCardClick={onCardClick} />
       <div className="recap-legend">
         <span>Green outline = trick winner · Yellow outline = led the trick · Click a card to open the step-by-step replay at that point</span>
       </div>
       <ScoresList digest={digest} />
-    </div>
+    </>
   )
 }

@@ -40,7 +40,7 @@ export async function onRequestGet({ request, env, params }) {
     const scoreEventsByUser = {}
     for (const r of scoreRows) scoreEventsByUser[String(r.user_id)] = r.delta
 
-    const digest = buildHandDigest(actions, players, scoreEventsByUser)
+    const digest = buildHandDigest(actions, players, scoreEventsByUser, hand.variant)
     digest.gameId = gameId
     digest.startedAt = hand.started_at
     digest.completedAt = hand.completed_at

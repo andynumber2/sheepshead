@@ -7,9 +7,10 @@ import { cardPoints } from './gameEngine.js'
  * @param {Array} actions - hand_actions rows ordered by seq, first row must be type='deal'
  * @param {Array} players - [{ userId, username, seat, isBot }] all 5 seats
  * @param {Object} scoreEventsByUser - { [userId]: scoreDelta }
+ * @param {string|null} [storedVariant] - hands.variant; detection runs only when null or undefined
  * @returns {Object} digest - see spec for shape
  */
-export function buildHandDigest(actions, players, scoreEventsByUser) {
+export function buildHandDigest(actions, players, scoreEventsByUser, storedVariant) {
   if (actions.length === 0) throw new Error('buildHandDigest: no actions')
   const finalState = replayActions(actions)
 
@@ -20,7 +21,7 @@ export function buildHandDigest(actions, players, scoreEventsByUser) {
   }
   const initialBlind = dealPayload.blind.map(c => c.id)
 
-  const variant = detectVariant(actions, finalState)
+  const variant = storedVariant ?? detectVariant(actions, finalState)
 
   // Primary path: the bury action's cardIds is the production source of truth.
   // Fallback reads finalState.buried for synthetic state-only fixtures that skip
