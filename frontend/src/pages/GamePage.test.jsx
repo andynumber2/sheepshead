@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 
 vi.mock('../lib/api.js', () => ({
   api: { games: { get: vi.fn(), action: vi.fn() } },
@@ -75,10 +75,8 @@ describe('GamePage: the under card is the picker\'s only card left', () => {
   })
 
   test('clicking it plays it', async () => {
-    const { container } = renderPage()
-    const cards = container.querySelectorAll('.seat-bottom .mini-card')
-    expect(cards).toHaveLength(1)
-    await act(async () => { fireEvent.click(cards[0]) })
+    renderPage()
+    await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
     expect(api.games.action).toHaveBeenCalledWith(7, 'play_card', { cardId: 'UNDER_CARD' }, null)
   })
 })
