@@ -10,7 +10,7 @@ import {
   resolveSchwanzer,
   dealHand, getPlayerView,
 } from '../../shared/gameEngine.js'
-import { loadSeats, isPlayingHuman, reassignAdminStatement, endGameStatement } from './_seats.js'
+import { loadSeats, isPlayingHuman, isBotDriven, reassignAdminStatement, endGameStatement } from './_seats.js'
 
 import {
   decidePick, decideBlitz, decideBury, decideCall, decidePlay,
@@ -196,11 +196,9 @@ async function createPlayBots(DB, count) {
 // Pushes every write onto `statements` (the caller commits them in one guarded
 // batch together with the returned state) and returns the final state.
 export async function processBotTurns(state, gameId, DB, game, statements, { allowTrick1Lead = false, seatOverrides = new Map() } = {}) {
-  // Fetch bot-type for every player in this game once upfront
-  const { results: players } = await DB.prepare(
-    'SELECT gp.user_id, u.bot_type FROM game_players gp JOIN users u ON u.id = gp.user_id WHERE gp.game_id = ?'
-  ).bind(gameId).all()
-  const botTypeMap = Object.fromEntries(players.map(p => [String(p.user_id), p.bot_type]))
+  // Which seats a bot drives (play bots and stand-ins), read once upfront
+  const seats = await loadSeats(DB, gameId, seatOverrides)
+  const botDriven = new Set(seats.filter(isBotDriven).map(seat => seat.user_id))
 
   let current = state
   // canLeadTrick1 starts true only for bot_play; resets to false on each hand
@@ -218,7 +216,7 @@ export async function processBotTurns(state, gameId, DB, game, statements, { all
 
     const nextActorId = getNextActor(current)
     if (!nextActorId) break
-    if (botTypeMap[nextActorId] !== 'play') break  // human's turn
+    if (!botDriven.has(nextActorId)) break  // human's turn
 
     const wasPlayingPhase = current.phase === 'playing'
 

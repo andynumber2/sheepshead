@@ -5,6 +5,7 @@ import { onRequestPost as fillWithBots } from '../../functions/api/games/[id]/fi
 import { onRequestGet as gameGet } from '../../functions/api/games/[id]/index.js'
 import { getNextActor, applyBotDecision } from '../../functions/api/_botHelpers.js'
 import { getPlayerView } from '../../shared/gameEngine.js'
+import { loadSeats } from '../../functions/api/_seats.js'
 
 // Splits a migration file into single statements. Comment lines are dropped
 // first so that a semicolon inside a comment cannot split a statement.
@@ -266,8 +267,8 @@ export async function readState(DB, gameId) {
 }
 
 // Plays a game forward until `done()` is true. Human actors act with the bot
-// strategy's decision (posted with their own cookie); bot cards are driven with
-// bot_play as humans[0]. Stops quietly if the game is no longer active.
+// strategy's decision (posted with their own cookie); bot cards, and cards of
+// stand-in seats, are driven with bot_play as humans[0]. Stops quietly if the game is no longer active.
 export async function driveUntil(DB, gameId, humans, done, maxSteps = 400) {
   for (let step = 0; step < maxSteps; step++) {
     if (await done()) return
@@ -275,7 +276,10 @@ export async function driveUntil(DB, gameId, humans, done, maxSteps = 400) {
     if (game.status !== 'active') return
     const { state } = await readState(DB, gameId)
     const actor = getNextActor(state)
-    const human = humans.find(h => String(h.userId) === actor)
+    const standIns = new Set(
+      (await loadSeats(DB, gameId)).filter(seat => seat.stand_in !== null).map(seat => seat.user_id)
+    )
+    const human = standIns.has(actor) ? undefined : humans.find(h => String(h.userId) === actor)
     let body = null
     let cookie = humans[0].cookie
     if (human) {

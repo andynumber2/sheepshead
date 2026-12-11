@@ -58,7 +58,7 @@ async function createGame({ request, env }) {
   const existingGame = await env.DB.prepare(`
     SELECT g.id, g.name FROM game_players gp
     JOIN games g ON g.id = gp.game_id
-    WHERE gp.user_id = ? AND g.status IN ('waiting', 'active')
+    WHERE gp.user_id = ? AND g.status IN ('waiting', 'active') AND gp.stand_in IS NULL
     LIMIT 1
   `).bind(user.user_id).first()
   if (existingGame) {

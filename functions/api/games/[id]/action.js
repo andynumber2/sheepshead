@@ -8,7 +8,7 @@ import {
 } from '../../../../shared/gameEngine.js'
 import { replayActions } from '../../../../shared/actionReplay.js'
 import { finishHand, dealNextHand, processBotTurns } from '../../_botHelpers.js'
-import { loadSeats, isPlayingHuman } from '../../_seats.js'
+import { loadSeats, isPlayingHuman, isBotDriven, reassignAdminStatement, endGameStatement } from '../../_seats.js'
 import { loadGameState, actionInsert, commitGame, ConflictError } from '../../_gameWrites.js'
 
 const MAX_TRIES = 3
@@ -99,9 +99,12 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
   }
 
   const playerRow = await DB.prepare(
-    'SELECT seat FROM game_players WHERE game_id = ? AND user_id = ?'
+    'SELECT seat, stand_in FROM game_players WHERE game_id = ? AND user_id = ?'
   ).bind(gameId, user.user_id).first()
   if (!playerRow) return err('You are not in this game.', 403)
+  if (playerRow.stand_in && type !== 'take_seat_back' && type !== 'bot_play') {
+    return err('A bot is playing your seat.', 403)
+  }
 
   let userId = String(user.user_id)
   if (actAsRaw) {
@@ -114,6 +117,9 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
     if (!targetPlayer) return err('act_as player is not in this game.', 400)
     userId = String(actAsRaw)
   }
+
+  let seatOverridesForBots = new Map()
+  let gameEnded = false
 
   // Apply action
   switch (type) {
@@ -217,12 +223,8 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       if (state.phase !== 'playing') return err('Game is not in playing phase.')
       const botId = currentPlayer(state)
       if (!botId) return err('No current player.')
-      const botRow = await DB.prepare(
-        `SELECT u.bot_type FROM game_players gp
-         JOIN users u ON u.id = gp.user_id
-         WHERE gp.game_id = ? AND gp.user_id = ?`
-      ).bind(gameId, Number(botId)).first()
-      if (!botRow || botRow.bot_type !== 'play') return err('Current player is not a play bot.', 400)
+      const botSeat = (await loadSeats(DB, gameId)).find(seat => seat.user_id === String(botId))
+      if (!botSeat || !isBotDriven(botSeat)) return err('Current player is not a play bot.', 400)
       break
     }
 
@@ -296,14 +298,39 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       break
     }
 
+    case 'leave_now': {
+      const callerId = String(user.user_id)
+      const overrides = new Map([[callerId, { stand_in: 'left', leave_after_hand: false }]])
+      const seats = await loadSeats(DB, gameId)
+      const caller = seats.find(seat => seat.user_id === callerId)
+      if (!caller || !isPlayingHuman(caller)) return err('Only a seated player can do this.', 403)
+      statements.push(
+        DB.prepare("UPDATE game_players SET stand_in = 'left', leave_after_hand = 0 WHERE game_id = ? AND user_id = ?")
+          .bind(gameId, user.user_id)
+      )
+      state = { ...state, log: [...state.log, `${playerMarker(callerId)} left. A bot will finish the hand.`] }
+      statements.push(reassignAdminStatement(DB, gameId))
+      seatOverridesForBots = overrides
+      const remaining = (await loadSeats(DB, gameId, overrides)).filter(isPlayingHuman)
+      if (remaining.length === 0) {
+        statements.push(endGameStatement(DB, gameId))
+        gameEnded = true
+      }
+      break
+    }
+
     default:
       return err(`Unknown action type: ${type}`)
   }
 
   const skipsBots = type === 'play_card' || type === 'rewind_play' || type === 'rewind_trick'
-  // Seat changes never advance a bot.
-  if (!SEAT_ACTIONS.has(type) && (!skipsBots || state.phase !== 'playing')) {
-    state = await processBotTurns(state, gameId, DB, game, statements, { allowTrick1Lead: type === 'bot_play' })
+  // Seat changes never advance a bot, except leave_now: the leaver's seat may be the next actor.
+  const advancesBots = !SEAT_ACTIONS.has(type) || (type === 'leave_now' && !gameEnded)
+  if (advancesBots && (!skipsBots || state.phase !== 'playing')) {
+    state = await processBotTurns(state, gameId, DB, game, statements, {
+      allowTrick1Lead: type === 'bot_play',
+      seatOverrides: seatOverridesForBots,
+    })
   }
 
   await commitGame(DB, gameId, loaded.version, state, statements)
