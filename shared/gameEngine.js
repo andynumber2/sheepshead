@@ -770,6 +770,10 @@ export function computeScores(state) {
     if (goingAlone) {
       scores[picker] = -opponents.length * multiplier
       for (const opp of opponents) scores[opp] = 1 * multiplier
+    } else if (partner && pickerTeamTricks === 0) {
+      // Trickless: only the picker pays, covering the partner's share too
+      scores[picker] = -opponents.length * multiplier
+      for (const opp of opponents) scores[opp] = 1 * multiplier
     } else {
       scores[picker] = -2 * multiplier
       if (partner) scores[partner] = -1 * multiplier

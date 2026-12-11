@@ -104,7 +104,8 @@ The final multiplier is: `base × doubler × crack × blitz`.
 - Going alone: picker earns 4 points; each opponent loses 1 point (all × multiplier).
 
 **Picker loses:**
-- With partner: picker loses 2 points, partner loses 1 point; each opponent gains 1 point (all × multiplier).
+- With partner, picker team took at least one trick: picker loses 2 points, partner loses 1 point; each opponent gains 1 point (all × multiplier).
+- With partner, picker team took no tricks: only the picker pays. Picker loses 3 points, partner loses nothing; each opponent gains 1 point (all × multiplier, which includes the ×3 for Schwarz).
 - Going alone: picker loses 4 points; each opponent gains 1 point (all × multiplier).
 
 ## Leaster
