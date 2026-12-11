@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { api } from './lib/api.js'
 import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
@@ -31,6 +31,8 @@ export default function App() {
   const [user, setUser]               = useState(null)
   const [authChecked, setAuthChecked] = useState(false)
   const [route, setRoute]             = useState(getRoute())
+  // Recap route a logged-out visitor asked for; used by the next login, then cleared.
+  const pendingRouteRef               = useRef(null)
 
   useEffect(() => {
     const onHashChange = () => setRoute(getRoute())
@@ -56,7 +58,9 @@ export default function App() {
 
   function handleLogin(u) {
     setUser(u)
-    navigate('/lobby')
+    const target = pendingRouteRef.current || '/lobby'
+    pendingRouteRef.current = null
+    navigate(target)
   }
 
   if (!authChecked) {
@@ -69,18 +73,26 @@ export default function App() {
 
   const { page, gameId, handNumber, seq } = parseRoute(route)
 
-  // Recap page is public — no auth required. Render before the auth guard.
+  const isRecapPage = page === 'recap' || page === 'recap-replay'
+
+  if (!user) {
+    // Idempotent write, so StrictMode double rendering is harmless. Visits to
+    // /login and /register keep the remembered route; any other page forgets it.
+    if (isRecapPage) {
+      pendingRouteRef.current = route
+    } else if (page !== 'login' && page !== 'register') {
+      pendingRouteRef.current = null
+    }
+    if (page === 'register') return <RegisterPage onLogin={handleLogin} />
+    return <LoginPage onLogin={handleLogin} />
+  }
+
   if (page === 'recap') {
     return <RecapPage gameId={gameId} handNumber={handNumber} onNavigate={navigate} />
   }
 
   if (page === 'recap-replay') {
     return <DetailedReplayPage gameId={gameId} handNumber={handNumber} startSeq={seq} onNavigate={navigate} />
-  }
-
-  if (!user) {
-    if (page === 'register') return <RegisterPage onLogin={handleLogin} />
-    return <LoginPage onLogin={handleLogin} />
   }
 
   if (page === 'game' && gameId) {

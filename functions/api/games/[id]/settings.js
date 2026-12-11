@@ -1,5 +1,8 @@
 import { json, err, requireUser, AuthError } from '../../_helpers.js'
 import { formatSettingsSummary } from '../../../../shared/settingsSummary.js'
+import { loadGameState, commitGame, ConflictError } from '../../_gameWrites.js'
+
+const MAX_TRIES = 3
 
 export async function onRequestPatch({ request, env, params }) {
   try {
@@ -64,16 +67,25 @@ export async function onRequestPatch({ request, env, params }) {
     const settings = { ...raw, reveal_partner: !!raw.reveal_partner, double_on_bump: !!raw.double_on_bump, is_test_mode: !!raw.is_test_mode }
 
     if (log_change === true) {
-      const stateRow = await env.DB.prepare(
-        'SELECT state_json FROM game_state WHERE game_id = ?'
-      ).bind(gameId).first()
-      if (stateRow) {
-        const state = JSON.parse(stateRow.state_json)
-        const line = `Next Hand: ${formatSettingsSummary(settings)}`
-        state.log = [...(state.log ?? []), line]
-        await env.DB.prepare(
-          "UPDATE game_state SET state_json = ?, updated_at = datetime('now') WHERE game_id = ?"
-        ).bind(JSON.stringify(state), gameId).run()
+      const line = `Next Hand: ${formatSettingsSummary(settings)}`
+      let logged = false
+      for (let attemptNumber = 1; attemptNumber <= MAX_TRIES && !logged; attemptNumber++) {
+        const loaded = await loadGameState(env.DB, gameId)
+        if (!loaded) {
+          logged = true
+          continue
+        }
+        const state = { ...loaded.state, log: [...(loaded.state.log ?? []), line] }
+        try {
+          await commitGame(env.DB, gameId, loaded.version, state, [])
+          logged = true
+        } catch (e) {
+          if (!(e instanceof ConflictError)) throw e
+        }
+      }
+      if (!logged) {
+        // The settings themselves are already saved; only the log line was lost.
+        return err('The game changed. Please try again.', 409)
       }
     }
 

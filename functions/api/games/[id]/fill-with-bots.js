@@ -48,7 +48,14 @@ export async function onRequestPost({ request, env, params }) {
     state.reveal_partner = settings.reveal_partner
     state.double_on_bump = settings.double_on_bump
 
-    const { rewindHistory: _dropped, ...stateToStore } = state
+    const { rewindHistory: _dropped, ...dealt } = state
+    const dealPayload = JSON.stringify(dealt)
+
+    // Bots run on top of the dealt state; their writes join the start batch so
+    // the game is created with its final state and nothing can interleave.
+    const botStatements = []
+    state = await processBotTurns(dealt, gameId, env.DB, game, botStatements)
+    const { rewindHistory: _final, ...stateToStore } = state
 
     await env.DB.batch([
       env.DB.prepare("INSERT INTO game_state (game_id, state_json, updated_at) VALUES (?, ?, datetime('now'))")
@@ -59,14 +66,13 @@ export async function onRequestPost({ request, env, params }) {
         .bind(gameId),
       env.DB.prepare(
         'INSERT INTO hand_actions (game_id, hand_number, seq, type, user_id, payload_json) VALUES (?, 1, 0, ?, NULL, ?)'
-      ).bind(gameId, 'deal', JSON.stringify(stateToStore)),
+      ).bind(gameId, 'deal', dealPayload),
       env.DB.prepare(
         `INSERT INTO hand_players (game_id, hand_number, seat, user_id)
          SELECT ?, ?, seat, user_id FROM game_players WHERE game_id = ?`
       ).bind(gameId, 1, gameId),
+      ...botStatements,
     ])
-
-    state = await processBotTurns(stateToStore, gameId, env.DB, game)
 
     return json({ ok: true, started: true })
   } catch (e) {

@@ -183,3 +183,28 @@ describe('buildHandDigest — #143 historical roster contract', () => {
     expect(winner.cardPoints).toBe(25)
   })
 })
+
+describe('buildHandDigest: no_pick variant (#216)', () => {
+  function passActions(initial) {
+    const acts = [dealAction(initial)]
+    initial.pickOrder.forEach((uid, i) => acts.push(action('pass', uid, null, i + 1)))
+    return acts
+  }
+
+  it('uses the stored variant and hides blind and buried cards', () => {
+    const initial = dealHand(['1', '2', '3', '4', '5'], 0, 1, 1)
+    const digest = buildHandDigest(passActions(initial), PLAYERS, {}, 'no_pick')
+    expect(digest.variant).toBe('no_pick')
+    expect(digest.blind).toBeNull()
+    expect(digest.pickerBuried).toBeNull()
+    expect(digest.tricks).toEqual([])
+  })
+
+  it('still detects the variant when none is passed', () => {
+    const initial = dealHand(['1', '2', '3', '4', '5'], 0, 1, 1)
+    const digest = buildHandDigest([dealAction(initial)], PLAYERS, {})
+    expect(digest.variant).toBe('normal')
+    const viaNull = buildHandDigest([dealAction(initial)], PLAYERS, {}, null)
+    expect(viaNull.variant).toBe('normal')
+  })
+})

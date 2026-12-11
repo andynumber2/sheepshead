@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api.js'
 import { replayActions } from '../../../shared/actionReplay.js'
+import { variantLabel } from '../components/recap/MetaStrip.jsx'
 import ReplaySeat from '../components/recap/ReplaySeat.jsx'
 import ReplayTrickZone from '../components/recap/ReplayTrickZone.jsx'
 import ReplayControls from '../components/recap/ReplayControls.jsx'
@@ -113,7 +114,7 @@ export default function DetailedReplayPage({ gameId, handNumber, startSeq, onNav
       <div className="replay-meta">
         <div className="meta-group">
           <div><span className="label">Game / Hand</span><span className="val">#{digest.gameId} · Hand {digest.handNumber}</span></div>
-          <div><span className="label">Variant</span><span className="val">{digest.variant}</span></div>
+          <div><span className="label">Variant</span><span className="val">{variantLabel(digest.variant)}</span></div>
           {digest.picker && <div><span className="label">Picker</span><span className="val"><span className="picker-pill">{findName(players, digest.picker.userId)}</span></span></div>}
           {digest.calledCard && <div><span className="label">Called</span><span className="val">{digest.calledCard}</span></div>}
           {digest.partner && <div><span className="label">Partner</span><span className="val"><span className="partner-pill">{findName(players, digest.partner.userId)}</span></span></div>}

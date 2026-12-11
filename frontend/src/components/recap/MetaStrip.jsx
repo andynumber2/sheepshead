@@ -11,7 +11,8 @@ function callModeLabel(callMode) {
   return '—'
 }
 
-function variantLabel(v) {
+export function variantLabel(v) {
+  if (v === 'no_pick') return 'No pick'
   if (v === 'normal') return 'Normal'
   if (v === 'leaster') return 'Leaster'
   if (v === 'schwanzer') return 'Schwanzer'
