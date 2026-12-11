@@ -561,7 +561,7 @@ export function getCalledCardId(state) {
 }
 
 // Returns the legal cards a player can play given the current game state.
-// Mirrors getLegalCardIds in the frontend — these rules must stay in sync.
+// The frontend calls this too, so the rules live only here.
 export function getLegalCards(state, userId) {
   const hand = state.hands[userId] ?? []
   const {

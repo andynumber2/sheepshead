@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { effectiveSuit } from '@shared/gameEngine.js'
+import { getLegalCards } from '@shared/gameEngine.js'
 import { computeBotSuggestion } from '@shared/botSuggestion.js'
 import { api } from '../lib/api.js'
 import { useGameState } from '../hooks/useGameState.js'
@@ -47,89 +47,9 @@ function currentTurnPlayer(state) {
   return null
 }
 
-// ── Legal card computation (mirrors ActionPanel / engine logic) ───────────────
-// `hand` here may include the under card pseudo-entry (id 'UNDER_CARD', isUnderCard: true)
-// when the viewer is the picker.
-function getLegalCardIds(state, userId, hand) {
-  const { currentTrick, calledAce, calledTen, calledKing, calledSuit, partner, partnerRevealed,
-          underCard, picker, pickerForcedPlays = [] } = state
-  const handCards = hand.filter(c => !c.isUnderCard)
-  const hasUnderCard = hand.some(c => c.isUnderCard) && underCard && !underCard.played
-
-  // Leading: any hand card, plus the under card if held (declares called suit as led)
-  // Exception: partner cannot lead the called suit unless they lead with the called card
-  if (!currentTrick || currentTrick.length === 0) {
-    const calledCardId = calledAce?.aceId || calledTen?.tenId || calledKing?.kingId
-    let ids
-    if (calledCardId && userId === partner && !partnerRevealed) {
-      ids = handCards
-        .filter(c => effectiveSuit(c) !== calledSuit || c.id === calledCardId)
-        .map(c => c.id)
-    } else {
-      ids = handCards.map(c => c.id)
-    }
-    if (userId === picker && hasUnderCard) ids.push('UNDER_CARD')
-    return ids
-  }
-
-  // Determine led suit (face-down lead means called suit is led)
-  const first = currentTrick[0]
-  const ledSuit = first.declaredSuit ?? effectiveSuit(first.card)
-
-  // Picker with under card: when called suit led, MUST play under card
-  if (userId === picker && hasUnderCard && ledSuit === calledSuit) {
-    return ['UNDER_CARD']
-  }
-
-  // Partner must play the called card when called suit is led
-  const calledCardId = calledAce?.aceId || calledTen?.tenId || calledKing?.kingId
-  if (calledCardId && userId === partner && !partnerRevealed && ledSuit === calledSuit) {
-    if (handCards.some(c => c.id === calledCardId)) return [calledCardId]
-  }
-
-  // Picker forced plays (Situation A / King case): when called suit led, must play
-  // one of the still-held forced cards (Ace, or Ace/Ten in either order).
-  if (userId === picker && pickerForcedPlays.length > 0 && ledSuit === calledSuit) {
-    const heldForced = pickerForcedPlays.filter(cid => handCards.some(c => c.id === cid))
-    if (heldForced.length > 0) return heldForced
-  }
-
-  // Called card cannot be played unless the called suit is led
-  // (except when it's the player's only remaining card)
-  let playableCards = (
-    calledCardId &&
-    ledSuit !== calledSuit &&
-    handCards.some(c => c.id !== calledCardId)
-  )
-    ? handCards.filter(c => c.id !== calledCardId)
-    : handCards
-
-  // Picker called-suit holding rule: must keep ≥1 called-suit card (plus any
-  // pickerForcedPlays) in hand until the called suit is led.
-  if (
-    userId === picker &&
-    calledSuit &&
-    !partnerRevealed &&
-    ledSuit !== calledSuit &&
-    playableCards.length > 1
-  ) {
-    const filtered = playableCards.filter(card => {
-      if (pickerForcedPlays.includes(card.id)) return false
-      if (effectiveSuit(card) === calledSuit) {
-        const remaining = playableCards.filter(
-          c => c.id !== card.id && effectiveSuit(c) === calledSuit
-        ).length
-        if (remaining === 0) return false
-      }
-      return true
-    })
-    if (filtered.length > 0) playableCards = filtered
-  }
-
-  const hasSuit = playableCards.some(c => effectiveSuit(c) === ledSuit)
-  return hasSuit
-    ? playableCards.filter(c => effectiveSuit(c) === ledSuit).map(c => c.id)
-    : playableCards.map(c => c.id)
+// ── Legal cards (the engine owns the rules) ───────────────────────────────────
+function getLegalCardIds(state, userId) {
+  return getLegalCards(state, userId).map(c => c.id)
 }
 
 // ── Main GamePage ─────────────────────────────────────────────────────────────
@@ -210,11 +130,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
     if (totalRemaining !== (state.pickOrder?.length ?? 5)) return
 
     // Compute the legal play (there should be exactly one in the last trick).
-    let hand = state.hands?.[effectiveUserId] ?? []
-    if (effectiveUserId === state.picker && state.underCard && !state.underCard.played) {
-      hand = [...hand, { id: 'UNDER_CARD', hidden: true, isUnderCard: true, faceDown: true }]
-    }
-    const ids = getLegalCardIds(state, effectiveUserId, hand)
+    const ids = getLegalCardIds(state, effectiveUserId)
     if (ids.length === 0) return
     const cardId = ids[0]
 
@@ -560,7 +476,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
       && uid === turnUserId
       && uid !== myUserId
     const seatLegalIds = seatIsActingTarget
-      ? getLegalCardIds(state, uid, hand)
+      ? getLegalCardIds(state, uid)
       : undefined
 
     // Crack/recrack buttons: show in test mode during the cracking window
@@ -609,7 +525,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
   const lastTrick    = state.lastTrick    ?? []
 
   const isMyPlayingTurn = state.phase === 'playing' && turnUserId === effectiveUserId
-  const legalIds = isMyPlayingTurn ? getLegalCardIds(state, effectiveUserId, activeHand) : []
+  const legalIds = isMyPlayingTurn ? getLegalCardIds(state, effectiveUserId) : []
   const isPickerOverlay = (state.phase === 'burying' || state.phase === 'calling') && state.picker === effectiveUserId
 
   const suggestedIdsForHand = botSuggestion && botSuggestion.kind === 'play'
