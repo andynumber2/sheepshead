@@ -8,7 +8,7 @@ import {
   callAceUnder, crack, recrack,
   playCard, computeScores, resolveLeaster,
   setupLeaster, awardLeasterBlind, getPlayerView,
-  getLegalCards, beats,
+  getLegalCards, beats, playerMarker,
 } from './gameEngine.js'
 import {
   countTrumpPlayed, trumpRemainingElsewhere,
@@ -224,6 +224,20 @@ describe('resolveSchwanzer', () => {
     expect(state.log[0]).toContain('p1')
     expect(state.log[0]).toContain('loses')
   })
+
+  it('wraps every player id in markers', () => {
+    const hands = {
+      p1: [c('Q','C'), c('7','C'), c('8','C'), c('9','C'), c('A','C'), c('10','C')],
+      p2: [c('7','S'), c('8','S'), c('9','S'), c('A','S'), c('10','S'), c('K','S')],
+      p3: [c('7','H'), c('8','H'), c('9','H'), c('A','H'), c('10','H'), c('K','H')],
+      p4: [c('K','C'), c('A','H'), c('10','C'), c('K','H'), c('9','C'), c('8','H')],
+      p5: [c('8','C'), c('9','S'), c('K','S'), c('A','C'), c('10','H'), c('K','C')],
+    }
+    const state = makeState(hands, ['p1','p2','p3','p4','p5'])
+    resolveSchwanzer(state)
+    expect(state.log[0]).toContain('Points — {{player:p1}}: 3pts, {{player:p2}}: 0pts, {{player:p3}}: 0pts, {{player:p4}}: 0pts, {{player:p5}}: 0pts.')
+    expect(state.log[0]).toContain('. {{player:p1}} had the most and loses.')
+  })
 })
 
 describe('dealHand', () => {
@@ -277,6 +291,13 @@ describe('pick / pass / blitz', () => {
   }
 
   describe('pick', () => {
+    it('logs the picker as a marker', () => {
+      const state = makePickingState()
+      const picker = state.pickOrder[0]
+      const next = pick(state, picker)
+      expect(next.log[next.log.length - 1]).toBe(`${playerMarker(picker)} picked.`)
+    })
+
     it('transitions to burying phase', () => {
       const state = makePickingState()
       const next = pick(state, state.pickOrder[0])
@@ -308,6 +329,13 @@ describe('pick / pass / blitz', () => {
   })
 
   describe('pass', () => {
+    it('logs the pass as a marker', () => {
+      const state = makePickingState()
+      const player = state.pickOrder[0]
+      const next = pass(state, player)
+      expect(next.log[next.log.length - 1]).toBe(`${playerMarker(player)} passed.`)
+    })
+
     it('advances pickIndex', () => {
       const state = makePickingState()
       const next = pass(state, state.pickOrder[0])
@@ -669,6 +697,7 @@ describe('playCard', () => {
     state = playCard(state, 'p4', '9H')
     state = playCard(state, 'p5', '7H')
     expect(state.tricks[0].winner).toBe('p3')
+    expect(state.log).toContain('{{player:p3}} won the trick.')
   })
 
   it('higher trump beats lower trump', () => {
@@ -1245,6 +1274,7 @@ describe('resolveLeaster', () => {
     resolveLeaster(state)
     expect(state.log.length).toBe(1)
     expect(state.log[0]).toContain('Leaster')
+    expect(state.log[0]).toMatch(/^Leaster! \{\{player:p\d\}\} wins with \d+ points in \d+ tricks\.$/)
   })
 })
 

@@ -6,6 +6,11 @@
 const SUITS = ['C', 'D', 'H', 'S']
 const RANKS = ['7', '8', '9', '10', 'J', 'Q', 'K', 'A']
 
+// Marks a player id in a log line so the client can swap in the username.
+export function playerMarker(userId) {
+  return `{{player:${userId}}}`
+}
+
 export function createDeck() {
   const deck = []
   for (const suit of SUITS) {
@@ -151,7 +156,7 @@ export function pick(state, userId) {
   newState.hands[userId] = [...newState.hands[userId], ...newState.blind]
   newState.blind = []
   newState.phase = 'burying'
-  newState.log.push(`${userId} picked.`)
+  newState.log.push(`${playerMarker(userId)} picked.`)
 
   return newState
 }
@@ -173,7 +178,7 @@ export function blitz(state, userId) {
   newState.hands[userId] = [...newState.hands[userId], ...newState.blind]
   newState.blind = []
   newState.phase = 'burying'
-  newState.log.push(`${userId} ${potentialBlitz.type === 'black' ? 'Black' : 'Red'} Blitzed!`)
+  newState.log.push(`${playerMarker(userId)} ${potentialBlitz.type === 'black' ? 'Black' : 'Red'} Blitzed!`)
 
   return newState
 }
@@ -184,7 +189,7 @@ export function pass(state, userId) {
 
   const newState = deepClone(state)
   newState.pickIndex++
-  newState.log.push(`${userId} passed.`)
+  newState.log.push(`${playerMarker(userId)} passed.`)
 
   if (newState.pickIndex >= 5) {
     // All passed
@@ -281,7 +286,7 @@ export function callAce(state, userId, suit) {
   newState.partner = findHolder(newState.hands, aceId, userId)
   newState.phase = 'playing'
   newState.currentLeader = newState.pickOrder[0]
-  newState.log.push(`${userId} called the A${suit}.`)
+  newState.log.push(`${playerMarker(userId)} called the A${suit}.`)
   return newState
 }
 
@@ -301,7 +306,7 @@ export function goAlone(state, userId) {
   newState.pickerForcedPlays = []
   newState.phase = 'playing'
   newState.currentLeader = newState.pickOrder[0]
-  newState.log.push(`${userId} is going alone.`)
+  newState.log.push(`${playerMarker(userId)} is going alone.`)
   return newState
 }
 
@@ -350,7 +355,7 @@ export function callAceUnder(state, userId, suit, underCardId) {
   newState.partner = findHolder(newState.hands, aceId, userId)
   newState.phase = 'playing'
   newState.currentLeader = newState.pickOrder[0]
-  newState.log.push(`${userId} called A${suit} Under and placed an under card.`)
+  newState.log.push(`${playerMarker(userId)} called A${suit} Under and placed an under card.`)
   return newState
 }
 
@@ -378,7 +383,7 @@ export function callTen(state, userId, suit) {
   newState.partner = findHolder(newState.hands, tenId, userId)
   newState.phase = 'playing'
   newState.currentLeader = newState.pickOrder[0]
-  newState.log.push(`${userId} called the ${tenId}.`)
+  newState.log.push(`${playerMarker(userId)} called the ${tenId}.`)
   return newState
 }
 
@@ -406,7 +411,7 @@ export function callKing(state, userId, suit) {
   newState.partner = findHolder(newState.hands, kingId, userId)
   newState.phase = 'playing'
   newState.currentLeader = newState.pickOrder[0]
-  newState.log.push(`${userId} called the ${kingId}.`)
+  newState.log.push(`${playerMarker(userId)} called the ${kingId}.`)
   return newState
 }
 
@@ -438,7 +443,7 @@ export function crack(state, userId) {
   newState.crackState = 'cracked'
   newState.crackerId = userId
   newState.handCrackMultiplier = 2
-  newState.log.push(`${userId} cracked! Hand stakes ×2.`)
+  newState.log.push(`${playerMarker(userId)} cracked! Hand stakes ×2.`)
   return newState
 }
 
@@ -451,7 +456,7 @@ export function recrack(state, userId) {
   newState.crackState = 'recracked'
   newState.recrackerId = userId
   newState.handCrackMultiplier = 4
-  newState.log.push(`${userId} recracked! Hand stakes ×4.`)
+  newState.log.push(`${playerMarker(userId)} recracked! Hand stakes ×4.`)
   return newState
 }
 
@@ -482,7 +487,7 @@ export function playCard(state, userId, cardId) {
     const entry = { userId, card, faceDown: true }
     if (isLead) entry.declaredSuit = newState.calledSuit
     newState.currentTrick.push(entry)
-    newState.log.push(`${userId} played the under card.`)
+    newState.log.push(`${playerMarker(userId)} played the under card.`)
   } else {
     const hand = newState.hands[userId]
     const cardIdx = hand.findIndex(c => c.id === cardId)
@@ -499,7 +504,7 @@ export function playCard(state, userId, cardId) {
       newState.pickerForcedPlays = newState.pickerForcedPlays.filter(id => id !== card.id)
     }
 
-    newState.log.push(`${userId} played ${card.id}.`)
+    newState.log.push(`${playerMarker(userId)} played ${card.id}.`)
   }
 
   // Reveal partner if they just played the called ace/ten/king
@@ -511,7 +516,7 @@ export function playCard(state, userId, cardId) {
     if (calledCardId && card.id === calledCardId && userId === newState.partner) {
       newState.partnerRevealed = true
       if (newState.reveal_partner) {
-        newState.log.push(`${userId} revealed as partner by playing the ${card.id}.`)
+        newState.log.push(`${playerMarker(userId)} revealed as partner by playing the ${card.id}.`)
       }
     }
   }
@@ -527,7 +532,7 @@ export function playCard(state, userId, cardId) {
     newState.lastTrick = [...newState.currentTrick]
     newState.currentTrick = []
     newState.currentLeader = winner
-    newState.log.push(`${winner} won the trick.`)
+    newState.log.push(`${playerMarker(winner)} won the trick.`)
 
     if (newState.tricks.length === 6) {
       newState.phase = 'scoring'
@@ -782,13 +787,13 @@ export function computeScores(state) {
     ['DOB', dobMultiplier],
   ].filter(([, v]) => v > 1).map(([k, v]) => `${k}: ${v}`).join(', ')
   state.log.push(
-    `Hand over. Picker team (${pickerTeam.join(', ')}) had ${pickerTeamPoints} pts. ` +
+    `Hand over. Picker team (${pickerTeam.map(playerMarker).join(', ')}) had ${pickerTeamPoints} pts. ` +
     `${pickerWon ? 'Picker wins' : 'Opponents win'}. Multiplier: ×${multiplier}${multiplierParts ? ` (${multiplierParts})` : ''}.`
   )
 
   const fmt = (n) => (n >= 0 ? '+' : '') + n
-  let scoreLine = `${picker}: ${fmt(scores[picker])}`
-  if (partner) scoreLine += `, ${partner}: ${fmt(scores[partner])}`
+  let scoreLine = `${playerMarker(picker)}: ${fmt(scores[picker])}`
+  if (partner) scoreLine += `, ${playerMarker(partner)}: ${fmt(scores[partner])}`
   scoreLine += `. Rest ${pickerWon ? 'lost' : 'earned'} ${Math.abs(scores[opponents[0]])}.`
   state.log.push(scoreLine)
 
@@ -831,7 +836,7 @@ export function resolveLeaster(state) {
   }
 
   state.log.push(
-    `Leaster! ${winner} wins with ${pointsByPlayer[winner]} points in ${tricksByPlayer[winner]} tricks.`
+    `Leaster! ${playerMarker(winner)} wins with ${pointsByPlayer[winner]} points in ${tricksByPlayer[winner]} tricks.`
   )
 
   return { winner, scores }
@@ -870,9 +875,9 @@ export function resolveSchwanzer(state) {
   }
 
   const breakdown = state.pickOrder
-    .map(uid => `${uid}: ${pointsByPlayer[uid]}pts`)
+    .map(uid => `${playerMarker(uid)}: ${pointsByPlayer[uid]}pts`)
     .join(', ')
-  state.log.push(`Schwanzer! Points — ${breakdown}. ${loser} had the most and loses.`)
+  state.log.push(`Schwanzer! Points — ${breakdown}. ${playerMarker(loser)} had the most and loses.`)
 
   return { loser, scores }
 }
