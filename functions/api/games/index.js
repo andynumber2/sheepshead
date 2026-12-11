@@ -19,6 +19,7 @@ async function listGames({ request, env }) {
     SELECT g.id, g.name, g.status, g.settings_json,
            u.username as created_by_username,
            g.created_by,
+           g.admin_user_id,
            COUNT(gp.id) as player_count,
            MAX(CASE WHEN gp.user_id = ? THEN 1 ELSE 0 END) as is_member
     FROM games g
@@ -40,8 +41,8 @@ async function listGames({ request, env }) {
       created_by_username:  g.created_by_username,
       player_count:         g.player_count,
       is_member:            g.is_member === 1,
-      is_admin:             g.created_by === user.user_id,
-      admin_user_id:        g.created_by,
+      is_admin:             g.admin_user_id === user.user_id,
+      admin_user_id:        g.admin_user_id,
       settings,
     }
   }))
@@ -94,14 +95,14 @@ async function createGame({ request, env }) {
   const settings = { no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: testMode, reveal_partner: revealPartner, double_on_bump: doubleOnBump }
 
   const result = await env.DB.prepare(
-    'INSERT INTO games (name, settings_json, created_by) VALUES (?, ?, ?)'
-  ).bind(name, JSON.stringify(settings), user.user_id).run()
+    'INSERT INTO games (name, settings_json, created_by, admin_user_id) VALUES (?, ?, ?, ?)'
+  ).bind(name, JSON.stringify(settings), user.user_id, user.user_id).run()
 
   const gameId = result.meta.last_row_id
 
   // Creator joins as seat 0
   await env.DB.prepare(
-    'INSERT INTO game_players (game_id, user_id, seat) VALUES (?, ?, ?)'
+    "INSERT INTO game_players (game_id, user_id, seat, last_seen_at) VALUES (?, ?, ?, datetime('now'))"
   ).bind(gameId, user.user_id, 0).run()
 
   if (testMode) {

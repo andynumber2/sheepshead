@@ -49,7 +49,7 @@ export async function onRequestGet({ request, env, params }) {
     const scoreMap    = Object.fromEntries(scoreRows.map(r => [r.user_id, r]))
     const lifetimeMap = Object.fromEntries(lifetimeRows.map(r => [r.user_id, r.lifetime_score]))
 
-    const adminUserId = game.created_by
+    const adminUserId = game.admin_user_id
 
     const playersWithScores = players.map(p => ({
       ...p,
@@ -77,7 +77,7 @@ export async function onRequestGet({ request, env, params }) {
       id:             game.id,
       name:           game.name,
       status:         game.status,
-      is_admin:       game.created_by === user.user_id,
+      is_admin:       game.admin_user_id === user.user_id,
       admin_user_id:  adminUserId,
       settings,
       players:        playersWithScores,

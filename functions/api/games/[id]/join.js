@@ -31,7 +31,7 @@ export async function onRequestPost({ request, env, params }) {
     while (takenSeats.has(seat)) seat++
 
     await env.DB.prepare(
-      'INSERT INTO game_players (game_id, user_id, seat) VALUES (?, ?, ?)'
+      "INSERT INTO game_players (game_id, user_id, seat, last_seen_at) VALUES (?, ?, ?, datetime('now'))"
     ).bind(gameId, user.user_id, seat).run()
 
     const newCount = players.length + 1

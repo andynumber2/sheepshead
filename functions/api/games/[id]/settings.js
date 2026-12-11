@@ -13,7 +13,7 @@ export async function onRequestPatch({ request, env, params }) {
     const game = await env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(gameId).first()
     if (!game) return err('Game not found.', 404)
     if (game.status === 'complete') return err('Game is already complete.')
-    if (game.created_by !== userId) return err('Only the game admin can change settings.', 403)
+    if (game.admin_user_id !== userId) return err('Only the game admin can change settings.', 403)
 
     let body
     try { body = await request.json() } catch { return err('Invalid JSON.') }

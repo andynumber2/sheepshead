@@ -2,6 +2,7 @@ import { getPlatformProxy } from 'wrangler'
 import { readdirSync, readFileSync } from 'node:fs'
 import { onRequestPost as actionHandler } from '../../functions/api/games/[id]/action.js'
 import { onRequestPost as fillWithBots } from '../../functions/api/games/[id]/fill-with-bots.js'
+import { onRequestGet as gameGet } from '../../functions/api/games/[id]/index.js'
 
 // Splits a migration file into single statements. Comment lines are dropped
 // first so that a semicolon inside a comment cannot split a statement.
@@ -60,8 +61,8 @@ export async function seedGame(DB, { noPickVariant = 'leasters' } = {}) {
     reveal_partner: false, double_on_bump: true,
   }
   const game = await DB.prepare(
-    "INSERT INTO games (name, settings_json, created_by) VALUES ('test game', ?, ?)"
-  ).bind(JSON.stringify(settings), userId).run()
+    "INSERT INTO games (name, settings_json, created_by, admin_user_id) VALUES ('test game', ?, ?, ?)"
+  ).bind(JSON.stringify(settings), userId, userId).run()
   const gameId = game.meta.last_row_id
   await DB.prepare('INSERT INTO game_players (game_id, user_id, seat) VALUES (?, ?, 0)')
     .bind(gameId, userId).run()
@@ -76,6 +77,67 @@ export async function seedGame(DB, { noPickVariant = 'leasters' } = {}) {
     throw new Error(`seedGame: fill-with-bots returned ${response.status}: ${await response.text()}`)
   }
   return { gameId, userId, cookie }
+}
+
+// Creates a human (is_bot 0) user with a session.
+export async function createHuman(DB) {
+  userCounter++
+  const name = `human-${userCounter}-${Math.random().toString(16).slice(2, 8)}`
+  const result = await DB.prepare(
+    "INSERT INTO users (username, password_hash, salt, is_bot) VALUES (?, 'x', ?, 0)"
+  ).bind(name, `test-salt-${name}`).run()
+  const userId = result.meta.last_row_id
+  return { userId, cookie: await cookieFor(DB, userId) }
+}
+
+// Creates an active game with `humans` human seats (0..n-1) and bots in the rest.
+// humans[0] creates the game and is its admin. Started by the real fill-with-bots handler.
+export async function seedHumanGame(DB, { humans = 2, noPickVariant = 'leasters' } = {}) {
+  const people = []
+  for (let i = 0; i < humans; i++) people.push(await createHuman(DB))
+  const settings = {
+    no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: false,
+    reveal_partner: false, double_on_bump: true,
+  }
+  const game = await DB.prepare(
+    "INSERT INTO games (name, settings_json, created_by, admin_user_id) VALUES ('test game', ?, ?, ?)"
+  ).bind(JSON.stringify(settings), people[0].userId, people[0].userId).run()
+  const gameId = game.meta.last_row_id
+  for (let seat = 0; seat < people.length; seat++) {
+    await DB.prepare(
+      "INSERT INTO game_players (game_id, user_id, seat, last_seen_at) VALUES (?, ?, ?, datetime('now'))"
+    ).bind(gameId, people[seat].userId, seat).run()
+  }
+  const response = await fillWithBots({
+    request: new Request('http://test/fill', { method: 'POST', headers: { Cookie: people[0].cookie } }),
+    env: { DB },
+    params: { id: String(gameId) },
+  })
+  if (response.status !== 200) {
+    throw new Error(`seedHumanGame: fill-with-bots returned ${response.status}: ${await response.text()}`)
+  }
+  return { gameId, humans: people }
+}
+
+// Calls any [id] handler with a JSON body and a session cookie.
+export async function callHandler(handler, DB, gameId, { method = 'POST', body, cookie } = {}) {
+  const headers = { Cookie: cookie }
+  const init = { method, headers }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    init.body = JSON.stringify(body)
+  }
+  return handler({
+    request: new Request('http://test/handler', init),
+    env: { DB },
+    params: { id: String(gameId) },
+  })
+}
+
+// Calls the GET handler for a game and returns the parsed JSON.
+export async function getGame(DB, gameId, cookie) {
+  const res = await callHandler(gameGet, DB, gameId, { method: 'GET', cookie })
+  return res.json()
 }
 
 export async function post(DB, gameId, body, cookie) {
