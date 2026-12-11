@@ -1,5 +1,6 @@
 import { json, err, requireUser, AuthError } from '../_helpers.js'
 import { startGame } from '../_startGame.js'
+import { sweepStaleGames } from '../_seats.js'
 
 export async function onRequest({ request, env }) {
   try {
@@ -14,6 +15,7 @@ export async function onRequest({ request, env }) {
 
 async function listGames({ request, env }) {
   const user = await requireUser(request, env.DB)
+  await sweepStaleGames(env.DB)
 
   const { results } = await env.DB.prepare(`
     SELECT g.id, g.name, g.status, g.settings_json,

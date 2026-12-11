@@ -94,3 +94,19 @@ export async function replaceableUserIds(DB, gameId, state) {
   }
   return ids
 }
+
+// Completes games with no committed action for 2 hours. Presence writes touch only
+// game_players, so polling never keeps a game alive. gameId limits it to one game.
+export async function sweepStaleGames(DB, gameId = null) {
+  if (gameId === null) {
+    await DB.prepare(
+      `UPDATE games SET status = 'complete'
+       WHERE status IN ('waiting', 'active') AND updated_at < datetime('now', '-2 hours')`
+    ).run()
+    return
+  }
+  await DB.prepare(
+    `UPDATE games SET status = 'complete'
+     WHERE id = ? AND status IN ('waiting', 'active') AND updated_at < datetime('now', '-2 hours')`
+  ).bind(gameId).run()
+}
