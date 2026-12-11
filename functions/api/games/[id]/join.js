@@ -1,5 +1,5 @@
 import { json, err, requireUser, AuthError } from '../../_helpers.js'
-import { dealHand } from '../../../../shared/gameEngine.js'
+import { startGame } from '../../_startGame.js'
 
 export async function onRequestPost({ request, env, params }) {
   try {
@@ -13,7 +13,7 @@ export async function onRequestPost({ request, env, params }) {
     const existingGame = await env.DB.prepare(`
       SELECT g.id, g.name FROM game_players gp
       JOIN games g ON g.id = gp.game_id
-      WHERE gp.user_id = ? AND g.status IN ('waiting', 'active')
+      WHERE gp.user_id = ? AND g.status IN ('waiting', 'active') AND gp.stand_in IS NULL
       LIMIT 1
     `).bind(user.user_id).first()
     if (existingGame) {
@@ -36,34 +36,10 @@ export async function onRequestPost({ request, env, params }) {
 
     const newCount = players.length + 1
 
+    await env.DB.prepare("UPDATE games SET updated_at = datetime('now') WHERE id = ?").bind(gameId).run()
+
     if (newCount === 5) {
-      const allPlayers = [...players, { user_id: user.user_id, seat }]
-        .sort((a, b) => a.seat - b.seat)
-        .map(p => String(p.user_id))
-
-      const settings = JSON.parse(game.settings_json)
-      const state = dealHand(allPlayers, 0, 1, 1)
-      state.reveal_partner = settings.reveal_partner
-      state.double_on_bump = settings.double_on_bump
-
-      const { rewindHistory: _dropped, ...stateToStore } = state
-
-      await env.DB.batch([
-        env.DB.prepare("INSERT INTO game_state (game_id, state_json, updated_at) VALUES (?, ?, datetime('now'))")
-          .bind(gameId, JSON.stringify(stateToStore)),
-        env.DB.prepare("UPDATE games SET status = 'active', current_hand = 1, updated_at = datetime('now') WHERE id = ?")
-          .bind(gameId),
-        env.DB.prepare('INSERT INTO hands (game_id, hand_number) VALUES (?, 1)')
-          .bind(gameId),
-        env.DB.prepare(
-          'INSERT INTO hand_actions (game_id, hand_number, seq, type, user_id, payload_json) VALUES (?, 1, 0, ?, NULL, ?)'
-        ).bind(gameId, 'deal', JSON.stringify(stateToStore)),
-        env.DB.prepare(
-          `INSERT INTO hand_players (game_id, hand_number, seat, user_id)
-           SELECT ?, ?, seat, user_id FROM game_players WHERE game_id = ?`
-        ).bind(gameId, 1, gameId),
-      ])
-
+      await startGame(env.DB, gameId, game)
       return json({ joined: true, started: true })
     }
 

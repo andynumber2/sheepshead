@@ -1,5 +1,5 @@
 import { json, err, requireUser, AuthError } from '../_helpers.js'
-import { dealHand } from '../../../shared/gameEngine.js'
+import { startGame } from '../_startGame.js'
 
 export async function onRequest({ request, env }) {
   try {
@@ -118,29 +118,9 @@ async function createGame({ request, env }) {
     )
     await env.DB.batch(botStmts)
 
-    // All 5 seats filled — start the game immediately
-    const allPlayers = [user.user_id, ...bots.map(b => b.id)]
-    const state = dealHand(allPlayers.map(String), 0, 1, 1)
-    state.reveal_partner = revealPartner
-    state.double_on_bump = doubleOnBump
-
-    const { rewindHistory: _dropped, ...stateToStore } = state
-
-    await env.DB.batch([
-      env.DB.prepare("INSERT INTO game_state (game_id, state_json, updated_at) VALUES (?, ?, datetime('now'))")
-        .bind(gameId, JSON.stringify(stateToStore)),
-      env.DB.prepare("UPDATE games SET status = 'active', current_hand = 1, updated_at = datetime('now') WHERE id = ?")
-        .bind(gameId),
-      env.DB.prepare('INSERT INTO hands (game_id, hand_number) VALUES (?, 1)')
-        .bind(gameId),
-      env.DB.prepare(
-        'INSERT INTO hand_actions (game_id, hand_number, seq, type, user_id, payload_json) VALUES (?, 1, 0, ?, NULL, ?)'
-      ).bind(gameId, 'deal', JSON.stringify(stateToStore)),
-      env.DB.prepare(
-        `INSERT INTO hand_players (game_id, hand_number, seat, user_id)
-         SELECT ?, ?, seat, user_id FROM game_players WHERE game_id = ?`
-      ).bind(gameId, 1, gameId),
-    ])
+    // All 5 seats filled: start the game immediately
+    const newGame = await env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(gameId).first()
+    await startGame(env.DB, gameId, newGame)
 
     return json({ id: gameId, name, settings, started: true }, 201)
   }
