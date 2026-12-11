@@ -1,8 +1,10 @@
-import { json, err } from '../../_helpers.js'
+import { json, err, requireUser, AuthError } from '../../_helpers.js'
 import { buildHandDigest } from '../../../../shared/recapDigest.js'
 
-export async function onRequestGet({ env, params }) {
+export async function onRequestGet({ request, env, params }) {
   try {
+    await requireUser(request, env.DB)
+
     const gameId = Number(params.gameId)
     const handNumber = Number(params.handNumber)
     if (!Number.isFinite(gameId) || !Number.isFinite(handNumber)) {
@@ -45,6 +47,7 @@ export async function onRequestGet({ env, params }) {
 
     return json(digest)
   } catch (e) {
+    if (e instanceof AuthError) return err(e.message, 401)
     console.error(e)
     return err('Failed to load recap.', 500)
   }

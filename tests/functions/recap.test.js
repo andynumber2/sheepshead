@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
-import { createTestDb, seedDrivenGame } from './helpers.js'
+import { createTestDb, seedDrivenGame, cookieFor } from './helpers.js'
 import { onRequestGet as digestGet } from '../../functions/api/recap/[gameId]/[handNumber].js'
 import { onRequestGet as actionsGet } from '../../functions/api/recap/[gameId]/[handNumber]/actions.js'
 
@@ -55,5 +55,36 @@ describe('recap failures', () => {
     expect(res.status).toBe(500)
     expect((await res.json()).error).toBe('Failed to load recap.')
     expect(spy).toHaveBeenCalled()
+  })
+})
+
+describe('recap authentication', () => {
+  test.each([
+    ['digest', digestGet],
+    ['actions', actionsGet],
+  ])('%s endpoint returns 401 without a session cookie', async (_name, handler) => {
+    const { gameId } = await seedDrivenGame(DB, 30)
+    const res = await handler({
+      request: new Request('http://test/recap'),
+      env: { DB },
+      params: { gameId: String(gameId), handNumber: '1' },
+    })
+    expect(res.status).toBe(401)
+    expect((await res.json()).error).toBe('Not authenticated.')
+  })
+
+  test.each([
+    ['digest', digestGet],
+    ['actions', actionsGet],
+  ])('%s endpoint serves a logged-in user who is not in the game', async (_name, handler) => {
+    const { gameId } = await seedDrivenGame(DB, 30)
+    const outsider = await DB.prepare(
+      "INSERT INTO users (username, password_hash, salt, is_bot) VALUES ('outsider', 'x', 'salt-outsider', 0)"
+    ).run()
+    const cookie = await cookieFor(DB, outsider.meta.last_row_id)
+
+    const res = await recapRequest(handler, gameId, cookie)
+
+    expect(res.status).toBe(200)
   })
 })
