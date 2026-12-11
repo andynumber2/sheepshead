@@ -15,19 +15,13 @@ import {
   decidePick, decideBlitz, decideBury, decideCall, decidePlay,
 } from '../../shared/botStrategy.js'
 
-async function appendAction(DB, gameId, handNumber, type, userId, payload) {
-  const row = await DB.prepare(
-    'SELECT COALESCE(MAX(seq), -1) + 1 AS next FROM hand_actions WHERE game_id = ? AND hand_number = ?'
-  ).bind(gameId, handNumber).first()
-  await DB.prepare(
-    'INSERT INTO hand_actions (game_id, hand_number, seq, type, user_id, payload_json) VALUES (?, ?, ?, ?, ?, ?)'
-  ).bind(gameId, handNumber, row.next, type, userId ? Number(userId) : null, payload ? JSON.stringify(payload) : null).run()
-}
+import { actionInsert } from './_gameWrites.js'
 
 // ─── finishHand ───────────────────────────────────────────────────────────────
-// Called when the hand reaches scoring phase. Writes score events, deals the
-// next hand, and returns the fresh state. Shared by action.js and processBotTurns.
-export async function finishHand(DB, gameId, state) {
+// Called when the hand reaches scoring phase. Pushes the score events and the
+// next deal onto `statements` (nothing is written here) and returns the fresh
+// state. Shared by action.js and processBotTurns.
+export async function finishHand(DB, gameId, state, statements) {
   let scores = state.scores
 
   if (state.isLeaster) {
@@ -98,7 +92,7 @@ export async function finishHand(DB, gameId, state) {
      SELECT ?, ?, seat, user_id FROM game_players WHERE game_id = ?`
   ).bind(gameId, nextHandNumber, gameId)
 
-  await DB.batch([...scoreStmts, ...upsertStmts, completeHandStmt, gameUpdateStmt, nextHandStmt, dealActionStmt, nextHandPlayersStmt])
+  statements.push(...scoreStmts, ...upsertStmts, completeHandStmt, gameUpdateStmt, nextHandStmt, dealActionStmt, nextHandPlayersStmt)
 
   return nextState
 }
@@ -171,8 +165,9 @@ async function createPlayBots(DB, count) {
 //   detects the new state, waits a short delay, and fires a bot_play action
 //   to trigger the next bot card — giving the appearance of sequential play.
 //
-// Saves state to the DB after each bot action and returns the final state.
-export async function processBotTurns(state, gameId, DB, game, { allowTrick1Lead = false } = {}) {
+// Pushes every write onto `statements` (the caller commits them in one guarded
+// batch together with the returned state) and returns the final state.
+export async function processBotTurns(state, gameId, DB, game, statements, { allowTrick1Lead = false } = {}) {
   // Fetch bot-type for every player in this game once upfront
   const { results: players } = await DB.prepare(
     'SELECT gp.user_id, u.bot_type FROM game_players gp JOIN users u ON u.id = gp.user_id WHERE gp.game_id = ?'
@@ -188,9 +183,8 @@ export async function processBotTurns(state, gameId, DB, game, { allowTrick1Lead
   for (let i = 0; i < MAX_ITERS; i++) {
     // Handle scoring phase entered when a bot plays the final card of a hand
     if (current.phase === 'scoring') {
-      current = await finishHand(DB, gameId, current)
+      current = await finishHand(DB, gameId, current, statements)
       canLeadTrick1 = false  // new hand — trick-1 delay applies again
-      await persistState(DB, gameId, current)
       continue
     }
 
@@ -213,16 +207,16 @@ export async function processBotTurns(state, gameId, DB, game, { allowTrick1Lead
     const { state: newState, actionType, payload } = applyBotDecision(current, nextActorId, view)
     current = newState
     if (actionType) {
-      await appendAction(DB, gameId, handNumberBeforeAction, actionType, nextActorId, payload)
+      statements.push(actionInsert(DB, gameId, handNumberBeforeAction, actionType, nextActorId, payload))
     }
 
     // Resolve no-pick (all players passed)
     if (current.phase === 'no_pick') {
       const noPickHandNumber = current.handNumber
-      current = await resolveNoPick(current, game, DB, gameId)
+      current = await resolveNoPick(current, game, DB, gameId, statements)
       const noPickSettings = JSON.parse(game.settings_json)
       if (noPickSettings.no_pick_variant === 'leasters') {
-        await appendAction(DB, gameId, noPickHandNumber, 'setup_leaster', null, null)
+        statements.push(actionInsert(DB, gameId, noPickHandNumber, 'setup_leaster', null, null))
       }
     }
 
@@ -233,10 +227,9 @@ export async function processBotTurns(state, gameId, DB, game, { allowTrick1Lead
       }
       // If the bot played the last card of the hand, score and deal the next hand.
       if (current.phase === 'scoring') {
-        current = await finishHand(DB, gameId, current)
+        current = await finishHand(DB, gameId, current, statements)
         canLeadTrick1 = false  // new hand — trick-1 delay applies again
       }
-      await persistState(DB, gameId, current)
       // If still in playing phase, stop — the frontend drives the next bot card.
       // If a new hand was dealt (picking phase), continue so picking-phase bots run.
       if (current.phase === 'playing') break
@@ -248,7 +241,6 @@ export async function processBotTurns(state, gameId, DB, game, { allowTrick1Lead
       current = awardLeasterBlind(current)
     }
 
-    await persistState(DB, gameId, current)
   }
 
   return current
@@ -311,7 +303,7 @@ function applyBotDecision(state, userId, view) {
   }
 }
 
-async function resolveNoPick(state, game, DB, gameId) {
+async function resolveNoPick(state, game, DB, gameId, statements) {
   const settings = JSON.parse(game.settings_json)
 
   if (settings.no_pick_variant === 'leasters') {
@@ -322,8 +314,8 @@ async function resolveNoPick(state, game, DB, gameId) {
     const { scores } = resolveSchwanzer(state)
     state.scores = scores
     state.phase = 'scoring'
-    await appendAction(DB, gameId, state.handNumber, 'schwanzer_score', null, JSON.stringify({ scores }))
-    return finishHand(DB, gameId, state)
+    statements.push(actionInsert(DB, gameId, state.handNumber, 'schwanzer_score', null, JSON.stringify({ scores })))
+    return finishHand(DB, gameId, state, statements)
   }
 
   // Doublers: deal a new hand with doubled multiplier
@@ -340,9 +332,9 @@ async function resolveNoPick(state, game, DB, gameId) {
   newState.double_on_bump = settings.double_on_bump
   newState.log = [...state.log, ...newState.log, `Doubler! Stakes are now ×${newMultiplier}.`]
 
-  // Complete current hand, update multiplier, and insert next hand + deal action atomically
+  // Complete current hand, update multiplier, and insert next hand + deal action
   // seq is always 0 for the first action of a new hand
-  await DB.batch([
+  statements.push(
     DB.prepare("UPDATE hands SET variant = 'no_pick', completed_at = datetime('now') WHERE game_id = ? AND hand_number = ?").bind(gameId, state.handNumber),
     DB.prepare("UPDATE games SET settings_json = json_set(settings_json, '$.doubler_multiplier', ?), updated_at = datetime('now') WHERE id = ?").bind(newMultiplier, gameId),
     DB.prepare('INSERT INTO hands (game_id, hand_number) VALUES (?, ?)').bind(gameId, nextHandNumber),
@@ -351,17 +343,7 @@ async function resolveNoPick(state, game, DB, gameId) {
       `INSERT INTO hand_players (game_id, hand_number, seat, user_id)
        SELECT ?, ?, seat, user_id FROM game_players WHERE game_id = ?`
     ).bind(gameId, nextHandNumber, gameId),
-  ])
+  )
 
   return newState
-}
-
-async function persistState(DB, gameId, state) {
-  const { rewindHistory: _dropped, ...stateToStore } = state
-  await DB.prepare(
-    "UPDATE game_state SET state_json = ?, updated_at = datetime('now') WHERE game_id = ?"
-  ).bind(JSON.stringify(stateToStore), gameId).run()
-  await DB.prepare(
-    "UPDATE games SET updated_at = datetime('now') WHERE id = ?"
-  ).bind(gameId).run()
 }

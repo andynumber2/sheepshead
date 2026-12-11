@@ -1,0 +1,202 @@
+import { getPlatformProxy } from 'wrangler'
+import { readdirSync, readFileSync } from 'node:fs'
+import { onRequestPost as actionHandler } from '../../functions/api/games/[id]/action.js'
+import { onRequestPost as fillWithBots } from '../../functions/api/games/[id]/fill-with-bots.js'
+
+// Splits a migration file into single statements. Comment lines are dropped
+// first so that a semicolon inside a comment cannot split a statement.
+function splitStatements(sql) {
+  const withoutComments = sql
+    .split('\n')
+    .filter(line => !line.trim().startsWith('--'))
+    .join('\n')
+  return withoutComments
+    .split(';')
+    .map(s => s.replace(/\s+/g, ' ').trim())
+    .filter(s => s.length > 0)
+}
+
+// In-memory D1 with every migration applied.
+export async function createTestDb() {
+  const proxy = await getPlatformProxy({ persist: false })
+  const DB = proxy.env.DB
+  const files = readdirSync('migrations').filter(f => f.endsWith('.sql')).sort()
+  for (const file of files) {
+    const sql = readFileSync(`migrations/${file}`, 'utf8')
+    for (const statement of splitStatements(sql)) {
+      await DB.prepare(statement).run()
+    }
+  }
+  return { DB, dispose: () => proxy.dispose() }
+}
+
+let userCounter = 0
+
+export async function cookieFor(DB, userId) {
+  const token = `test-session-${userId}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+  const expires = new Date(Date.now() + 3600 * 1000).toISOString()
+  await DB.prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)')
+    .bind(token, userId, expires).run()
+  return `session=${token}`
+}
+
+async function createPlayBotUser(DB) {
+  userCounter++
+  const name = `tester-${userCounter}-${Math.random().toString(16).slice(2, 8)}`
+  const result = await DB.prepare(
+    "INSERT INTO users (username, password_hash, salt, is_bot, bot_type) VALUES (?, 'x', ?, 1, 'play')"
+  ).bind(name, `test-salt-${name}`).run()
+  return result.meta.last_row_id
+}
+
+// Creates an active game with five seats and hand 1 dealt. All five users are
+// play bots, including the one who owns the session. The hand is advanced by the
+// real fill-with-bots handler, so it stops at the first point where the next
+// move is a bot_play (or earlier if a no-pick variant redeals).
+export async function seedGame(DB, { noPickVariant = 'leasters' } = {}) {
+  const userId = await createPlayBotUser(DB)
+  const settings = {
+    no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: false,
+    reveal_partner: false, double_on_bump: true,
+  }
+  const game = await DB.prepare(
+    "INSERT INTO games (name, settings_json, created_by) VALUES ('test game', ?, ?)"
+  ).bind(JSON.stringify(settings), userId).run()
+  const gameId = game.meta.last_row_id
+  await DB.prepare('INSERT INTO game_players (game_id, user_id, seat) VALUES (?, ?, 0)')
+    .bind(gameId, userId).run()
+
+  const cookie = await cookieFor(DB, userId)
+  const response = await fillWithBots({
+    request: new Request('http://test/fill', { method: 'POST', headers: { Cookie: cookie } }),
+    env: { DB },
+    params: { id: String(gameId) },
+  })
+  if (response.status !== 200) {
+    throw new Error(`seedGame: fill-with-bots returned ${response.status}: ${await response.text()}`)
+  }
+  return { gameId, userId, cookie }
+}
+
+export async function post(DB, gameId, body, cookie) {
+  return actionHandler({
+    request: new Request('http://test/action', {
+      method: 'POST',
+      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+    env: { DB },
+    params: { id: String(gameId) },
+  })
+}
+
+// Wraps DB so that the first game_state SELECT runs, then waits. `reached`
+// resolves once that read has happened; call `release()` to let the request go
+// on with its (now possibly stale) copy of the state.
+export function pauseAfterStateRead(DB) {
+  let signalReached
+  let release
+  const reached = new Promise(resolve => { signalReached = resolve })
+  const released = new Promise(resolve => { release = resolve })
+  let paused = false
+
+  const wrapped = new Proxy(DB, {
+    get(target, prop) {
+      if (prop !== 'prepare') {
+        const value = target[prop]
+        if (typeof value === 'function') return value.bind(target)
+        return value
+      }
+      return sql => {
+        const statement = target.prepare(sql)
+        const isStateRead = !paused && /^\s*SELECT[\s\S]*FROM game_state/i.test(sql)
+        if (!isStateRead) return statement
+        paused = true
+        return {
+          bind: (...args) => {
+            const bound = statement.bind(...args)
+            return {
+              first: async () => {
+                const row = await bound.first()
+                signalReached()
+                await released
+                return row
+              },
+            }
+          },
+        }
+      }
+    },
+  })
+
+  return { DB: wrapped, reached, release }
+}
+
+// Wraps DB so that after every game_state SELECT a different writer "wins":
+// the version is bumped, so the reading request's commit always conflicts.
+export function conflictOnEveryStateRead(DB) {
+  return new Proxy(DB, {
+    get(target, prop) {
+      if (prop !== 'prepare') {
+        const value = target[prop]
+        if (typeof value === 'function') return value.bind(target)
+        return value
+      }
+      return sql => {
+        const statement = target.prepare(sql)
+        if (!/^\s*SELECT[\s\S]*FROM game_state/i.test(sql)) return statement
+        return {
+          bind: (...args) => {
+            const bound = statement.bind(...args)
+            return {
+              first: async () => {
+                const row = await bound.first()
+                await target.prepare('UPDATE game_state SET version = version + 1').run()
+                return row
+              },
+            }
+          },
+        }
+      }
+    },
+  })
+}
+
+// Seeds a game and plays hand 1 with bot_play until it has `plays` play_card
+// rows (30 completes the hand). The deal is random, and a few deals wedge the
+// engine with a 400 "has no legal cards to play" (existing bug, tracked as #226).
+// Only that exact error retires the game and seeds a new one; any other non-200
+// response throws, so a real regression is never mistaken for a bad deal.
+export async function seedDrivenGame(DB, plays, options) {
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const game = await seedGame(DB, options)
+    let stuck = false
+    while (!stuck) {
+      const done = await DB.prepare(
+        "SELECT COUNT(*) AS n FROM hand_actions WHERE game_id = ? AND hand_number = 1 AND type = 'play_card'"
+      ).bind(game.gameId).first()
+      if (done.n >= plays) return game
+      const res = await post(DB, game.gameId, { type: 'bot_play' }, game.cookie)
+      if (res.status !== 200) {
+        const text = await res.text()
+        const knownWedge = res.status === 400 && /has no legal cards to play/.test(text)
+        if (!knownWedge) throw new Error(`seedDrivenGame: bot_play returned ${res.status}: ${text}`)
+        stuck = true
+      }
+    }
+    await DB.prepare("UPDATE games SET status = 'complete' WHERE id = ?").bind(game.gameId).run()
+  }
+  throw new Error('seedDrivenGame: no playable deal found')
+}
+
+export async function count(DB, sql, ...args) {
+  const row = await DB.prepare(sql).bind(...args).first()
+  return row.n
+}
+
+export async function readState(DB, gameId) {
+  const row = await DB.prepare(
+    'SELECT state_json, version FROM game_state WHERE game_id = ?'
+  ).bind(gameId).first()
+  return { state: JSON.parse(row.state_json), version: row.version }
+}

@@ -1,0 +1,253 @@
+import { describe, test, expect, beforeEach, afterEach } from 'vitest'
+import {
+  createTestDb, seedGame, post, pauseAfterStateRead, conflictOnEveryStateRead,
+  cookieFor, count, readState, seedDrivenGame,
+} from './helpers.js'
+import { onRequestPatch as settingsPatch } from '../../functions/api/games/[id]/settings.js'
+import { currentPlayer, currentPicker, dealHand, getLegalCards } from '../../shared/gameEngine.js'
+import { replayActions } from '../../shared/actionReplay.js'
+import { commitGame, ConflictError } from '../../functions/api/_gameWrites.js'
+
+let DB
+let dispose
+
+beforeEach(async () => {
+  const db = await createTestDb()
+  DB = db.DB
+  dispose = db.dispose
+})
+
+afterEach(async () => {
+  await dispose()
+})
+
+const playCount = (gameId, hand = 1) => count(
+  DB, "SELECT COUNT(*) AS n FROM hand_actions WHERE game_id = ? AND hand_number = ? AND type = 'play_card'",
+  gameId, hand
+)
+
+async function logChange(gameId, cookie) {
+  return settingsPatch({
+    request: new Request('http://test/settings', {
+      method: 'PATCH',
+      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ log_change: true }),
+    }),
+    env: { DB },
+    params: { id: String(gameId) },
+  })
+}
+
+async function seatedPlayerIds(gameId) {
+  const { results } = await DB.prepare(
+    'SELECT user_id FROM game_players WHERE game_id = ? ORDER BY seat'
+  ).bind(gameId).all()
+  return results.map(r => String(r.user_id))
+}
+
+describe('test setup', () => {
+  test('seedGame then bot_play returns 200', async () => {
+    const { gameId, cookie } = await seedGame(DB)
+    const res = await post(DB, gameId, { type: 'bot_play' }, cookie)
+    expect(res.status).toBe(200)
+  })
+})
+
+describe('concurrent requests', () => {
+  test('duplicate bot_play logs one move', async () => {
+    const { gameId, cookie } = await seedGame(DB)
+    const plays = await playCount(gameId)
+    const before = await readState(DB, gameId)
+
+    const paused = pauseAfterStateRead(DB)
+    const pendingB = post(paused.DB, gameId, { type: 'bot_play' }, cookie)
+    await paused.reached
+    const a = await post(DB, gameId, { type: 'bot_play' }, cookie)
+    paused.release()
+    const b = await pendingB
+
+    expect(a.status).toBe(200)
+    expect(b.status).toBe(200)
+    expect(await playCount(gameId)).toBe(plays + 1)
+    expect((await readState(DB, gameId)).version).toBe(before.version + 1)
+  })
+
+  test('duplicate on the hand last card scores once', async () => {
+    const { gameId, cookie } = await seedDrivenGame(DB, 29)
+
+    const paused = pauseAfterStateRead(DB)
+    const pendingB = post(paused.DB, gameId, { type: 'bot_play' }, cookie)
+    await paused.reached
+    const a = await post(DB, gameId, { type: 'bot_play' }, cookie)
+    paused.release()
+    const b = await pendingB
+
+    expect(a.status).toBe(200)
+    expect(b.status).toBe(200)
+    expect(await count(DB, 'SELECT COUNT(*) AS n FROM score_events WHERE game_id = ? AND hand_number = 1', gameId)).toBe(5)
+    expect(await count(DB, 'SELECT COUNT(*) AS n FROM hands WHERE game_id = ? AND hand_number = 2', gameId)).toBe(1)
+    expect(await playCount(gameId, 1)).toBe(30)
+  })
+
+  test('human move that loses to a settings log line is retried', async () => {
+    const { gameId, userId, cookie } = await seedGame(DB)
+    const { state } = await readState(DB, gameId)
+    const mover = currentPlayer(state)
+    const moverCookie = await cookieFor(DB, Number(mover))
+    const plays = await playCount(gameId)
+
+    const paused = pauseAfterStateRead(DB)
+    const pendingB = post(paused.DB, gameId, {
+      type: 'play_card', payload: { cardId: getLegalCards(state, mover)[0].id },
+    }, moverCookie)
+    await paused.reached
+    const a = await logChange(gameId, cookie)
+    expect(a.status).toBe(200)
+    paused.release()
+    const b = await pendingB
+
+    expect(b.status).toBe(200)
+    expect(await playCount(gameId)).toBe(plays + 1)
+    const saved = (await readState(DB, gameId)).state
+    expect(saved.log.some(line => line.startsWith('Next Hand:'))).toBe(true)
+  })
+
+  test('bot_play that loses without the turn moving still plays', async () => {
+    const { gameId, cookie } = await seedGame(DB)
+    const plays = await playCount(gameId)
+
+    const paused = pauseAfterStateRead(DB)
+    const pendingB = post(paused.DB, gameId, { type: 'bot_play' }, cookie)
+    await paused.reached
+    const a = await logChange(gameId, cookie)
+    expect(a.status).toBe(200)
+    paused.release()
+    const b = await pendingB
+
+    expect(b.status).toBe(200)
+    expect(await playCount(gameId)).toBe(plays + 1)
+    const saved = (await readState(DB, gameId)).state
+    expect(saved.log.some(line => line.startsWith('Next Hand:'))).toBe(true)
+  })
+
+  test('stale pass after the hand ended', async () => {
+    const { gameId } = await seedGame(DB)
+    const playerIds = await seatedPlayerIds(gameId)
+
+    // Put the game in a fresh picking phase of hand 1.
+    const handOne = dealHand(playerIds, 0, 1, 1)
+    await DB.prepare('UPDATE game_state SET state_json = ?, version = version + 1 WHERE game_id = ?')
+      .bind(JSON.stringify(handOne), gameId).run()
+    const picker = currentPicker(handOne)
+    const pickerCookie = await cookieFor(DB, Number(picker))
+
+    const paused = pauseAfterStateRead(DB)
+    const pendingB = post(paused.DB, gameId, { type: 'pass' }, pickerCookie)
+    await paused.reached
+
+    // Meanwhile the hand ends and hand 2 is dealt.
+    const handTwo = dealHand(playerIds, 1, 2, 1)
+    await DB.batch([
+      DB.prepare('UPDATE game_state SET state_json = ?, version = version + 1 WHERE game_id = ?')
+        .bind(JSON.stringify(handTwo), gameId),
+      DB.prepare('INSERT INTO hands (game_id, hand_number) VALUES (?, 2)').bind(gameId),
+      DB.prepare(
+        "INSERT INTO hand_actions (game_id, hand_number, seq, type, payload_json) VALUES (?, 2, 0, 'deal', ?)"
+      ).bind(gameId, JSON.stringify(handTwo)),
+    ])
+    paused.release()
+    const b = await pendingB
+
+    expect(b.status).toBe(409)
+    expect(await count(DB, 'SELECT COUNT(*) AS n FROM hand_actions WHERE game_id = ? AND hand_number = 2', gameId)).toBe(1)
+  })
+
+  test.each(['rewind_play', 'rewind_trick'])('%s that loses', async rewindType => {
+    const { gameId, userId, cookie } = await seedGame(DB)
+    await DB.prepare("UPDATE users SET is_admin = 1 WHERE id = ?").bind(userId).run()
+    await DB.prepare("UPDATE games SET settings_json = json_set(settings_json, '$.is_test_mode', json('true')) WHERE id = ?")
+      .bind(gameId).run()
+
+    const paused = pauseAfterStateRead(DB)
+    const pendingB = post(paused.DB, gameId, { type: rewindType }, cookie)
+    await paused.reached
+    const a = await post(DB, gameId, { type: 'bot_play' }, cookie)
+    expect(a.status).toBe(200)
+    const idsBefore = (await DB.prepare('SELECT id FROM hand_actions WHERE game_id = ? ORDER BY id').bind(gameId).all()).results
+    const stateBefore = await readState(DB, gameId)
+    paused.release()
+    const b = await pendingB
+
+    expect(b.status).toBe(409)
+    expect(await readState(DB, gameId)).toEqual(stateBefore)
+    const idsAfter = (await DB.prepare('SELECT id FROM hand_actions WHERE game_id = ? ORDER BY id').bind(gameId).all()).results
+    expect(idsAfter).toEqual(idsBefore)
+  })
+
+  test('three conflicts in a row', async () => {
+    const { gameId, cookie } = await seedGame(DB)
+    const plays = await playCount(gameId)
+    const total = await count(DB, 'SELECT COUNT(*) AS n FROM hand_actions WHERE game_id = ?', gameId)
+
+    const res = await post(conflictOnEveryStateRead(DB), gameId, { type: 'bot_play' }, cookie)
+
+    expect(res.status).toBe(409)
+    expect((await res.json()).error).toBe('The game changed. Please try again.')
+    expect(await playCount(gameId)).toBe(plays)
+    expect(await count(DB, 'SELECT COUNT(*) AS n FROM hand_actions WHERE game_id = ?', gameId)).toBe(total)
+  })
+})
+
+describe('commitGame', () => {
+  test('a batch that fails without a conflict rethrows the original error', async () => {
+    const { gameId } = await seedGame(DB)
+    const before = await readState(DB, gameId)
+    const bad = DB.prepare('INSERT INTO table_that_does_not_exist (x) VALUES (1)')
+
+    let caught
+    try {
+      await commitGame(DB, gameId, before.version, before.state, [bad])
+    } catch (e) {
+      caught = e
+    }
+
+    expect(caught).toBeDefined()
+    expect(caught).not.toBeInstanceOf(ConflictError)
+    expect(String(caught.message)).toMatch(/table_that_does_not_exist/)
+    const after = await readState(DB, gameId)
+    expect(after.version).toBe(before.version)
+    expect(after.state).toEqual(before.state)
+  })
+
+  test('a stale version rolls the whole batch back', async () => {
+    const { gameId } = await seedGame(DB)
+    const before = await readState(DB, gameId)
+    const marker = DB.prepare(
+      "INSERT INTO config (key, value) VALUES ('rollback-marker', 'x')"
+    )
+
+    await expect(
+      commitGame(DB, gameId, before.version + 5, { ...before.state, log: ['changed'] }, [marker])
+    ).rejects.toBeInstanceOf(ConflictError)
+
+    const after = await readState(DB, gameId)
+    expect(after.version).toBe(before.version)
+    expect(after.state).toEqual(before.state)
+    expect(await count(DB, "SELECT COUNT(*) AS n FROM config WHERE key = 'rollback-marker'")).toBe(0)
+  })
+})
+
+describe('fill-with-bots', () => {
+  test('bots fill a game with gap-free actions that replay to the saved state', async () => {
+    const { gameId } = await seedGame(DB)
+    const { state } = await readState(DB, gameId)
+
+    const { results } = await DB.prepare(
+      'SELECT seq, type, user_id, payload_json FROM hand_actions WHERE game_id = ? AND hand_number = ? ORDER BY seq'
+    ).bind(gameId, state.handNumber).all()
+
+    expect(results.map(r => r.seq)).toEqual(results.map((_, i) => i))
+    const { rewindHistory: _dropped, ...replayed } = replayActions(results)
+    expect(state).toEqual(replayed)
+  })
+})
