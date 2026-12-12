@@ -23,7 +23,8 @@ async function listGames({ request, env }) {
            g.created_by,
            g.admin_user_id,
            COUNT(gp.id) as player_count,
-           MAX(CASE WHEN gp.user_id = ? AND gp.stand_in IS NULL THEN 1 ELSE 0 END) as is_member
+           MAX(CASE WHEN gp.user_id = ?1 AND gp.stand_in IS NULL THEN 1 ELSE 0 END) as is_member,
+           MAX(CASE WHEN gp.user_id = ?1 AND gp.stand_in = 'replaced' THEN 1 ELSE 0 END) as my_seat_replaced
     FROM games g
     JOIN users u ON u.id = g.created_by
     LEFT JOIN game_players gp ON gp.game_id = g.id
@@ -43,6 +44,7 @@ async function listGames({ request, env }) {
       created_by_username:  g.created_by_username,
       player_count:         g.player_count,
       is_member:            g.is_member === 1,
+      my_seat_replaced:     g.my_seat_replaced === 1,
       is_admin:             g.admin_user_id === user.user_id,
       admin_user_id:        g.admin_user_id,
       settings,

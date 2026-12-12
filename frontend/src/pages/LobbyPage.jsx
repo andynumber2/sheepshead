@@ -17,6 +17,7 @@ export default function LobbyPage({ user, onNavigate, onLogout }) {
   const [error, setError]       = useState(null)
 
   const myGame = games.find(g => g.is_member)
+  const replacedGame = games.find(g => g.my_seat_replaced)
 
   async function loadGames() {
     try {
@@ -156,6 +157,22 @@ export default function LobbyPage({ user, onNavigate, onLogout }) {
               onClick={e => { e.preventDefault(); onNavigate(`/game/${myGame.id}`) }}
             >
               Rejoin →
+            </a>
+          </p>
+        </article>
+      )}
+
+      {/* Replaced-seat banner */}
+      {replacedGame && (
+        <article style={{ background: 'rgba(245,158,11,0.15)', borderLeft: '3px solid #f59e0b', marginBottom: 16 }}>
+          <p style={{ margin: 0 }}>
+            A bot is playing your seat in {replacedGame.name}.{' '}
+            <a
+              href={`#/game/${replacedGame.id}`}
+              style={{ fontWeight: 600 }}
+              onClick={e => { e.preventDefault(); onNavigate(`/game/${replacedGame.id}`) }}
+            >
+              Take it back →
             </a>
           </p>
         </article>

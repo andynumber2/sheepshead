@@ -51,3 +51,25 @@ describe('LobbyPage: stand-in membership', () => {
     expect(join.disabled).toBe(false)
   })
 })
+
+describe('LobbyPage: replaced seat banner', () => {
+  const renderLobby = (onNavigate) =>
+    render(<LobbyPage user={{ id: 1, username: 'u', is_admin: false }} onNavigate={onNavigate} onLogout={() => {}} />)
+
+  test('shows the banner for a replaced seat and navigates to the game', async () => {
+    api.games.list.mockReset().mockResolvedValue([{ ...games[0], my_seat_replaced: true }, games[1]])
+    const onNavigate = vi.fn()
+    renderLobby(onNavigate)
+    await screen.findByText(/A bot is playing your seat in/)
+    expect(screen.getByText(/A bot is playing your seat in/).textContent).toContain('First')
+    fireEvent.click(screen.getByText('Take it back →'))
+    expect(onNavigate).toHaveBeenCalledWith('/game/11')
+  })
+
+  test('shows no banner when no seat was replaced', async () => {
+    api.games.list.mockReset().mockResolvedValue(games)
+    renderLobby(() => {})
+    await screen.findByText('First')
+    expect(screen.queryByText(/A bot is playing your seat/)).toBeNull()
+  })
+})
