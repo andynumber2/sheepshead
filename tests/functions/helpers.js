@@ -1,6 +1,7 @@
 import { getPlatformProxy } from 'wrangler'
 import { readdirSync, readFileSync } from 'node:fs'
 import { onRequestPost as actionHandler } from '../../functions/api/games/[id]/action.js'
+import { SESSION_COOKIE } from '../../functions/api/_helpers.js'
 import { onRequestPost as fillWithBots } from '../../functions/api/games/[id]/fill-with-bots.js'
 import { onRequestGet as gameGet } from '../../functions/api/games/[id]/index.js'
 import { getNextActor, applyBotDecision } from '../../functions/api/_botHelpers.js'
@@ -41,7 +42,7 @@ export async function cookieFor(DB, userId) {
   const expires = new Date(Date.now() + 3600 * 1000).toISOString()
   await DB.prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)')
     .bind(token, userId, expires).run()
-  return `session=${token}`
+  return `${SESSION_COOKIE}=${token}`
 }
 
 async function createPlayBotUser(DB) {
