@@ -2,8 +2,7 @@ import { json, err, requireUser, AuthError } from '../../_helpers.js'
 import {
   pick, blitz, pass, bury, callAce, callAceUnder, callTen, callKing, goAlone, playCard,
   crack, recrack,
-  setupLeaster, awardLeasterBlind,
-  resolveSchwanzer,
+  setupLeaster, resolveSchwanzer,
   currentPlayer, playerMarker,
 } from '../../../../shared/gameEngine.js'
 import { replayActions } from '../../../../shared/actionReplay.js'
@@ -227,10 +226,6 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       const handNumberBeforePlay = state.handNumber
       state = playCard(state, userId, payload?.cardId)
       statements.push(actionInsert(DB, gameId, handNumberBeforePlay, 'play_card', userId, { cardId: payload?.cardId }))
-
-      if (state.isLeaster && state.leasterBlind?.length > 0 && state.tricks.length === 1) {
-        state = awardLeasterBlind(state)
-      }
 
       if (state.phase === 'scoring') {
         state = await finishHand(DB, gameId, state, statements)

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { replayActions } from './actionReplay.js'
-import { dealHand, pick, bury, pass, setupLeaster, awardLeasterBlind, playCard, currentPlayer } from './gameEngine.js'
+import { dealHand, pick, bury, pass, setupLeaster, playCard, currentPlayer } from './gameEngine.js'
 
 const c = (rank, suit) => ({ id: `${rank}${suit}`, rank, suit })
 
@@ -74,7 +74,7 @@ describe('replayActions', () => {
     expect(() => replayActions(actions)).toThrow("unknown action type 'unknown'")
   })
 
-  it('awards leasterBlind after first trick in leaster via play_card replay', () => {
+  it('awards leasterBlind to the last trick winner in leaster via play_card replay', () => {
     const playerIds = ['1', '2', '3', '4', '5']
     const initial = dealHand(playerIds, 0, 1, 1)
 
@@ -106,17 +106,20 @@ describe('replayActions', () => {
       return { userId: uid, card: matching.length > 0 ? matching[0] : hand[0] }
     }
 
-    // Play the first trick via direct engine calls, collecting card plays
+    // Play all 6 tricks via direct engine calls, collecting card plays
     const trickPlays = []
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 30; i++) {
       const { userId, card } = pickValidCard(direct)
       trickPlays.push({ userId, cardId: card.id })
       direct = playCard(direct, userId, card.id)
+      if (i === 4) {
+        // Trick 1 is complete, but the blind is held until the last trick
+        expect(direct.leasterBlind).toHaveLength(2)
+        expect(direct.tricks[0].plays).toHaveLength(5)
+      }
     }
-    // After 5 cards, trick 1 is complete — award leaster blind directly
-    direct = awardLeasterBlind(direct)
 
-    // Build replay actions: deal → 5 passes → setup_leaster → 5 play_cards
+    // Build replay actions: deal, 5 passes, setup_leaster, 30 play_cards
     const actions = [
       { type: 'deal', user_id: null, payload_json: JSON.stringify(initial) },
       ...initial.pickOrder.map(pid => ({ type: 'pass', user_id: Number(pid), payload_json: null })),
@@ -129,13 +132,15 @@ describe('replayActions', () => {
     ]
     const replayed = replayActions(actions)
 
-    // leasterBlind should be empty — awarded to trick 1 winner
+    // leasterBlind should be empty: awarded to the last trick winner
     expect(replayed.leasterBlind).toHaveLength(0)
-    // One completed trick
-    expect(replayed.tricks).toHaveLength(1)
-    // The first trick should contain 7 plays (5 cards + 2 blind cards added by awardLeasterBlind)
-    expect(replayed.tricks[0].plays).toHaveLength(7)
+    expect(replayed.tricks).toHaveLength(6)
+    expect(replayed.phase).toBe('scoring')
+    // Only the last trick holds the blind (5 cards + 2 blind cards)
+    expect(replayed.tricks[0].plays).toHaveLength(5)
+    expect(replayed.tricks[5].plays).toHaveLength(7)
+    expect(replayed.tricks[5].plays.slice(5).every(p => p.userId === replayed.tricks[5].winner)).toBe(true)
     // State should match direct engine result
-    expect(replayed.tricks[0].winner).toBe(direct.tricks[0].winner)
+    expect(replayed.tricks).toEqual(direct.tricks)
   })
 })
