@@ -96,6 +96,21 @@ export async function replaceableUserIds(DB, gameId, state) {
   return ids
 }
 
+// Same rule as replaceableUserIds, computed from rows the game GET already loaded.
+// players: rows with user_id, is_bot, stand_in, is_absent (last seen over 2 minutes ago)
+// and turn_reset_stale (turn_reset_at empty or over 60 seconds ago). actionsIdle: the
+// newest action of the current hand is over 60 seconds old. Time is compared in SQL.
+export function replaceableFromRows(players, state, actionsIdle) {
+  const playing = players.filter(p => p.seat !== null && p.seat !== undefined && !p.is_bot && p.stand_in === null)
+  const ids = new Set(playing.filter(p => p.is_absent).map(p => String(p.user_id)))
+  const actor = state ? getNextActor(state) : null
+  if (actor && actionsIdle) {
+    const actorRow = playing.find(p => String(p.user_id) === String(actor))
+    if (actorRow && actorRow.turn_reset_stale) ids.add(String(actor))
+  }
+  return ids
+}
+
 // Completes games with no committed action for 2 hours. Presence writes touch only
 // game_players, so polling never keeps a game alive. gameId limits it to one game.
 export async function sweepStaleGames(DB, gameId = null) {

@@ -1,15 +1,22 @@
 import { json, err, requireUser, getDayScoreRange, getScoreTimezone, AuthError } from '../../_helpers.js'
 import { getPlayerView } from '../../../../shared/gameEngine.js'
-import { touchPresenceStatement, replaceableUserIds, loadSeats, isPlayingHuman, sweepStaleGames } from '../../_seats.js'
+import { touchPresenceStatement, replaceableFromRows, sweepStaleGames } from '../../_seats.js'
 
 export async function onRequestGet({ request, env, params }) {
   try {
     const user = await requireUser(request, env.DB)
     const gameId = params.id
 
-    await sweepStaleGames(env.DB, gameId)
-    const game = await env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(gameId).first()
+    const game = await env.DB.prepare(
+      "SELECT *, updated_at < datetime('now', '-2 hours') AS is_stale FROM games WHERE id = ?"
+    ).bind(gameId).first()
     if (!game) return err('Game not found.', 404)
+
+    // Complete a stale game only when the loaded row says it is stale.
+    if (game.is_stale && (game.status === 'waiting' || game.status === 'active')) {
+      await sweepStaleGames(env.DB, gameId)
+      game.status = 'complete'
+    }
 
     const rawSettings = JSON.parse(game.settings_json)
     // Normalize booleans: json_set may store 1/0 (SQLite integers) instead of true/false
@@ -20,22 +27,29 @@ export async function onRequestGet({ request, env, params }) {
       double_on_bump: !!rawSettings.double_on_bump,
     }
 
-    // Polling counts as presence for a seated caller (written at most every 30 seconds).
-    await touchPresenceStatement(env.DB, gameId, user.user_id).run()
-
     // A finished game lists everyone who played it, including people who left.
     const playerSet = game.status === 'complete'
       ? `SELECT user_id FROM hand_players WHERE game_id = ?1
          UNION SELECT user_id FROM game_players WHERE game_id = ?1`
       : 'SELECT user_id FROM game_players WHERE game_id = ?1'
 
-    const { results: players } = await env.DB.prepare(
-      `SELECT gp.seat, u.id AS user_id, gp.stand_in, gp.leave_after_hand, u.username, u.is_bot, u.bot_type
+    const { results: playerRows } = await env.DB.prepare(
+      `SELECT gp.seat, u.id AS user_id, gp.stand_in, gp.leave_after_hand, u.username, u.is_bot, u.bot_type,
+              (gp.last_seen_at IS NULL OR gp.last_seen_at < datetime('now', '-30 seconds')) AS presence_stale,
+              (gp.last_seen_at IS NOT NULL AND gp.last_seen_at < datetime('now', '-2 minutes')) AS is_absent,
+              (gp.turn_reset_at IS NULL OR gp.turn_reset_at < datetime('now', '-60 seconds')) AS turn_reset_stale
        FROM users u
        LEFT JOIN game_players gp ON gp.user_id = u.id AND gp.game_id = ?1
        WHERE u.id IN (${playerSet})
        ORDER BY gp.seat IS NULL, gp.seat, u.username`
     ).bind(gameId).all()
+
+    // Polling counts as presence for a seated caller (written at most every 30 seconds).
+    const callerRow = playerRows.find(p => p.user_id === user.user_id && p.seat !== null)
+    if (callerRow && callerRow.presence_stale) {
+      await touchPresenceStatement(env.DB, gameId, user.user_id).run()
+    }
+    const players = playerRows.map(({ presence_stale, is_absent, turn_reset_stale, ...rest }) => rest)
 
     // Lifetime from user_scores cache; game score and day score from bounded score_events queries
     const timezone = await getScoreTimezone(env.DB)
@@ -67,13 +81,17 @@ export async function onRequestGet({ request, env, params }) {
     let loadedState = null
     if (game.status === 'active') {
       const stateRow = await env.DB.prepare(
-        'SELECT state_json FROM game_state WHERE game_id = ?'
+        `SELECT state_json,
+                (SELECT MAX(created_at) FROM hand_actions
+                  WHERE game_id = ?1 AND hand_number = json_extract(state_json, '$.handNumber'))
+                  < datetime('now', '-60 seconds') AS actions_idle
+         FROM game_state WHERE game_id = ?1`
       ).bind(gameId).first()
       if (stateRow) loadedState = JSON.parse(stateRow.state_json)
-      const seats = await loadSeats(env.DB, gameId)
-      const callerSeat = seats.find(seat => seat.user_id === String(user.user_id))
-      callerCanReplace = !!callerSeat && isPlayingHuman(callerSeat)
-      if (callerCanReplace) replaceable = await replaceableUserIds(env.DB, gameId, loadedState)
+      callerCanReplace = !!callerRow && !callerRow.is_bot && callerRow.stand_in === null
+      if (callerCanReplace) {
+        replaceable = replaceableFromRows(playerRows, loadedState, !!stateRow?.actions_idle)
+      }
     }
 
     const playersWithScores = players.map(p => ({
