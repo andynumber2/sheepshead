@@ -88,7 +88,8 @@ export async function replaceableUserIds(DB, gameId, state) {
        JOIN users u ON u.id = gp.user_id
        WHERE gp.game_id = ?1 AND gp.user_id = ?2 AND u.is_bot = 0 AND gp.stand_in IS NULL
          AND (SELECT MAX(created_at) FROM hand_actions WHERE game_id = ?1 AND hand_number = ?3)
-             < datetime('now', '-60 seconds')`
+             < datetime('now', '-60 seconds')
+         AND (gp.turn_reset_at IS NULL OR gp.turn_reset_at < datetime('now', '-60 seconds'))`
     ).bind(gameId, Number(actor), state.handNumber).first()
     if (idle) ids.add(String(actor))
   }

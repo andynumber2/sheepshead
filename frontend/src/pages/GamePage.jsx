@@ -302,7 +302,10 @@ export default function GamePage({ gameId, user, onNavigate }) {
   }
 
   async function handleEndGame() {
-    if (!window.confirm("End this game for everyone? The current hand won't count.")) return
+    const message = gameData?.status === 'waiting'
+      ? 'End this game for everyone?'
+      : "End this game for everyone? The current hand won't count."
+    if (!window.confirm(message)) return
     await runControl(() => api.games.end(gameId))
   }
 

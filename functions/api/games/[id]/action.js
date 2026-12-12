@@ -24,6 +24,25 @@ const SEAT_ACTIONS = new Set(['leave_after_hand', 'leave_now', 'replace_with_bot
 
 // Identifies "whose turn is it, in which hand". Two reads with the same key
 // mean no move was made between them.
+// Hands a seat to a stand-in bot: seat write, log line, admin handoff, and ending the game
+// when no playing human remains. Pushes onto statements; returns the new state, whether the
+// game ended, and the seat overrides the bot run must see.
+async function standInSeat(DB, gameId, state, statements, userId, kind, logLine) {
+  const overrides = new Map([[userId, { stand_in: kind, leave_after_hand: false }]])
+  statements.push(
+    DB.prepare('UPDATE game_players SET stand_in = ?, leave_after_hand = 0 WHERE game_id = ? AND user_id = ?')
+      .bind(kind, gameId, Number(userId))
+  )
+  statements.push(reassignAdminStatement(DB, gameId))
+  const remaining = (await loadSeats(DB, gameId, overrides)).filter(isPlayingHuman)
+  let gameEnded = false
+  if (remaining.length === 0) {
+    statements.push(endGameStatement(DB, gameId))
+    gameEnded = true
+  }
+  return { state: { ...state, log: [...state.log, logLine] }, gameEnded, overrides }
+}
+
 function turnKey(state) {
   return JSON.stringify([
     state.phase,
@@ -300,22 +319,10 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
 
     case 'leave_now': {
       const callerId = String(user.user_id)
-      const overrides = new Map([[callerId, { stand_in: 'left', leave_after_hand: false }]])
       const seats = await loadSeats(DB, gameId)
       const caller = seats.find(seat => seat.user_id === callerId)
       if (!caller || !isPlayingHuman(caller)) return err('Only a seated player can do this.', 403)
-      statements.push(
-        DB.prepare("UPDATE game_players SET stand_in = 'left', leave_after_hand = 0 WHERE game_id = ? AND user_id = ?")
-          .bind(gameId, user.user_id)
-      )
-      state = { ...state, log: [...state.log, `${playerMarker(callerId)} left. A bot will finish the hand.`] }
-      statements.push(reassignAdminStatement(DB, gameId))
-      seatOverridesForBots = overrides
-      const remaining = (await loadSeats(DB, gameId, overrides)).filter(isPlayingHuman)
-      if (remaining.length === 0) {
-        statements.push(endGameStatement(DB, gameId))
-        gameEnded = true
-      }
+      ;({ state, gameEnded, overrides: seatOverridesForBots } = await standInSeat(DB, gameId, state, statements, callerId, 'left', `${playerMarker(callerId)} left. A bot will finish the hand.`))
       break
     }
 
@@ -328,19 +335,7 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       if (targetId === callerId) return err('You cannot replace yourself.', 400)
       const replaceable = await replaceableUserIds(DB, gameId, state)
       if (!replaceable.has(targetId)) return err('That player cannot be replaced right now.', 400)
-      const overrides = new Map([[targetId, { stand_in: 'replaced', leave_after_hand: false }]])
-      statements.push(
-        DB.prepare("UPDATE game_players SET stand_in = 'replaced', leave_after_hand = 0 WHERE game_id = ? AND user_id = ?")
-          .bind(gameId, Number(targetId))
-      )
-      state = { ...state, log: [...state.log, `${playerMarker(targetId)} was replaced by a bot.`] }
-      statements.push(reassignAdminStatement(DB, gameId))
-      seatOverridesForBots = overrides
-      const remaining = (await loadSeats(DB, gameId, overrides)).filter(isPlayingHuman)
-      if (remaining.length === 0) {
-        statements.push(endGameStatement(DB, gameId))
-        gameEnded = true
-      }
+      ;({ state, gameEnded, overrides: seatOverridesForBots } = await standInSeat(DB, gameId, state, statements, targetId, 'replaced', `${playerMarker(targetId)} was replaced by a bot.`))
       break
     }
 
@@ -354,7 +349,7 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       ).bind(user.user_id, gameId).first()
       if (other) return err('You are already in another game.', 409)
       statements.push(
-        DB.prepare("UPDATE game_players SET stand_in = NULL, last_seen_at = datetime('now') WHERE game_id = ? AND user_id = ?")
+        DB.prepare("UPDATE game_players SET stand_in = NULL, last_seen_at = datetime('now'), turn_reset_at = datetime('now') WHERE game_id = ? AND user_id = ?")
           .bind(gameId, user.user_id)
       )
       state = { ...state, log: [...state.log, `${playerMarker(callerId)} is back.`] }

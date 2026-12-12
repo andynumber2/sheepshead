@@ -42,3 +42,12 @@ describe('LobbyPage: End button', () => {
     expect(screen.queryByText('End')).toBeNull()
   })
 })
+
+describe('LobbyPage: stand-in membership', () => {
+  test('a user whose only membership is a stand-in seat can join a waiting game', async () => {
+    api.games.list.mockReset().mockResolvedValue(games)
+    render(<LobbyPage user={{ id: 1, username: 'u', is_admin: false }} onNavigate={() => {}} onLogout={() => {}} />)
+    const join = await screen.findByText('Join')
+    expect(join.disabled).toBe(false)
+  })
+})

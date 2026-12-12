@@ -160,6 +160,13 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     expect(screen.getByText('Departed Dan')).toBeTruthy()
   })
 
+  test('End game on a waiting game confirms without the hand-count note', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderAs(gameWith({ is_admin: true, admin_user_id: 5, status: 'waiting' }))
+    await act(async () => { fireEvent.click(screen.getByText('End game')) })
+    expect(window.confirm).toHaveBeenCalledWith('End this game for everyone?')
+  })
+
   test('only the admin sees Make admin and End game', async () => {
     const { unmount } = renderAs(gameWith({ is_admin: true, admin_user_id: 5 }))
     expect(screen.getAllByText('Make admin').length).toBeGreaterThan(0)

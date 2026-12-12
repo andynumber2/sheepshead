@@ -229,6 +229,28 @@ describe('presence and replacing', () => {
     expect(res.status).toBe(409)
   })
 
+  test('taking the seat back restarts the idle clock on your turn', async () => {
+    const { gameId, humans } = await seedHumanGame(DB)
+    await driveToActor(gameId, humans, humans[1].userId)
+    await DB.prepare("UPDATE hand_actions SET created_at = datetime('now', '-61 seconds') WHERE game_id = ? AND hand_number = 1")
+      .bind(gameId).run()
+    await DB.prepare("UPDATE game_players SET stand_in = 'replaced' WHERE game_id = ? AND user_id = ?")
+      .bind(gameId, humans[1].userId).run()
+    const res = await post(DB, gameId, { type: 'take_seat_back' }, humans[1].cookie)
+    expect(res.status).toBe(200)
+    expect(await canBeReplaced(gameId, humans[0].cookie, humans[1].userId)).toBe(false)
+  })
+
+  test('the lobby list does not count a stand-in seat as membership', async () => {
+    const { gameId, humans } = await seedHumanGame(DB)
+    await post(DB, gameId, { type: 'leave_now' }, humans[1].cookie)
+    const res = await callHandler(createPost, DB, gameId, { method: 'GET', cookie: humans[1].cookie })
+    const list = await res.json()
+    expect(list.find(g => g.id === gameId).is_member).toBe(false)
+    const other = await callHandler(createPost, DB, gameId, { method: 'GET', cookie: humans[0].cookie })
+    expect((await other.json()).find(g => g.id === gameId).is_member).toBe(true)
+  })
+
   test('a replaced admin taking the seat back does not get the role back', async () => {
     const { gameId, humans } = await seedHumanGame(DB)
     await setSeen(gameId, humans[0].userId, '-3 minutes')

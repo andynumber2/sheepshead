@@ -23,7 +23,7 @@ async function listGames({ request, env }) {
            g.created_by,
            g.admin_user_id,
            COUNT(gp.id) as player_count,
-           MAX(CASE WHEN gp.user_id = ? THEN 1 ELSE 0 END) as is_member
+           MAX(CASE WHEN gp.user_id = ? AND gp.stand_in IS NULL THEN 1 ELSE 0 END) as is_member
     FROM games g
     JOIN users u ON u.id = g.created_by
     LEFT JOIN game_players gp ON gp.game_id = g.id
