@@ -480,3 +480,9 @@ dialog.game-options-dialog::backdrop {
 .btn-suggested {
   box-shadow: 0 0 0 2px #ef4444;
 }
+
+/* Checkboxes stay square: Pico sizes them with width/height, and in a flex
+   row beside long text the width would otherwise shrink. */
+input[type="checkbox"] {
+  flex-shrink: 0;
+}
