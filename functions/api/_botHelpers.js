@@ -10,6 +10,7 @@ import {
   resolveSchwanzer,
   dealHand, getPlayerView,
 } from '../../shared/gameEngine.js'
+import { loadSeats, isPlayingHuman, isBotDriven, reassignAdminStatement, endGameStatement } from './_seats.js'
 
 import {
   decidePick, decideBlitz, decideBury, decideCall, decidePlay,
@@ -21,7 +22,7 @@ import { actionInsert } from './_gameWrites.js'
 // Called when the hand reaches scoring phase. Pushes the score events and the
 // next deal onto `statements` (nothing is written here) and returns the fresh
 // state. Shared by action.js and processBotTurns.
-export async function finishHand(DB, gameId, state, statements) {
+export async function finishHand(DB, gameId, state, statements, seatOverrides = new Map()) {
   let scores = state.scores
 
   if (state.isLeaster) {
@@ -55,45 +56,72 @@ export async function finishHand(DB, gameId, state, statements) {
     "UPDATE hands SET variant = ?, completed_at = datetime('now') WHERE game_id = ? AND hand_number = ?"
   ).bind(variant, gameId, state.handNumber)
 
-  // Deal the next hand
-  const { results: players } = await DB.prepare(
-    'SELECT user_id FROM game_players WHERE game_id = ? ORDER BY seat'
-  ).bind(gameId).all()
-  const playerIds = players.map(p => String(p.user_id))
-  const nextDealer = (state.dealerSeat + 1) % 5
-  const nextHandNumber = state.handNumber + 1
-  const nextState = dealHand(playerIds, nextDealer, nextHandNumber, 1)
-  nextState.doublerMultiplier = 1
+  const prevState = { ...state, log: [...state.log, `--- Hand ${state.handNumber} complete ---`] }
+  const nextDealStatements = []
+  const nextState = await dealNextHand(
+    DB, gameId, prevState, { multiplier: 1 }, nextDealStatements, seatOverrides
+  )
+
+  statements.push(...scoreStmts, ...upsertStmts, completeHandStmt, ...nextDealStatements)
+
+  return nextState
+}
+
+// ─── dealNextHand ─────────────────────────────────────────────────────────────
+// Ends a hand's bookkeeping by either dealing the next hand or, when seats are
+// leaving, removing them and pausing (or ending) the game. Pushes writes onto
+// `statements`; returns the state to store. `prevState.log` must already hold
+// the hand's closing lines. `extraLog` lines are appended after it.
+export async function dealNextHand(DB, gameId, prevState, { multiplier, extraLog = [] }, statements, seatOverrides = new Map()) {
+  const seats = await loadSeats(DB, gameId, seatOverrides)
+  const departing = seats.filter(seat => seat.leave_after_hand || seat.stand_in !== null)
+
+  const settingsStmt = DB.prepare(
+    "UPDATE games SET settings_json = json_set(settings_json, '$.doubler_multiplier', ?), updated_at = datetime('now') WHERE id = ?"
+  ).bind(multiplier, gameId)
+
+  if (departing.length > 0) {
+    statements.push(settingsStmt)
+    for (const seat of departing) {
+      statements.push(
+        DB.prepare('DELETE FROM game_players WHERE game_id = ? AND user_id = ?').bind(gameId, Number(seat.user_id))
+      )
+    }
+    statements.push(reassignAdminStatement(DB, gameId))
+    const remaining = seats.filter(seat => !departing.includes(seat))
+    if (remaining.some(isPlayingHuman)) {
+      statements.push(DB.prepare("UPDATE games SET status = 'waiting' WHERE id = ?").bind(gameId))
+    } else {
+      statements.push(endGameStatement(DB, gameId))
+    }
+    const { rewindHistory: _dropped, ...rest } = prevState
+    return { ...rest, phase: 'paused', log: [...prevState.log, ...extraLog] }
+  }
+
+  const playerIds = seats.map(seat => seat.user_id)
+  const nextHandNumber = prevState.handNumber + 1
+  const nextState = dealHand(playerIds, (prevState.dealerSeat + 1) % 5, nextHandNumber, multiplier)
+  nextState.doublerMultiplier = multiplier
 
   const gameRow = await DB.prepare('SELECT settings_json FROM games WHERE id = ?').bind(gameId).first()
   const settings = JSON.parse(gameRow.settings_json)
   nextState.reveal_partner = settings.reveal_partner
   nextState.double_on_bump = settings.double_on_bump
+  nextState.log = [...prevState.log, ...extraLog]
+  nextState.lastTrick = prevState.lastTrick
 
-  nextState.log = [...state.log, `--- Hand ${state.handNumber} complete ---`]
-  nextState.lastTrick = state.lastTrick
-
-  // Reset doubler_multiplier in settings_json
-  const gameUpdateStmt = DB.prepare(
-    "UPDATE games SET settings_json = json_set(settings_json, '$.doubler_multiplier', 1), updated_at = datetime('now') WHERE id = ?"
-  ).bind(gameId)
-
-  // Insert next hands row + deal action (seq is always 0 for the first action of a new hand)
-  const nextHandStmt = DB.prepare(
-    'INSERT INTO hands (game_id, hand_number) VALUES (?, ?)'
-  ).bind(gameId, nextHandNumber)
-
-  const dealActionStmt = DB.prepare(
-    'INSERT INTO hand_actions (game_id, hand_number, seq, type, user_id, payload_json) VALUES (?, ?, 0, ?, NULL, ?)'
-  ).bind(gameId, nextHandNumber, 'deal', JSON.stringify(nextState))
-
-  const nextHandPlayersStmt = DB.prepare(
-    `INSERT INTO hand_players (game_id, hand_number, seat, user_id)
-     SELECT ?, ?, seat, user_id FROM game_players WHERE game_id = ?`
-  ).bind(gameId, nextHandNumber, gameId)
-
-  statements.push(...scoreStmts, ...upsertStmts, completeHandStmt, gameUpdateStmt, nextHandStmt, dealActionStmt, nextHandPlayersStmt)
-
+  const { rewindHistory: _dropped, ...nextToStore } = nextState
+  statements.push(
+    settingsStmt,
+    DB.prepare('INSERT INTO hands (game_id, hand_number) VALUES (?, ?)').bind(gameId, nextHandNumber),
+    DB.prepare(
+      'INSERT INTO hand_actions (game_id, hand_number, seq, type, user_id, payload_json) VALUES (?, ?, 0, ?, NULL, ?)'
+    ).bind(gameId, nextHandNumber, 'deal', JSON.stringify(nextToStore)),
+    DB.prepare(
+      `INSERT INTO hand_players (game_id, hand_number, seat, user_id)
+       SELECT ?, ?, seat, user_id FROM game_players WHERE game_id = ?`
+    ).bind(gameId, nextHandNumber, gameId),
+  )
   return nextState
 }
 
@@ -167,12 +195,10 @@ async function createPlayBots(DB, count) {
 //
 // Pushes every write onto `statements` (the caller commits them in one guarded
 // batch together with the returned state) and returns the final state.
-export async function processBotTurns(state, gameId, DB, game, statements, { allowTrick1Lead = false } = {}) {
-  // Fetch bot-type for every player in this game once upfront
-  const { results: players } = await DB.prepare(
-    'SELECT gp.user_id, u.bot_type FROM game_players gp JOIN users u ON u.id = gp.user_id WHERE gp.game_id = ?'
-  ).bind(gameId).all()
-  const botTypeMap = Object.fromEntries(players.map(p => [String(p.user_id), p.bot_type]))
+export async function processBotTurns(state, gameId, DB, game, statements, { allowTrick1Lead = false, seatOverrides = new Map() } = {}) {
+  // Which seats a bot drives (play bots and stand-ins), read once upfront
+  const seats = await loadSeats(DB, gameId, seatOverrides)
+  const botDriven = new Set(seats.filter(isBotDriven).map(seat => seat.user_id))
 
   let current = state
   // canLeadTrick1 starts true only for bot_play; resets to false on each hand
@@ -183,14 +209,14 @@ export async function processBotTurns(state, gameId, DB, game, statements, { all
   for (let i = 0; i < MAX_ITERS; i++) {
     // Handle scoring phase entered when a bot plays the final card of a hand
     if (current.phase === 'scoring') {
-      current = await finishHand(DB, gameId, current, statements)
+      current = await finishHand(DB, gameId, current, statements, seatOverrides)
       canLeadTrick1 = false  // new hand — trick-1 delay applies again
       continue
     }
 
     const nextActorId = getNextActor(current)
     if (!nextActorId) break
-    if (botTypeMap[nextActorId] !== 'play') break  // human's turn
+    if (!botDriven.has(nextActorId)) break  // human's turn
 
     const wasPlayingPhase = current.phase === 'playing'
 
@@ -213,7 +239,7 @@ export async function processBotTurns(state, gameId, DB, game, statements, { all
     // Resolve no-pick (all players passed)
     if (current.phase === 'no_pick') {
       const noPickHandNumber = current.handNumber
-      current = await resolveNoPick(current, game, DB, gameId, statements)
+      current = await resolveNoPick(current, game, DB, gameId, statements, seatOverrides)
       const noPickSettings = JSON.parse(game.settings_json)
       if (noPickSettings.no_pick_variant === 'leasters') {
         statements.push(actionInsert(DB, gameId, noPickHandNumber, 'setup_leaster', null, null))
@@ -227,7 +253,7 @@ export async function processBotTurns(state, gameId, DB, game, statements, { all
       }
       // If the bot played the last card of the hand, score and deal the next hand.
       if (current.phase === 'scoring') {
-        current = await finishHand(DB, gameId, current, statements)
+        current = await finishHand(DB, gameId, current, statements, seatOverrides)
         canLeadTrick1 = false  // new hand — trick-1 delay applies again
       }
       // If still in playing phase, stop — the frontend drives the next bot card.
@@ -248,7 +274,7 @@ export async function processBotTurns(state, gameId, DB, game, statements, { all
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
-function getNextActor(state) {
+export function getNextActor(state) {
   switch (state.phase) {
     case 'picking':    return currentPicker(state)
     case 'burying':    return state.picker
@@ -258,7 +284,7 @@ function getNextActor(state) {
   }
 }
 
-function applyBotDecision(state, userId, view) {
+export function applyBotDecision(state, userId, view) {
   switch (state.phase) {
     case 'picking': {
       const potentialBlitz = (view.potentialBlitzes ?? []).find(b => b.userId === userId)
@@ -303,7 +329,7 @@ function applyBotDecision(state, userId, view) {
   }
 }
 
-async function resolveNoPick(state, game, DB, gameId, statements) {
+async function resolveNoPick(state, game, DB, gameId, statements, seatOverrides = new Map()) {
   const settings = JSON.parse(game.settings_json)
 
   if (settings.no_pick_variant === 'leasters') {
@@ -315,35 +341,17 @@ async function resolveNoPick(state, game, DB, gameId, statements) {
     state.scores = scores
     state.phase = 'scoring'
     statements.push(actionInsert(DB, gameId, state.handNumber, 'schwanzer_score', null, JSON.stringify({ scores })))
-    return finishHand(DB, gameId, state, statements)
+    return finishHand(DB, gameId, state, statements, seatOverrides)
   }
 
-  // Doublers: deal a new hand with doubled multiplier
+  // Doublers: redeal with a doubled multiplier (or pause if seats are leaving)
   const newMultiplier = state.doublerMultiplier * 2
-  const { results: players } = await DB.prepare(
-    'SELECT user_id FROM game_players WHERE game_id = ? ORDER BY seat'
-  ).bind(gameId).all()
-  const playerIds = players.map(p => String(p.user_id))
-  const nextDealer = (state.dealerSeat + 1) % 5
-  const nextHandNumber = state.handNumber + 1
-  const newState = dealHand(playerIds, nextDealer, nextHandNumber, newMultiplier)
-  newState.doublerMultiplier = newMultiplier
-  newState.reveal_partner = settings.reveal_partner
-  newState.double_on_bump = settings.double_on_bump
-  newState.log = [...state.log, ...newState.log, `Doubler! Stakes are now ×${newMultiplier}.`]
-
-  // Complete current hand, update multiplier, and insert next hand + deal action
-  // seq is always 0 for the first action of a new hand
   statements.push(
     DB.prepare("UPDATE hands SET variant = 'no_pick', completed_at = datetime('now') WHERE game_id = ? AND hand_number = ?").bind(gameId, state.handNumber),
-    DB.prepare("UPDATE games SET settings_json = json_set(settings_json, '$.doubler_multiplier', ?), updated_at = datetime('now') WHERE id = ?").bind(newMultiplier, gameId),
-    DB.prepare('INSERT INTO hands (game_id, hand_number) VALUES (?, ?)').bind(gameId, nextHandNumber),
-    DB.prepare('INSERT INTO hand_actions (game_id, hand_number, seq, type, user_id, payload_json) VALUES (?, ?, 0, ?, NULL, ?)').bind(gameId, nextHandNumber, 'deal', JSON.stringify(newState)),
-    DB.prepare(
-      `INSERT INTO hand_players (game_id, hand_number, seat, user_id)
-       SELECT ?, ?, seat, user_id FROM game_players WHERE game_id = ?`
-    ).bind(gameId, nextHandNumber, gameId),
   )
-
-  return newState
+  return dealNextHand(
+    DB, gameId, state,
+    { multiplier: newMultiplier, extraLog: [`Doubler! Stakes are now ×${newMultiplier}.`] },
+    statements, seatOverrides
+  )
 }

@@ -17,6 +17,7 @@ export default function LobbyPage({ user, onNavigate, onLogout }) {
   const [error, setError]       = useState(null)
 
   const myGame = games.find(g => g.is_member)
+  const replacedGame = games.find(g => g.my_seat_replaced)
 
   async function loadGames() {
     try {
@@ -105,6 +106,17 @@ export default function LobbyPage({ user, onNavigate, onLogout }) {
     }
   }
 
+  async function handleEnd(gameId) {
+    if (!window.confirm('End this game for everyone?')) return
+    setError(null)
+    try {
+      await api.games.end(gameId)
+      await loadGames()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
   return (
     <div className="lobby-container">
       {/* Header */}
@@ -145,6 +157,22 @@ export default function LobbyPage({ user, onNavigate, onLogout }) {
               onClick={e => { e.preventDefault(); onNavigate(`/game/${myGame.id}`) }}
             >
               Rejoin →
+            </a>
+          </p>
+        </article>
+      )}
+
+      {/* Replaced-seat banner */}
+      {replacedGame && (
+        <article style={{ background: 'rgba(245,158,11,0.15)', borderLeft: '3px solid #f59e0b', marginBottom: 16 }}>
+          <p style={{ margin: 0 }}>
+            A bot is playing your seat in {replacedGame.name}.{' '}
+            <a
+              href={`#/game/${replacedGame.id}`}
+              style={{ fontWeight: 600 }}
+              onClick={e => { e.preventDefault(); onNavigate(`/game/${replacedGame.id}`) }}
+            >
+              Take it back →
             </a>
           </p>
         </article>
@@ -248,6 +276,9 @@ export default function LobbyPage({ user, onNavigate, onLogout }) {
                 </small>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
+                {user.is_admin && (
+                  <button className="outline contrast" onClick={() => handleEnd(game.id)}>End</button>
+                )}
                 {game.is_member ? (
                   <>
                     <button onClick={() => onNavigate(`/game/${game.id}`)}>Rejoin</button>

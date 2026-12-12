@@ -2,7 +2,7 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 
 vi.mock('../lib/api.js', () => ({
-  api: { games: { get: vi.fn(), action: vi.fn() } },
+  api: { games: { get: vi.fn(), action: vi.fn(), end: vi.fn(), makeAdmin: vi.fn(), leave: vi.fn() } },
 }))
 vi.mock('../hooks/useGameState.js', () => ({ useGameState: vi.fn() }))
 
@@ -78,5 +78,172 @@ describe('GamePage: the under card is the picker\'s only card left', () => {
     renderPage()
     await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
     expect(api.games.action).toHaveBeenCalledWith(7, 'play_card', { cardId: 'UNDER_CARD' }, null)
+  })
+})
+
+// ── Leave, replace, admin, and end controls ───────────────────────────────────
+describe('GamePage: leave, replace, admin, and end controls', () => {
+  const nav = vi.fn()
+  const renderAs = (game, userId = 5, isAdmin = false) => {
+    useGameState.mockReturnValue({ game, error: null, refresh: vi.fn().mockResolvedValue() })
+    return render(<GamePage gameId={7} user={{ id: userId, username: `Player ${userId}`, is_admin: isAdmin }} onNavigate={nav} />)
+  }
+  // Player 1 leads, so the viewer (5) has no auto-play and no bot trigger fires.
+  const gameWith = (patch = {}, playerPatch = {}) => {
+    const g = stuckGame()
+    g.state = { ...g.state, currentTrick: [] }
+    g.players = g.players.map(p => ({ stand_in: null, leave_after_hand: false, can_be_replaced: false, is_bot: false, ...p, ...(playerPatch[p.user_id] ?? {}) }))
+    return { ...g, is_admin: false, admin_user_id: 1, ...patch }
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    nav.mockReset()
+    api.games.action.mockReset().mockResolvedValue({})
+    api.games.end.mockReset().mockResolvedValue({})
+    api.games.makeAdmin.mockReset().mockResolvedValue({})
+  })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+
+  test('Leave now asks with the exact copy and sends leave_now on yes', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderAs(gameWith())
+    await act(async () => { fireEvent.click(screen.getByText('Leave now')) })
+    expect(window.confirm).toHaveBeenCalledWith('Leave now? A bot will finish this hand for you, and its result counts toward your score.')
+    expect(api.games.action).toHaveBeenCalledWith(7, 'leave_now', {}, null)
+    expect(nav).toHaveBeenCalledWith('/lobby')
+  })
+
+  test('the leave after this hand toggle sends the new value', async () => {
+    renderAs(gameWith())
+    await act(async () => { fireEvent.click(screen.getByText('Leave after this hand')) })
+    expect(api.games.action).toHaveBeenCalledWith(7, 'leave_after_hand', { on: true }, null)
+  })
+
+  test('the toggle reads Stay after this hand when on', async () => {
+    renderAs(gameWith({}, { 5: { leave_after_hand: true } }))
+    await act(async () => { fireEvent.click(screen.getByText('Stay after this hand')) })
+    expect(api.games.action).toHaveBeenCalledWith(7, 'leave_after_hand', { on: false }, null)
+  })
+
+  test('Replace button appears only for replaceable players', async () => {
+    renderAs(gameWith({}, { 2: { can_be_replaced: true } }))
+    expect(screen.getAllByText(/^Replace .* with bot$/)).toHaveLength(1)
+    await act(async () => { fireEvent.click(screen.getByText('Replace Player 2 with bot')) })
+    expect(api.games.action).toHaveBeenCalledWith(7, 'replace_with_bot', { user_id: 2 }, null)
+  })
+
+  test('a replaced viewer sees Take my seat back', async () => {
+    renderAs(gameWith({}, { 5: { stand_in: 'replaced' } }))
+    expect(screen.getByText('A bot is finishing this hand for you.')).toBeTruthy()
+    await act(async () => { fireEvent.click(screen.getByText('Take my seat back')) })
+    expect(api.games.action).toHaveBeenCalledWith(7, 'take_seat_back', {}, null)
+  })
+
+  test('a viewer who left sees the left text', () => {
+    renderAs(gameWith({}, { 5: { stand_in: 'left' } }))
+    expect(screen.getByText('You left this game. A bot is finishing the hand.')).toBeTruthy()
+  })
+
+  test('the bot-play trigger runs for a stand-in seat', async () => {
+    const g = gameWith({}, { 2: { stand_in: 'left' } })
+    renderAs(g)
+    await act(() => vi.advanceTimersByTimeAsync(700))
+    expect(api.games.action).toHaveBeenCalledWith(7, 'bot_play', {})
+  })
+
+  test('Game Over shows the new text and every player passed in, including ones with no seat', () => {
+    const g = gameWith({ status: 'complete' })
+    g.players = [...g.players, { user_id: 9, username: 'Departed Dan', seat: null, score: 3 }]
+    renderAs(g)
+    expect(screen.getByText('This game has ended.')).toBeTruthy()
+    expect(screen.getByText('Departed Dan')).toBeTruthy()
+  })
+
+  test('End game on a waiting game confirms without the hand-count note', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderAs(gameWith({ is_admin: true, admin_user_id: 5, status: 'waiting' }))
+    await act(async () => { fireEvent.click(screen.getByText('End game')) })
+    expect(window.confirm).toHaveBeenCalledWith('End this game for everyone?')
+  })
+
+  test('only the admin sees Make admin and End game', async () => {
+    const { unmount } = renderAs(gameWith({ is_admin: true, admin_user_id: 5 }))
+    expect(screen.queryByText('Make admin')).toBeNull()
+    expect(screen.queryByText('End game')).toBeNull()
+    fireEvent.click(screen.getByText('Admin'))
+    expect(screen.getAllByText('Make admin').length).toBeGreaterThan(0)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await act(async () => { fireEvent.click(screen.getByText('End game')) })
+    expect(window.confirm).toHaveBeenCalledWith("End this game for everyone? The current hand won't count.")
+    expect(api.games.end).toHaveBeenCalledWith(7)
+    unmount()
+    renderAs(gameWith())
+    expect(screen.queryByText('Admin')).toBeNull()
+    expect(screen.queryByText('Make admin')).toBeNull()
+    expect(screen.queryByText('End game')).toBeNull()
+  })
+
+  test('the admin can make another human the admin', async () => {
+    renderAs(gameWith({ is_admin: true, admin_user_id: 5 }))
+    fireEvent.click(screen.getByText('Admin'))
+    await act(async () => { fireEvent.click(screen.getAllByText('Make admin')[0]) })
+    expect(api.games.makeAdmin).toHaveBeenCalledWith(7, 1)
+  })
+
+  test('the admin toggles a bot seat with user_id', async () => {
+    renderAs(gameWith({ is_admin: true, admin_user_id: 5 }, { 3: { is_bot: true } }))
+    fireEvent.click(screen.getByText('Admin'))
+    await act(async () => { fireEvent.click(screen.getByText('Remove after this hand')) })
+    expect(api.games.action).toHaveBeenCalledWith(7, 'leave_after_hand', { on: true, user_id: 3 }, null)
+  })
+
+  test('a stand-in viewer on their turn cannot play a card', async () => {
+    const g = stuckGame()
+    g.players = g.players.map(p => ({ ...p, stand_in: p.user_id === 5 ? 'replaced' : null }))
+    renderAs(g)
+    await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
+    expect(api.games.action.mock.calls.filter(call => call[1] === 'play_card')).toHaveLength(0)
+  })
+
+  test('a stand-in viewer sees no pick controls on their turn', () => {
+    const g = gameWith({}, { 5: { stand_in: 'left' } })
+    g.state = { ...g.state, phase: 'picking', pickIndex: 4, pickOrder: ['1', '2', '3', '4', '5'] }
+    renderAs(g)
+    expect(screen.queryByText('Pick the Blind?')).toBeNull()
+    expect(screen.queryByText('Pass')).toBeNull()
+  })
+
+  test('the admin sees End game in a waiting game', () => {
+    const g = gameWith({ status: 'waiting', is_admin: true, admin_user_id: 5 })
+    renderAs(g)
+    expect(screen.getByText('End game')).toBeTruthy()
+  })
+  test('a waiting game with the viewer unseated sends them to the lobby', () => {
+    const g = gameWith({ status: 'waiting' })
+    g.players = g.players.filter(p => p.user_id !== 5)
+    renderAs(g)
+    expect(nav).toHaveBeenCalledWith('/lobby')
+  })
+
+  test('a waiting game with the viewer seated shows the waiting screen', () => {
+    renderAs(gameWith({ status: 'waiting' }))
+    expect(nav).not.toHaveBeenCalled()
+    expect(screen.getByText(/Waiting for players/)).toBeTruthy()
+  })
+
+  test('a viewer who left gets the spectator view: no hand, no leave controls', () => {
+    renderAs(gameWith({}, { 5: { stand_in: 'left' } }))
+    expect(screen.queryByAltText('Under card')).toBeNull()
+    expect(screen.queryByText('Leave now')).toBeNull()
+    expect(screen.queryByText('Leave after this hand')).toBeNull()
+    expect(screen.queryByText('Stay after this hand')).toBeNull()
+    expect(screen.queryByText('Take my seat back')).toBeNull()
+  })
+
+  test('a replaced viewer still sees their seat', () => {
+    renderAs(gameWith({}, { 5: { stand_in: 'replaced' } }))
+    expect(screen.getByAltText('Under card')).toBeTruthy()
+    expect(screen.getByText('Take my seat back')).toBeTruthy()
   })
 })

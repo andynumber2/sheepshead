@@ -11,13 +11,30 @@ export function err(message, status = 400) {
   return json({ error: message }, status)
 }
 
+// Name of the login cookie. It is app-specific because cookies are shared by
+// every app on the same host (all ports on localhost), so a generic name like
+// `session` can collide with another app's cookie.
+export const SESSION_COOKIE = 'sheepshead_session'
+
+// Returns the value of the cookie named exactly SESSION_COOKIE, or null. Other
+// cookies, including ones whose names end in "session", are ignored.
+export function getSessionToken(request) {
+  const header = request.headers.get('Cookie') ?? ''
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=')
+    if (eq === -1) continue
+    if (part.slice(0, eq).trim() !== SESSION_COOKIE) continue
+    const value = part.slice(eq + 1).trim()
+    if (value) return value
+  }
+  return null
+}
+
 // Retrieve the current user from the session cookie
 export async function getUser(request, DB) {
-  const cookie = request.headers.get('Cookie') ?? ''
-  const match = cookie.match(/session=([^;]+)/)
-  if (!match) return null
+  const token = getSessionToken(request)
+  if (!token) return null
 
-  const token = match[1]
   const now = new Date().toISOString()
   const row = await DB.prepare(
     `SELECT s.user_id, u.username, u.is_admin, u.is_bot
@@ -76,10 +93,10 @@ function hexToBytes(hex) {
 
 export function sessionCookie(token, expire = false) {
   if (expire) {
-    return 'session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'
+    return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
   }
   const maxAge = 7 * 24 * 60 * 60
-  return `session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`
 }
 
 /**

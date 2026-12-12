@@ -1,5 +1,6 @@
 import { json, err, requireUser, AuthError } from '../_helpers.js'
-import { dealHand } from '../../../shared/gameEngine.js'
+import { startGame } from '../_startGame.js'
+import { sweepStaleGames } from '../_seats.js'
 
 export async function onRequest({ request, env }) {
   try {
@@ -14,13 +15,16 @@ export async function onRequest({ request, env }) {
 
 async function listGames({ request, env }) {
   const user = await requireUser(request, env.DB)
+  await sweepStaleGames(env.DB)
 
   const { results } = await env.DB.prepare(`
     SELECT g.id, g.name, g.status, g.settings_json,
            u.username as created_by_username,
            g.created_by,
+           g.admin_user_id,
            COUNT(gp.id) as player_count,
-           MAX(CASE WHEN gp.user_id = ? THEN 1 ELSE 0 END) as is_member
+           MAX(CASE WHEN gp.user_id = ?1 AND gp.stand_in IS NULL THEN 1 ELSE 0 END) as is_member,
+           MAX(CASE WHEN gp.user_id = ?1 AND gp.stand_in = 'replaced' THEN 1 ELSE 0 END) as my_seat_replaced
     FROM games g
     JOIN users u ON u.id = g.created_by
     LEFT JOIN game_players gp ON gp.game_id = g.id
@@ -40,8 +44,9 @@ async function listGames({ request, env }) {
       created_by_username:  g.created_by_username,
       player_count:         g.player_count,
       is_member:            g.is_member === 1,
-      is_admin:             g.created_by === user.user_id,
-      admin_user_id:        g.created_by,
+      my_seat_replaced:     g.my_seat_replaced === 1,
+      is_admin:             g.admin_user_id === user.user_id,
+      admin_user_id:        g.admin_user_id,
       settings,
     }
   }))
@@ -57,7 +62,7 @@ async function createGame({ request, env }) {
   const existingGame = await env.DB.prepare(`
     SELECT g.id, g.name FROM game_players gp
     JOIN games g ON g.id = gp.game_id
-    WHERE gp.user_id = ? AND g.status IN ('waiting', 'active')
+    WHERE gp.user_id = ? AND g.status IN ('waiting', 'active') AND gp.stand_in IS NULL
     LIMIT 1
   `).bind(user.user_id).first()
   if (existingGame) {
@@ -94,14 +99,14 @@ async function createGame({ request, env }) {
   const settings = { no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: testMode, reveal_partner: revealPartner, double_on_bump: doubleOnBump }
 
   const result = await env.DB.prepare(
-    'INSERT INTO games (name, settings_json, created_by) VALUES (?, ?, ?)'
-  ).bind(name, JSON.stringify(settings), user.user_id).run()
+    'INSERT INTO games (name, settings_json, created_by, admin_user_id) VALUES (?, ?, ?, ?)'
+  ).bind(name, JSON.stringify(settings), user.user_id, user.user_id).run()
 
   const gameId = result.meta.last_row_id
 
   // Creator joins as seat 0
   await env.DB.prepare(
-    'INSERT INTO game_players (game_id, user_id, seat) VALUES (?, ?, ?)'
+    "INSERT INTO game_players (game_id, user_id, seat, last_seen_at) VALUES (?, ?, ?, datetime('now'))"
   ).bind(gameId, user.user_id, 0).run()
 
   if (testMode) {
@@ -117,29 +122,9 @@ async function createGame({ request, env }) {
     )
     await env.DB.batch(botStmts)
 
-    // All 5 seats filled — start the game immediately
-    const allPlayers = [user.user_id, ...bots.map(b => b.id)]
-    const state = dealHand(allPlayers.map(String), 0, 1, 1)
-    state.reveal_partner = revealPartner
-    state.double_on_bump = doubleOnBump
-
-    const { rewindHistory: _dropped, ...stateToStore } = state
-
-    await env.DB.batch([
-      env.DB.prepare("INSERT INTO game_state (game_id, state_json, updated_at) VALUES (?, ?, datetime('now'))")
-        .bind(gameId, JSON.stringify(stateToStore)),
-      env.DB.prepare("UPDATE games SET status = 'active', current_hand = 1, updated_at = datetime('now') WHERE id = ?")
-        .bind(gameId),
-      env.DB.prepare('INSERT INTO hands (game_id, hand_number) VALUES (?, 1)')
-        .bind(gameId),
-      env.DB.prepare(
-        'INSERT INTO hand_actions (game_id, hand_number, seq, type, user_id, payload_json) VALUES (?, 1, 0, ?, NULL, ?)'
-      ).bind(gameId, 'deal', JSON.stringify(stateToStore)),
-      env.DB.prepare(
-        `INSERT INTO hand_players (game_id, hand_number, seat, user_id)
-         SELECT ?, ?, seat, user_id FROM game_players WHERE game_id = ?`
-      ).bind(gameId, 1, gameId),
-    ])
+    // All 5 seats filled: start the game immediately
+    const newGame = await env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(gameId).first()
+    await startGame(env.DB, gameId, newGame)
 
     return json({ id: gameId, name, settings, started: true }, 201)
   }
