@@ -6,7 +6,7 @@ import {
   pick, blitz, pass, bury,
   callAce, callAceUnder, callTen, callKing, goAlone,
   playCard, crack, recrack,
-  setupLeaster, awardLeasterBlind, resolveLeaster,
+  setupLeaster, resolveLeaster,
   resolveSchwanzer,
   dealHand, getPlayerView,
 } from '../../shared/gameEngine.js'
@@ -247,10 +247,6 @@ export async function processBotTurns(state, gameId, DB, game, statements, { all
     }
 
     if (wasPlayingPhase) {
-      // Award leaster blind after trick 1 (must happen before scoring check)
-      if (current.isLeaster && current.leasterBlind?.length > 0 && current.tricks.length === 1) {
-        current = awardLeasterBlind(current)
-      }
       // If the bot played the last card of the hand, score and deal the next hand.
       if (current.phase === 'scoring') {
         current = await finishHand(DB, gameId, current, statements, seatOverrides)
@@ -260,11 +256,6 @@ export async function processBotTurns(state, gameId, DB, game, statements, { all
       // If a new hand was dealt (picking phase), continue so picking-phase bots run.
       if (current.phase === 'playing') break
       continue
-    }
-
-    // Award leaster blind after trick 1 (non-playing-phase path)
-    if (current.isLeaster && current.leasterBlind?.length > 0 && current.tricks.length === 1) {
-      current = awardLeasterBlind(current)
     }
 
   }

@@ -2,7 +2,7 @@ import {
   pick, blitz, pass, bury,
   callAce, callAceUnder, callTen, callKing, goAlone,
   playCard, crack, recrack,
-  setupLeaster, awardLeasterBlind,
+  setupLeaster,
 } from './gameEngine.js'
 
 /**
@@ -39,9 +39,6 @@ export function replayActions(actions) {
       case 'schwanzer_score':  break  // scores are applied by finishHand; no-op on replay
       case 'play_card': {
         state = playCard(state, uid, payload.cardId)
-        if (state.isLeaster && state.leasterBlind?.length > 0 && state.tricks.length === 1) {
-          state = awardLeasterBlind(state)
-        }
         break
       }
       default:

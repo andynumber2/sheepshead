@@ -1442,26 +1442,41 @@ describe('setupLeaster', () => {
 })
 
 describe('awardLeasterBlind', () => {
-  it('adds blind cards as plays to trick 1 winner after trick 1 resolves', () => {
+  function trick(winner) {
+    return {
+      leader: 'p1',
+      winner,
+      plays: [
+        { userId: 'p1', card: c('K','H') },
+        { userId: 'p2', card: c('A','H') },
+        { userId: 'p3', card: c('9','H') },
+        { userId: 'p4', card: c('8','H') },
+        { userId: 'p5', card: c('7','H') },
+      ],
+    }
+  }
+
+  it('adds blind cards as plays to the last trick winner after the last trick resolves', () => {
     const state = {
-      tricks: [{
-        leader: 'p1',
-        winner: 'p2',
-        plays: [
-          { userId: 'p1', card: c('K','H') },
-          { userId: 'p2', card: c('A','H') },
-          { userId: 'p3', card: c('9','H') },
-          { userId: 'p4', card: c('8','H') },
-          { userId: 'p5', card: c('7','H') },
-        ],
-      }],
+      tricks: [trick('p1'), trick('p1'), trick('p1'), trick('p1'), trick('p1'), trick('p3')],
       leasterBlind: [c('Q','D'), c('J','D')],
     }
     const next = awardLeasterBlind(state)
-    expect(next.tricks[0].plays).toHaveLength(7)   // 5 plays + 2 blind cards
+    expect(next.tricks[5].plays).toHaveLength(7)   // 5 plays + 2 blind cards
+    expect(next.tricks[0].plays).toHaveLength(5)
     expect(next.leasterBlind).toHaveLength(0)
-    const blindPlays = next.tricks[0].plays.slice(5)
-    expect(blindPlays.every(p => p.userId === 'p2')).toBe(true)
+    const blindPlays = next.tricks[5].plays.slice(5)
+    expect(blindPlays.every(p => p.userId === 'p3')).toBe(true)
+  })
+
+  it('does nothing before the last trick', () => {
+    const state = {
+      tricks: [trick('p2')],
+      leasterBlind: [c('Q','D'), c('J','D')],
+    }
+    const next = awardLeasterBlind(state)
+    expect(next.tricks[0].plays).toHaveLength(5)
+    expect(next.leasterBlind).toHaveLength(2)
   })
 })
 

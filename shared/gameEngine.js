@@ -535,6 +535,8 @@ export function playCard(state, userId, cardId) {
     newState.log.push(`${playerMarker(winner)} won the trick.`)
 
     if (newState.tricks.length === 6) {
+      // Leaster blind goes to the last trick's winner, before scoring reads the tricks
+      if (newState.isLeaster) Object.assign(newState, awardLeasterBlind(newState))
       newState.phase = 'scoring'
       newState.scores = computeScores(newState)
     }
@@ -821,9 +823,7 @@ export function resolveLeaster(state) {
     tricksByPlayer[trick.winner] = (tricksByPlayer[trick.winner] ?? 0) + 1
   }
 
-  // Add points from blind (blind is exposed in leaster — no burying)
-  // In leasters, the blind is placed with whoever wins trick 1
-  // We handle blind awarding in the action handler
+  // The blind is already in the last trick's plays (see awardLeasterBlind)
 
   const eligible = Object.keys(state.hands).filter(uid => tricksByPlayer[uid] > 0)
   if (eligible.length === 0) return { winner: null, scores: {} }
@@ -964,10 +964,10 @@ export function getPlayerView(state, userId) {
 }
 
 // ─── Leaster dealing ─────────────────────────────────────────────────────────
-// In leasters, the blind cards go to the winner of trick 1
+// In leasters, the blind cards go to the winner of the last trick
 export function setupLeaster(state) {
   const newState = deepClone(state)
-  // Expose blind — place it in a pending area, awarded after trick 1
+  // Move the blind to a pending area; it is awarded when the last trick resolves
   newState.leasterBlind = newState.blind
   newState.blind = []
   newState.isLeaster = true
@@ -977,14 +977,15 @@ export function setupLeaster(state) {
   return newState
 }
 
-// After trick 1 resolves in leaster, award blind points
+// After the last trick resolves in a leaster, award the blind to its winner.
+// Called by playCard; a no-op before the last trick or once the blind is awarded.
 export function awardLeasterBlind(state) {
-  if (!state.leasterBlind || state.tricks.length !== 1) return state
+  if (!state.leasterBlind?.length || state.tricks.length !== 6) return state
   const newState = deepClone(state)
-  const trick1Winner = newState.tricks[0].winner
-  // Add blind cards as a phantom play to trick 1 for scoring purposes
+  const lastTrick = newState.tricks[newState.tricks.length - 1]
+  // Add blind cards as phantom plays to the last trick for scoring purposes
   for (const card of newState.leasterBlind) {
-    newState.tricks[0].plays.push({ userId: trick1Winner, card })
+    lastTrick.plays.push({ userId: lastTrick.winner, card })
   }
   newState.leasterBlind = []
   return newState
