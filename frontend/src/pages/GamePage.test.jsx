@@ -169,6 +169,9 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
 
   test('only the admin sees Make admin and End game', async () => {
     const { unmount } = renderAs(gameWith({ is_admin: true, admin_user_id: 5 }))
+    expect(screen.queryByText('Make admin')).toBeNull()
+    expect(screen.queryByText('End game')).toBeNull()
+    fireEvent.click(screen.getByText('Admin'))
     expect(screen.getAllByText('Make admin').length).toBeGreaterThan(0)
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await act(async () => { fireEvent.click(screen.getByText('End game')) })
@@ -176,18 +179,21 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     expect(api.games.end).toHaveBeenCalledWith(7)
     unmount()
     renderAs(gameWith())
+    expect(screen.queryByText('Admin')).toBeNull()
     expect(screen.queryByText('Make admin')).toBeNull()
     expect(screen.queryByText('End game')).toBeNull()
   })
 
   test('the admin can make another human the admin', async () => {
     renderAs(gameWith({ is_admin: true, admin_user_id: 5 }))
+    fireEvent.click(screen.getByText('Admin'))
     await act(async () => { fireEvent.click(screen.getAllByText('Make admin')[0]) })
     expect(api.games.makeAdmin).toHaveBeenCalledWith(7, 1)
   })
 
   test('the admin toggles a bot seat with user_id', async () => {
     renderAs(gameWith({ is_admin: true, admin_user_id: 5 }, { 3: { is_bot: true } }))
+    fireEvent.click(screen.getByText('Admin'))
     await act(async () => { fireEvent.click(screen.getByText('Remove after this hand')) })
     expect(api.games.action).toHaveBeenCalledWith(7, 'leave_after_hand', { on: true, user_id: 3 }, null)
   })

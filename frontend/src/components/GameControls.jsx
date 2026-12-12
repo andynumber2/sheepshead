@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 // Leave, replace, admin, and end controls for an active game. Plain buttons;
 // the GUI redesign will move them later.
 const small = { fontSize: '0.78rem', padding: '2px 8px' }
@@ -6,6 +8,7 @@ export default function GameControls({
   players, myUserId, isGameAdmin, adminUserId, busy,
   onAction, onLeaveNow, onEndGame, onMakeAdmin,
 }) {
+  const [adminOpen, setAdminOpen] = useState(false)
   const me = players.find(p => String(p.user_id) === String(myUserId))
   const others = players.filter(p => String(p.user_id) !== String(myUserId) && p.seat != null)
   const replaceable = players.filter(p => p.can_be_replaced)
@@ -44,6 +47,13 @@ export default function GameControls({
       ))}
       {isGameAdmin && (
         <>
+          <button className="outline secondary" style={small} aria-expanded={adminOpen}
+            onClick={() => setAdminOpen(open => !open)}>
+            Admin
+          </button>
+          {adminOpen && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 8,
+              borderLeft: '2px solid rgba(255,255,255,0.2)' }}>
           {makeAdminTargets.map(p => (
             <button key={p.user_id} className="outline" style={small} disabled={busy}
               onClick={() => onMakeAdmin(p.user_id)}>
@@ -61,6 +71,8 @@ export default function GameControls({
           <button className="outline contrast" style={small} disabled={busy} onClick={onEndGame}>
             End game
           </button>
+            </div>
+          )}
         </>
       )}
     </div>
