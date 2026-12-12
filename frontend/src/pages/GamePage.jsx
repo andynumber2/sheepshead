@@ -566,7 +566,10 @@ export default function GamePage({ gameId, user, onNavigate }) {
   const currentTrick = state.currentTrick ?? []
   const lastTrick    = state.lastTrick    ?? []
 
-  const isMyPlayingTurn = state.phase === 'playing' && turnUserId === effectiveUserId
+  // A stand-in bot acts for a viewer who left or was replaced, so the viewer
+  // gets no card clicks or decision controls.
+  const viewerIsStandIn = !!players.find(p => String(p.user_id) === myUserId)?.stand_in
+  const isMyPlayingTurn = !viewerIsStandIn && state.phase === 'playing' && turnUserId === effectiveUserId
   const legalIds = isMyPlayingTurn ? getLegalCardIds(state, effectiveUserId) : []
   const isPickerOverlay = (state.phase === 'burying' || state.phase === 'calling') && state.picker === effectiveUserId
 
@@ -688,7 +691,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
       </div>
 
       {/* ── Action panel (hidden on your real playing turn — cards in seat instead) ── */}
-      {!(isMyPlayingTurn && !isActingForBot) && (
+      {!viewerIsStandIn && !(isMyPlayingTurn && !isActingForBot) && (
         <div className={`action-panel${isPickerOverlay ? ' action-panel-bury-overlay' : ''}`}>
           <ActionPanel
             state={state}

@@ -185,6 +185,22 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     expect(api.games.action).toHaveBeenCalledWith(7, 'leave_after_hand', { on: true, user_id: 3 }, null)
   })
 
+  test('a stand-in viewer on their turn cannot play a card', async () => {
+    const g = stuckGame()
+    g.players = g.players.map(p => ({ ...p, stand_in: p.user_id === 5 ? 'replaced' : null }))
+    renderAs(g)
+    await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
+    expect(api.games.action.mock.calls.filter(call => call[1] === 'play_card')).toHaveLength(0)
+  })
+
+  test('a stand-in viewer sees no pick controls on their turn', () => {
+    const g = gameWith({}, { 5: { stand_in: 'left' } })
+    g.state = { ...g.state, phase: 'picking', pickIndex: 4, pickOrder: ['1', '2', '3', '4', '5'] }
+    renderAs(g)
+    expect(screen.queryByText('Pick the Blind?')).toBeNull()
+    expect(screen.queryByText('Pass')).toBeNull()
+  })
+
   test('the admin sees End game in a waiting game', () => {
     const g = gameWith({ status: 'waiting', is_admin: true, admin_user_id: 5 })
     renderAs(g)
