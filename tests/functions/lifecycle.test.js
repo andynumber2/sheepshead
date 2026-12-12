@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, afterEach } from 'vitest'
+import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   createTestDb, createHuman, seedHumanGame, callHandler, post, count, driveUntil, pauseAfterStateRead,
 } from './helpers.js'
@@ -225,10 +225,34 @@ describe('leaving after this hand', () => {
     expect(after.handNumber).toBe(2)
   })
 
-  // Plays hand 1 until one card remains and that card belongs to a bot.
+  // Small seeded generator so the deals below are the same on every run.
+  function seededRandom(seed) {
+    let a = seed >>> 0
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0
+      let t = a
+      t = Math.imul(t ^ (t >>> 15), t | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+
+  // Plays hand 1 until one card remains and that card belongs to a bot. Deals
+  // are seeded, so every run tries the same seeds in the same order and takes
+  // the same time; an unseeded search needed a variable number of full hands
+  // and sometimes passed the 5 second test timeout on slower CI machines.
+  // FIRST_SEED is the first seed that gives a usable deal, so one hand is
+  // played. If engine changes move it, the loop still finds a later seed.
+  const FIRST_SEED = 2
   async function seedOneCardLeft() {
-    for (let attempt = 0; attempt < 25; attempt++) {
-      const game = await seedHumanGame(DB)
+    for (let seed = FIRST_SEED; seed < FIRST_SEED + 25; seed++) {
+      const random = vi.spyOn(Math, 'random').mockImplementation(seededRandom(seed))
+      let game
+      try {
+        game = await seedHumanGame(DB)
+      } finally {
+        random.mockRestore()
+      }
       const playsDone = () => count(
         DB, "SELECT COUNT(*) AS n FROM hand_actions WHERE game_id = ? AND hand_number = 1 AND type = 'play_card'", game.gameId
       )
