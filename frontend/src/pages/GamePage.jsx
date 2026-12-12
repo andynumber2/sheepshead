@@ -345,6 +345,15 @@ export default function GamePage({ gameId, user, onNavigate }) {
     }
   }, [showBotSuggestion, memoState, memoIsTestMode, user.id, user.is_admin])
 
+  // The waiting screen is only for seated players; everyone else goes to the
+  // lobby, which has Join.
+  const unseatedOnWaiting = !!gameData
+    && gameData.status === 'waiting'
+    && !gameData.players.some(p => String(p.user_id) === myUserId)
+  useEffect(() => {
+    if (unseatedOnWaiting) onNavigate('/lobby')
+  }, [unseatedOnWaiting])
+
   // ── Loading / error ─────────────────────────────────────────────────────────
   if (error) return (
     <div style={{ padding: 32, color: '#fff' }}>
@@ -388,7 +397,8 @@ export default function GamePage({ gameId, user, onNavigate }) {
 
   // ── Waiting for players ─────────────────────────────────────────────────────
   if (status === 'waiting') {
-    const amIn = players.some(p => String(p.user_id) === myUserId)
+    if (unseatedOnWaiting) return null
+    const amIn = true
     return (
       <div style={{ padding: 32, color: '#fff', maxWidth: 500, margin: '0 auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
@@ -455,14 +465,18 @@ export default function GamePage({ gameId, user, onNavigate }) {
   if (!state) return <div style={{ padding: 32, color: '#fff' }}>Waiting for game state…</div>
 
   // ── Active game setup ───────────────────────────────────────────────────────
-  const seats      = getRelativeSeats(players, myUserId)
-  const myHand     = state.hands?.[myUserId] ?? []
+  // A viewer who left sees the table exactly as a non-member spectator does:
+  // no seat of their own, no hand, no controls. A replaced viewer keeps their seat.
+  const myPlayer = players.find(p => String(p.user_id) === myUserId)
+  const viewerId = myPlayer?.stand_in === 'left' ? null : myUserId
+  const seats      = getRelativeSeats(players, viewerId)
+  const myHand     = state.hands?.[viewerId] ?? []
   const turnUserId = currentTurnPlayer(state)
 
   // Test mode: global admin can act for any player
-  const isActingForBot = isTestMode && user.is_admin && turnUserId !== myUserId && turnUserId !== null
+  const isActingForBot = isTestMode && user.is_admin && turnUserId !== viewerId && turnUserId !== null
   const actingForPlayer = isActingForBot ? players.find(p => String(p.user_id) === turnUserId) : null
-  const effectiveUserId = isActingForBot ? turnUserId : myUserId
+  const effectiveUserId = isActingForBot ? turnUserId : viewerId
   let activeHand        = isActingForBot
     ? (state.hands?.[turnUserId] ?? []).filter(c => !c.hidden)
     : myHand
@@ -519,7 +533,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
       isTestMode && user.is_admin
       && state.phase === 'playing'
       && uid === turnUserId
-      && uid !== myUserId
+      && uid !== viewerId
     const seatLegalIds = seatIsActingTarget
       ? getLegalCardIds(state, uid)
       : undefined
@@ -527,7 +541,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
     // Crack/recrack buttons: show in test mode during the cracking window
     const isSeatOpponent = uid !== state.picker && uid !== state.partner
     const seatPassedAtPicking = state.pickOrder.slice(0, state.pickIndex).includes(uid)
-    const actAs = uid !== myUserId ? uid : null
+    const actAs = uid !== viewerId ? uid : null
     const onCrack   = crackWindowOpen && isSeatOpponent && state.crackState === null && !seatPassedAtPicking
       ? () => handleAction('crack', {}, actAs)
       : undefined
@@ -542,7 +556,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
       isPicker:      uid === pickerUserId,
       isGoingAlone:  uid === pickerUserId && !!state.goingAlone,
       isPartner:     uid === partnerUserId,
-      isYou:         uid === myUserId,
+      isYou:         uid === viewerId,
       isGameAdmin:   String(adminUserId) === uid,
       isActiveTurn:  uid === turnUserId,
       blitzType:     uid === pickerUserId ? blitz?.type : undefined,
@@ -571,7 +585,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
 
   // A stand-in bot acts for a viewer who left or was replaced, so the viewer
   // gets no card clicks or decision controls.
-  const viewerIsStandIn = !!players.find(p => String(p.user_id) === myUserId)?.stand_in
+  const viewerIsStandIn = !!myPlayer?.stand_in
   const isMyPlayingTurn = !viewerIsStandIn && state.phase === 'playing' && turnUserId === effectiveUserId
   const legalIds = isMyPlayingTurn ? getLegalCardIds(state, effectiveUserId) : []
   const isPickerOverlay = (state.phase === 'burying' || state.phase === 'calling') && state.picker === effectiveUserId

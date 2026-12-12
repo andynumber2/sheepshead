@@ -213,4 +213,31 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     renderAs(g)
     expect(screen.getByText('End game')).toBeTruthy()
   })
+  test('a waiting game with the viewer unseated sends them to the lobby', () => {
+    const g = gameWith({ status: 'waiting' })
+    g.players = g.players.filter(p => p.user_id !== 5)
+    renderAs(g)
+    expect(nav).toHaveBeenCalledWith('/lobby')
+  })
+
+  test('a waiting game with the viewer seated shows the waiting screen', () => {
+    renderAs(gameWith({ status: 'waiting' }))
+    expect(nav).not.toHaveBeenCalled()
+    expect(screen.getByText(/Waiting for players/)).toBeTruthy()
+  })
+
+  test('a viewer who left gets the spectator view: no hand, no leave controls', () => {
+    renderAs(gameWith({}, { 5: { stand_in: 'left' } }))
+    expect(screen.queryByAltText('Under card')).toBeNull()
+    expect(screen.queryByText('Leave now')).toBeNull()
+    expect(screen.queryByText('Leave after this hand')).toBeNull()
+    expect(screen.queryByText('Stay after this hand')).toBeNull()
+    expect(screen.queryByText('Take my seat back')).toBeNull()
+  })
+
+  test('a replaced viewer still sees their seat', () => {
+    renderAs(gameWith({}, { 5: { stand_in: 'replaced' } }))
+    expect(screen.getByAltText('Under card')).toBeTruthy()
+    expect(screen.getByText('Take my seat back')).toBeTruthy()
+  })
 })
