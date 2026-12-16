@@ -15,4 +15,8 @@ describe('describePlay: blitz', () => {
   test('a null payload gives a plain blitz', () => {
     expect(describePlay(blitz(null), players)).toBe('sam blitzed')
   })
+
+  test('an unknown blitz type gives a plain blitz', () => {
+    expect(describePlay(blitz({ type: 'purple' }), players)).toBe('sam blitzed')
+  })
 })

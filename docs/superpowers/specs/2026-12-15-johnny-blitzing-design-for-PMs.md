@@ -42,3 +42,4 @@ The server used to send every player's blitz eligibility to everyone, so a techn
 ## Not included
 
 - Changes to how strong a hand bots need before they blitz.
+- Passing while able to blitz, beyond what is allowed today (#64).

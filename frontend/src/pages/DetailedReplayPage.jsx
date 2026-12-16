@@ -186,8 +186,9 @@ export function describePlay(action, players) {
     case 'call_king': return `${uname} called king`
     case 'blitz': {
       const payload = action.payload_json ? JSON.parse(action.payload_json) : null
-      if (!payload?.type) return `${uname} blitzed`
-      return `${uname} ${BLITZ_LABELS[payload.type]} Blitzed`
+      const label = BLITZ_LABELS[payload?.type]
+      if (!label) return `${uname} blitzed`
+      return `${uname} ${label} Blitzed`
     }
     case 'bury':      return `${uname} buried`
     case 'play_card': return `${uname} played`

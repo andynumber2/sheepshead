@@ -127,7 +127,7 @@ describe('computeBotSuggestion — deduced-partner schmear unlock', () => {
   })
 })
 
-describe('computeBotSuggestion — blitz labels', () => {
+describe('computeBotSuggestion: blitz labels', () => {
   const card = (id, rank, suit) => ({ id, rank, suit })
   const strongHand = [
     card('JC', 'J', 'C'), card('JS', 'J', 'S'), card('JH', 'J', 'H'),
