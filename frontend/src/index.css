@@ -392,6 +392,8 @@ body {
 
 .misdeal-footer p { margin: 0; }
 
+.misdeal-footer .misdeal-error { margin-top: 8px; color: #fca5a5; }
+
 /* Phone width: stack the panel above the right column and the log, and
    shrink the cards so a full row of six fits. */
 @media (max-width: 700px) {

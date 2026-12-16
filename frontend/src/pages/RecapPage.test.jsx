@@ -82,7 +82,10 @@ describe('RecapPage misdeal hand', () => {
       const label = screen.getByText(p.username)
       const cards = [...label.closest('.group').querySelectorAll('.recap-card-static')].map(c => c.textContent)
       expect(cards).toEqual(misdealDigest.dealt[p.userId])
+      expect(label.closest('.recap-misdeal-hand')).toBeTruthy()
+      expect(label.closest('.recap-blind')).toBeNull()
     }
+    expect(container.querySelector('.recap-no-pick')).toBeNull()
     const blindCards = [...screen.getByText('Blind').closest('.group').querySelectorAll('.recap-card-static')]
       .map(c => c.textContent)
     expect(blindCards).toEqual(['8D', '7D'])

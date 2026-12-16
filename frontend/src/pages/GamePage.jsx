@@ -60,6 +60,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
   const [error, setError]                   = useState(null)
   const { game: gameData, error: hookError, refresh } = useGameState(gameId, api.games.get)
   const [actionLoading, setActionLoading]   = useState(false)
+  const [redealError, setRedealError]       = useState(null)   // { handNumber, message } of a failed redeal
   const [leaving, setLeaving]               = useState(false)
   // Game settings as this page knows them: seeded once from the game, then
   // replaced by each settings PATCH response. Null until the game loads.
@@ -260,14 +261,18 @@ export default function GamePage({ gameId, user, onNavigate }) {
     }
   }
 
-  // A failed redeal means the table moved on or the wait is not over; either
-  // way the next poll shows the truth, so refresh instead of erroring the page.
+  // A conflict or a too-early rejection means the table moved on or the wait
+  // is not over; the refresh shows the truth, so those need no message. Any
+  // other failure shows the server's message in the misdeal panel, tied to the
+  // hand so a new hand never shows it.
   async function handleRedeal(handNumber) {
     setActionLoading(true)
+    setRedealError(null)
     try {
       await api.games.action(gameId, 'redeal', { hand_number: handNumber }, null)
-    } catch {
-      // Fall through to the refresh below.
+    } catch (err) {
+      const tooEarly = err.message?.startsWith('You can deal again in')
+      if (err.status !== 409 && !tooEarly) setRedealError({ handNumber, message: err.message })
     }
     try {
       await refresh()
@@ -615,6 +620,8 @@ export default function GamePage({ gameId, user, onNavigate }) {
   const canRedeal = !!myPlayer && !myPlayer.stand_in
   let tableClass = 'game-table'
   if (isMisdeal) tableClass += ' game-table-misdeal'
+  let redealMessage = null
+  if (redealError?.handNumber === state.handNumber) redealMessage = redealError.message
 
   return (
     <div className={tableClass}>
@@ -626,6 +633,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
           canRedeal={canRedeal}
           onRedeal={() => handleRedeal(state.handNumber)}
           busy={actionLoading}
+          error={redealMessage}
         />
       )}
 

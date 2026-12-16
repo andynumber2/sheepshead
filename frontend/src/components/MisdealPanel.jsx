@@ -25,7 +25,7 @@ function countdownText(seconds) {
  * later polls for the same hand do not restart it. Each tick recomputes the
  * remaining time from that end time, so a tab that slept catches up at once.
  */
-export default function MisdealPanel({ state, players, canRedeal, onRedeal, busy }) {
+export default function MisdealPanel({ state, players, canRedeal, onRedeal, busy, error = null }) {
   const [deadline, setDeadline] = useState(() => endTimeFor(state))
   const [now, setNow] = useState(() => Date.now())
 
@@ -87,7 +87,10 @@ export default function MisdealPanel({ state, players, canRedeal, onRedeal, busy
           {(state.blind ?? []).map(card => <Card key={card.id} card={card} />)}
         </div>
       </div>
-      <div className="misdeal-footer">{footer}</div>
+      <div className="misdeal-footer">
+        {footer}
+        {error && <p className="misdeal-error" role="alert">{error}</p>}
+      </div>
     </div>
   )
 }

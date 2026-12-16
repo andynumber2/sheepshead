@@ -2,7 +2,7 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 
 vi.mock('../lib/api.js', () => ({
-  api: { games: { get: vi.fn(), action: vi.fn(), end: vi.fn(), makeAdmin: vi.fn(), leave: vi.fn() } },
+  api: { games: { get: vi.fn(), action: vi.fn(), end: vi.fn(), makeAdmin: vi.fn(), leave: vi.fn(), updateSettings: vi.fn() } },
 }))
 vi.mock('../hooks/useGameState.js', () => ({ useGameState: vi.fn() }))
 
@@ -258,6 +258,43 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
   })
 })
 
+// ── Settings summary ──────────────────────────────────────────────────────────
+describe('GamePage: settings summary', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    HTMLDialogElement.prototype.showModal = function () { this.open = true }
+    HTMLDialogElement.prototype.close = function () { this.open = false }
+    api.games.action.mockReset().mockResolvedValue({})
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  test('shows the values from the settings PATCH response of the options panel', async () => {
+    const game = { ...stuckGame(), is_admin: true, admin_user_id: 5 }
+    useGameState.mockReturnValue({ game, error: null, refresh: vi.fn().mockResolvedValue() })
+    const stored = {
+      no_pick_variant: 'leasters', reveal_partner: false, double_on_bump: true,
+      johnny_blitz: false, misdeal: true, brent_rule: true,
+    }
+    game.settings = { ...game.settings, ...stored }
+    // The server's answer also carries a change the form did not make.
+    api.games.updateSettings.mockReset().mockResolvedValue({
+      settings: { ...stored, brent_rule: false, johnny_blitz: true },
+    })
+    const { container } = render(<GamePage gameId={7} user={{ id: 5, username: 'Player 5' }} onNavigate={() => {}} />)
+    const summaryText = () => container.textContent
+    expect(summaryText()).toContain('Brent rule: on')
+
+    fireEvent.click(screen.getAllByText('⚙ Options')[0])
+    fireEvent.click(screen.getAllByLabelText('Brent rule')[0])
+    await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Done', hidden: true })[0]) })
+
+    expect(api.games.updateSettings).toHaveBeenCalledWith(7, { brent_rule: false, log_change: true })
+    expect(summaryText()).toContain('Brent rule: off')
+    expect(summaryText()).toContain('Johnny Blitzing: on')
+    expect(summaryText()).not.toContain('Brent rule: on')
+  })
+})
+
 // ── Misdeal ───────────────────────────────────────────────────────────────────
 describe('GamePage: misdeal', () => {
   let refresh
@@ -306,6 +343,43 @@ describe('GamePage: misdeal', () => {
     expect(refresh).toHaveBeenCalled()
     expect(screen.queryByText(/Error:/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Deal again' }).disabled).toBe(false)
+  })
+
+  const failWith = (status, message) => Object.assign(new Error(message), { status, data: { error: message } })
+
+  test('a failed redeal shows the server message in the panel until the next press', async () => {
+    api.games.action.mockRejectedValueOnce(failWith(500, 'Something broke.'))
+    const { container } = renderAs(misdealGame())
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Deal again' })) })
+    expect(container.querySelector('.misdeal-panel').textContent).toContain('Something broke.')
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Deal again' })) })
+    expect(screen.queryByText('Something broke.')).toBeNull()
+  })
+
+  test('a failed redeal message clears on a new hand', async () => {
+    api.games.action.mockRejectedValueOnce(failWith(500, 'Something broke.'))
+    const { rerender } = renderAs(misdealGame())
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Deal again' })) })
+    expect(screen.getByText('Something broke.')).toBeTruthy()
+
+    const next = misdealGame()
+    next.state = { ...next.state, handNumber: 2 }
+    useGameState.mockReturnValue({ game: next, error: null, refresh })
+    rerender(<GamePage gameId={7} user={{ id: 5, username: 'Player 5' }} onNavigate={() => {}} />)
+    expect(screen.queryByText('Something broke.')).toBeNull()
+  })
+
+  test('a conflict or too-early rejection shows no message', async () => {
+    api.games.action
+      .mockRejectedValueOnce(failWith(409, 'The game changed. Please try again.'))
+      .mockRejectedValueOnce(failWith(400, 'You can deal again in 3 seconds.'))
+    renderAs(misdealGame())
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Deal again' })) })
+    expect(screen.queryByText('The game changed. Please try again.')).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Deal again' })) })
+    expect(screen.queryByText('You can deal again in 3 seconds.')).toBeNull()
+    expect(refresh).toHaveBeenCalledTimes(2)
   })
 
   test('a stood-in viewer gets no button', () => {
