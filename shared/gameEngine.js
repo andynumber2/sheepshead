@@ -937,6 +937,11 @@ export function getPlayerView(state, userId) {
     view.blind = view.blind.map(() => ({ id: 'HIDDEN', hidden: true }))
   }
 
+  // The leaster blind stays face-down until awardLeasterBlind adds it to the last trick.
+  if (view.leasterBlind) {
+    view.leasterBlind = view.leasterBlind.map(() => ({ id: 'HIDDEN', hidden: true }))
+  }
+
   // Picker can see blind during picking (they just picked it up — this is after picking)
   // Buried cards are visible to the picker; hidden to everyone else.
   if (userId !== view.picker) {

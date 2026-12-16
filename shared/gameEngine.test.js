@@ -1719,6 +1719,54 @@ describe('getPlayerView', () => {
     expect(view.hands.p3.every(card => card.hidden === true)).toBe(true)
   })
 
+  describe('leaster blind', () => {
+    const blindIds = ['QS', 'JH']
+    function makeLeasterState() {
+      return {
+        ...makeViewState(),
+        picker: null,
+        partner: null,
+        isLeaster: true,
+        buried: [],
+        leasterBlind: [c('Q','S'), c('J','H')],
+      }
+    }
+
+    it('is hidden from every player while the leaster is in progress', () => {
+      for (const uid of ['p1', 'p2', 'p3', 'p4', 'p5']) {
+        const view = getPlayerView(makeLeasterState(), uid)
+        expect(view.leasterBlind).toEqual([
+          { id: 'HIDDEN', hidden: true },
+          { id: 'HIDDEN', hidden: true },
+        ])
+        const json = JSON.stringify(view)
+        for (const id of blindIds) expect(json).not.toContain(`"${id}"`)
+      }
+    })
+
+    it('copes with a state that has no leasterBlind', () => {
+      const view = getPlayerView(makeViewState(), 'p1')
+      expect(view.leasterBlind).toBeUndefined()
+    })
+
+    it('still gives the last trick winner the blind points after the last trick', () => {
+      const trick = (winner) => ({
+        leader: 'p1',
+        winner,
+        plays: ['p1', 'p2', 'p3', 'p4', 'p5'].map(userId => ({ userId, card: c('7','C') })),
+      })
+      const state = {
+        ...makeLeasterState(),
+        tricks: [trick('p1'), trick('p1'), trick('p1'), trick('p1'), trick('p1'), trick('p3')],
+      }
+      const awarded = awardLeasterBlind(state)
+      const view = getPlayerView(awarded, 'p4')
+      const blindPlays = view.tricks[5].plays.slice(5)
+      expect(blindPlays.map(p => p.card.id)).toEqual(blindIds)
+      expect(blindPlays.every(p => p.userId === 'p3')).toBe(true)
+    })
+  })
+
   it('picker can see buried cards; opponents see hidden placeholders', () => {
     const pickerView = getPlayerView(makeViewState(), 'p1')
     expect(pickerView.buried.every(card => card.hidden !== true)).toBe(true)
