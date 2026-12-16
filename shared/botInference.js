@@ -7,11 +7,11 @@ import { isTrump, cardPoints, schwanzerCardPoints, effectiveSuit, trumpRank, sui
 // ─── Public knowledge ─────────────────────────────────────────────────────────
 
 // What each blitz announces: the blitzer was dealt at least `count` of `cards`.
-const card = (id) => ({ id, rank: id.slice(0, -1), suit: id.slice(-1) })
+const cardFromId = (id) => ({ id, rank: id.slice(0, -1), suit: id.slice(-1) })
 const BLITZ_ANNOUNCEMENTS = {
-  black:  { cards: ['QC', 'QS'].map(card), count: 2 },
-  red:    { cards: ['QH', 'QD'].map(card), count: 2 },
-  johnny: { cards: ['JC', 'JS', 'JH', 'JD'].map(card), count: 3 },
+  black:  { cards: ['QC', 'QS'].map(cardFromId), count: 2 },
+  red:    { cards: ['QH', 'QD'].map(cardFromId), count: 2 },
+  johnny: { cards: ['JC', 'JS', 'JH', 'JD'].map(cardFromId), count: 3 },
 }
 
 // Cards the blitzer is known to hold. Crosses off each announced card that is visible in

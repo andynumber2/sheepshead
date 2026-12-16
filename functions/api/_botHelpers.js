@@ -13,7 +13,7 @@ import {
 import { loadSeats, isPlayingHuman, isBotDriven, reassignAdminStatement, endGameStatement } from './_seats.js'
 
 import {
-  decidePick, decideBlitz, decideBury, decideCall, decidePlay,
+  decidePick, decideBlitz, preferredBlitz, decideBury, decideCall, decidePlay,
 } from '../../shared/botStrategy.js'
 
 import { actionInsert } from './_gameWrites.js'
@@ -280,7 +280,7 @@ export function getNextActor(state) {
 export function applyBotDecision(state, userId, view) {
   switch (state.phase) {
     case 'picking': {
-      const potentialBlitz = (view.potentialBlitzes ?? []).find(b => b.userId === userId)
+      const potentialBlitz = preferredBlitz(view, userId)
       if (potentialBlitz && decideBlitz(view, userId)) {
         return { state: blitz(state, userId, potentialBlitz.type), actionType: 'blitz', payload: { type: potentialBlitz.type } }
       }

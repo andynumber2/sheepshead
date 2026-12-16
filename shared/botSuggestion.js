@@ -2,13 +2,13 @@
 // Pure — no side effects, no I/O. Caller is responsible for deciding *when*
 // to call (toggle on, my turn). Errors are thrown; the caller wraps in try/catch.
 import {
-  decidePick, decideBlitz, decideBury, decideCall, decidePlay,
+  decidePick, decideBlitz, preferredBlitz, decideBury, decideCall, decidePlay,
 } from './botStrategy.js'
 
 export function computeBotSuggestion(view, userId) {
   switch (view.phase) {
     case 'picking': {
-      const potentialBlitz = (view.potentialBlitzes ?? []).find(b => b.userId === userId)
+      const potentialBlitz = preferredBlitz(view, userId)
       if (potentialBlitz && decideBlitz(view, userId)) {
         return { kind: 'pick', ids: [], actionLabel: `blitz:${potentialBlitz.type}` }
       }

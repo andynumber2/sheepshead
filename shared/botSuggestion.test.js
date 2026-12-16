@@ -147,9 +147,14 @@ describe('computeBotSuggestion — blitz labels', () => {
   })
 
   it('names the queen blitz when both are available', () => {
-    const view = pickingView(strongHand, [
-      { userId: 'u1', type: 'black' },
+    const hand = [
+      card('QC', 'Q', 'C'), card('QS', 'Q', 'S'),
+      card('JC', 'J', 'C'), card('JS', 'J', 'S'), card('JH', 'J', 'H'),
+      card('AC', 'A', 'C'),
+    ]
+    const view = pickingView(hand, [
       { userId: 'u1', type: 'johnny' },
+      { userId: 'u1', type: 'black' },
     ])
     expect(computeBotSuggestion(view, 'u1').actionLabel).toBe('blitz:black')
   })

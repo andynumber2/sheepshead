@@ -312,7 +312,7 @@ describe('blitz type', () => {
       return { state, bot }
     }
 
-    const both = botState(['black', 'johnny'])
+    const both = botState(['johnny', 'black'])
     const first = applyBotDecision(both.state, both.bot, getPlayerView(both.state, both.bot))
     expect(first.actionType).toBe('blitz')
     expect(first.payload).toEqual({ type: 'black' })
