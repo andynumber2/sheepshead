@@ -25,6 +25,7 @@ export async function onRequestGet({ request, env, params }) {
       is_test_mode:   !!rawSettings.is_test_mode,
       reveal_partner: !!rawSettings.reveal_partner,
       double_on_bump: !!rawSettings.double_on_bump,
+      johnny_blitz:   !!rawSettings.johnny_blitz,
     }
 
     // A finished game lists everyone who played it, including people who left.

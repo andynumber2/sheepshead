@@ -82,6 +82,17 @@ export function decidePick(view, userId) {
   return decidePickWith(view, userId, PICK_THRESHOLD_BASE, PICK_THRESHOLD_DISCOUNT)
 }
 
+// ─── preferredBlitz ───────────────────────────────────────────────────────────
+// The blitz a bot declares when it can choose. A Queen blitz is preferred over a Johnny
+// Blitz because it tells the partner exactly which two trump the bot holds.
+// Returns the player's black or red entry, else their johnny entry, else null.
+export function preferredBlitz(view, userId) {
+  const mine = (view.potentialBlitzes ?? []).filter(b => b.userId === userId)
+  const queen = mine.find(b => b.type === 'black' || b.type === 'red')
+  if (queen) return queen
+  return mine.find(b => b.type === 'johnny') ?? null
+}
+
 // ─── decideBlitz ──────────────────────────────────────────────────────────────
 // Called only when the bot has a potentialBlitz available. Returns true if the
 // bot should declare the blitz (picking + 2x multiplier) rather than plain pick.

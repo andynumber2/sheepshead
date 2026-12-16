@@ -13,7 +13,7 @@ import {
 import { loadSeats, isPlayingHuman, isBotDriven, reassignAdminStatement, endGameStatement } from './_seats.js'
 
 import {
-  decidePick, decideBlitz, decideBury, decideCall, decidePlay,
+  decidePick, decideBlitz, preferredBlitz, decideBury, decideCall, decidePlay,
 } from '../../shared/botStrategy.js'
 
 import { actionInsert } from './_gameWrites.js'
@@ -100,11 +100,13 @@ export async function dealNextHand(DB, gameId, prevState, { multiplier, extraLog
 
   const playerIds = seats.map(seat => seat.user_id)
   const nextHandNumber = prevState.handNumber + 1
-  const nextState = dealHand(playerIds, (prevState.dealerSeat + 1) % 5, nextHandNumber, multiplier)
-  nextState.doublerMultiplier = multiplier
 
   const gameRow = await DB.prepare('SELECT settings_json FROM games WHERE id = ?').bind(gameId).first()
   const settings = JSON.parse(gameRow.settings_json)
+  const nextState = dealHand(
+    playerIds, (prevState.dealerSeat + 1) % 5, nextHandNumber, multiplier, { johnnyBlitz: !!settings.johnny_blitz }
+  )
+  nextState.doublerMultiplier = multiplier
   nextState.reveal_partner = settings.reveal_partner
   nextState.double_on_bump = settings.double_on_bump
   nextState.log = [...prevState.log, ...extraLog]
@@ -278,9 +280,9 @@ export function getNextActor(state) {
 export function applyBotDecision(state, userId, view) {
   switch (state.phase) {
     case 'picking': {
-      const potentialBlitz = (view.potentialBlitzes ?? []).find(b => b.userId === userId)
+      const potentialBlitz = preferredBlitz(view, userId)
       if (potentialBlitz && decideBlitz(view, userId)) {
-        return { state: blitz(state, userId), actionType: 'blitz', payload: null }
+        return { state: blitz(state, userId, potentialBlitz.type), actionType: 'blitz', payload: { type: potentialBlitz.type } }
       }
       const shouldPick = decidePick(view, userId)
       if (shouldPick) {

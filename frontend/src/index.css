@@ -194,6 +194,7 @@ body {
 .badge-alone        { background: #a855f7; color: #fff; }
 .badge-blitz-black  { background: #1f2937; color: #fff; border: 1px solid #6b7280; }
 .badge-blitz-red    { background: #dc2626; color: #fff; }
+.badge-blitz-johnny { background: #be185d; color: #fff; }
 
 /* Game admin badge — glyph defined here in ONE place so it can be changed
    without editing JSX. JSX renders an empty <span class="badge badge-game-admin" />. */

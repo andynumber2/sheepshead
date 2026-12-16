@@ -18,7 +18,7 @@ export async function onRequestPatch({ request, env, params }) {
     let body
     try { body = await request.json() } catch { return err('Invalid JSON.') }
 
-    const { no_pick_variant, reveal_partner, double_on_bump, log_change } = body ?? {}
+    const { no_pick_variant, reveal_partner, double_on_bump, johnny_blitz, log_change } = body ?? {}
 
     if (no_pick_variant !== undefined && !['leasters', 'doublers', 'schwanzers'].includes(no_pick_variant)) {
       return err('no_pick_variant must be "leasters", "doublers", or "schwanzers".')
@@ -28,6 +28,9 @@ export async function onRequestPatch({ request, env, params }) {
     }
     if (double_on_bump !== undefined && typeof double_on_bump !== 'boolean') {
       return err('double_on_bump must be a boolean.')
+    }
+    if (johnny_blitz !== undefined && typeof johnny_blitz !== 'boolean') {
+      return err('johnny_blitz must be a boolean.')
     }
     if (log_change !== undefined && typeof log_change !== 'boolean') {
       return err('log_change must be a boolean.')
@@ -50,6 +53,10 @@ export async function onRequestPatch({ request, env, params }) {
       jsonSetExpr = `json_set(${jsonSetExpr}, '$.double_on_bump', json(?))`
       bindings.push(double_on_bump ? 'true' : 'false')
     }
+    if (johnny_blitz !== undefined) {
+      jsonSetExpr = `json_set(${jsonSetExpr}, '$.johnny_blitz', json(?))`
+      bindings.push(johnny_blitz ? 'true' : 'false')
+    }
 
     if (bindings.length === 0 && log_change !== true) {
       return err('No settings to update.')
@@ -64,7 +71,7 @@ export async function onRequestPatch({ request, env, params }) {
 
     const updated = await env.DB.prepare('SELECT settings_json FROM games WHERE id = ?').bind(gameId).first()
     const raw = JSON.parse(updated.settings_json)
-    const settings = { ...raw, reveal_partner: !!raw.reveal_partner, double_on_bump: !!raw.double_on_bump, is_test_mode: !!raw.is_test_mode }
+    const settings = { ...raw, reveal_partner: !!raw.reveal_partner, double_on_bump: !!raw.double_on_bump, johnny_blitz: !!raw.johnny_blitz, is_test_mode: !!raw.is_test_mode }
 
     if (log_change === true) {
       const line = `Next Hand: ${formatSettingsSummary(settings)}`

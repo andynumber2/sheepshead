@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('./botStrategy.js', () => ({
   decidePick:  vi.fn(),
   decideBlitz: vi.fn(),
+  preferredBlitz: vi.fn(),
   decideBury:  vi.fn(),
   decideCall:  vi.fn(),
   decidePlay:  vi.fn(),

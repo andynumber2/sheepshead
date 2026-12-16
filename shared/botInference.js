@@ -6,10 +6,30 @@ import { isTrump, cardPoints, schwanzerCardPoints, effectiveSuit, trumpRank, sui
 
 // ─── Public knowledge ─────────────────────────────────────────────────────────
 
-// Card objects for each blitz type. Blitz publicly reveals which queens the picker holds.
-const BLITZ_CARDS = {
-  black: [{ id: 'QC', rank: 'Q', suit: 'C' }, { id: 'QS', rank: 'Q', suit: 'S' }],
-  red:   [{ id: 'QH', rank: 'Q', suit: 'H' }, { id: 'QD', rank: 'Q', suit: 'D' }],
+// What each blitz announces: the blitzer was dealt at least `count` of `cards`.
+const cardFromId = (id) => ({ id, rank: id.slice(0, -1), suit: id.slice(-1) })
+const BLITZ_ANNOUNCEMENTS = {
+  black:  { cards: ['QC', 'QS'].map(cardFromId), count: 2 },
+  red:    { cards: ['QH', 'QD'].map(cardFromId), count: 2 },
+  johnny: { cards: ['JC', 'JS', 'JH', 'JD'].map(cardFromId), count: 3 },
+}
+
+// Cards the blitzer is known to hold. Crosses off each announced card that is visible in
+// another player's hand or was played by another player. If exactly `count` remain, the
+// blitzer was dealt all of them. A card the blitzer played is never crossed off.
+function resolveBlitzCards(view, blitzerId, { cards, count }) {
+  const seenElsewhere = new Set()
+  for (const [userId, hand] of Object.entries(view.hands ?? {})) {
+    if (userId === blitzerId) continue
+    for (const c of hand) if (!c.hidden) seenElsewhere.add(c.id)
+  }
+  const plays = [...(view.tricks ?? []).flatMap(t => t.plays ?? []), ...(view.currentTrick ?? [])]
+  for (const { userId, card: played } of plays) {
+    if (userId !== blitzerId && played && !played.hidden) seenElsewhere.add(played.id)
+  }
+  const remaining = cards.filter(c => !seenElsewhere.has(c.id))
+  if (remaining.length === count) return remaining
+  return []
 }
 
 // Add cards to map, creating entry if needed.
@@ -31,8 +51,10 @@ export function knownCardLocations(view, resolvedPartner = null) {
 
   // Phase 1: Blitzes
   for (const { userId, type } of (view.blitzes ?? [])) {
-    const cards = BLITZ_CARDS[type]
-    if (cards) map.set(userId, [...cards])
+    const announcement = BLITZ_ANNOUNCEMENTS[type]
+    if (!announcement) continue
+    const cards = resolveBlitzCards(view, userId, announcement)
+    if (cards.length > 0) map.set(userId, cards.map(c => ({ ...c })))
   }
 
   // Phase 2: Ten call

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { decidePlay } from './botStrategy.js'
+import { decidePlay, preferredBlitz } from './botStrategy.js'
 
 // Cards: { id, suit, rank }. Trump = all diamonds + all queens + all jacks.
 const c = (id, suit, rank) => ({ id, suit, rank })
@@ -2125,5 +2125,23 @@ describe('decidePlay — opponent bot: calledSuitLedUnrevealed takes priority ov
     // noTrumpPlayedYet = true (9H, 10H, 7H are all fail).
     // Branch 3 fires: winningTrump = [QC, 10D, 9D]. schmear priority → 10D.
     expect(decidePlay(view, 'u9')).toBe('10D')
+  })
+})
+
+describe('preferredBlitz', () => {
+  it('returns the queen entry even when the johnny entry is listed first', () => {
+    const view = { potentialBlitzes: [{ userId: 'u1', type: 'johnny' }, { userId: 'u1', type: 'black' }] }
+    expect(preferredBlitz(view, 'u1')).toEqual({ userId: 'u1', type: 'black' })
+  })
+
+  it('returns the johnny entry when it is the only one', () => {
+    const view = { potentialBlitzes: [{ userId: 'u1', type: 'johnny' }] }
+    expect(preferredBlitz(view, 'u1')).toEqual({ userId: 'u1', type: 'johnny' })
+  })
+
+  it('returns null when the player has no entry', () => {
+    const view = { potentialBlitzes: [{ userId: 'u2', type: 'black' }] }
+    expect(preferredBlitz(view, 'u1')).toBeNull()
+    expect(preferredBlitz({}, 'u1')).toBeNull()
   })
 })

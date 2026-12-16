@@ -19,7 +19,7 @@ The bot picks if **all** of the following hold:
 - Trump-count floor: hand contains ≥ 3 trump cards
 - Hand score ≥ position-aware threshold: `handScore(hand) ≥ base − discount × passesSoFar`
 
-Both bot decisions and the human pick-suggestion go through this single function.
+Pick suggestions and bot decisions check for a blitz first (see Blitz Decision), then use this function.
 
 ### Hand Score Formula
 
@@ -58,7 +58,12 @@ The threshold drops by 2 for each seat that has already passed:
 
 ## Blitz Decision (`decideBlitz`)
 
+- Bot is not able to blitz → this decision does not apply
 - Hand has ≥ 7 schwanzer points → declare blitz
+  - Three Jacks are worth 6 points, so a Johnny Blitz needs at least one more trump.
+- Both the Queen blitz and the Johnny Blitz are available → declare the Queen blitz
+  - It tells the partner exactly which two trump the bot holds.
+- Hand has < 7 schwanzer points → no blitz, use the normal pick rule
 
 ---
 
@@ -299,7 +304,7 @@ of bot team.
 
 | Function | Purpose |
 |---|---|
-| `knownCardLocations` | Returns `Map<userId, Array<card>>` of card objects known by public announcement to be in a player's hand. Phase 1: blitzes — black blitz → picker holds QC + QS; red blitz → picker holds QH + QD. Phase 2: ten call → picker holds Ace of called suit. Phase 3: king call → picker holds Ace and Ten of called suit. Phase 4: partner known → partner holds called card (Ace/Ten/King). |
+| `knownCardLocations` | Returns `Map<userId, Array<card>>` of card objects known by public announcement to be in a player's hand. Phase 1: blitzes: each blitz type announces a set of cards and how many the blitzer holds (black: QC QS, 2; red: QH QD, 2; Johnny: JC JS JH JD, 3). Cross off each listed card visible in another player's hand or played by another player; a card played by the blitzer is never crossed off. If exactly the announced number remain, they are the blitzer's known cards, otherwise nothing is known. Only the blitzer's partner uses the result. Phase 2: ten call → picker holds Ace of called suit. Phase 3: king call → picker holds Ace and Ten of called suit. Phase 4: partner known → partner holds called card (Ace/Ten/King). |
 | `resolveView` | Pre-computation wrapper called once per play decision in `decidePlay`. Returns the view enriched with: `knownLocations` (card locations from blitz declarations), `resolvedPartner` (inferred partner userId or null — distinct from engine-set `view.partner`), `resolvedTrumpVoids` (Set of userIds with no trump remaining), `resolvedNonTrumpVoids` (map of userId → Set of fail suits they cannot follow), and `resolvedTrumpRemaining` (integer count of trump still held by other players). All downstream inference calls receive the enriched view. |
 | `countTrumpPlayed` | Count visible trump in completed tricks and the current trick |
 | `trumpRemainingElsewhere` | Estimate trump still held by other players: `14 − own trump − seen trump − buried trump` |

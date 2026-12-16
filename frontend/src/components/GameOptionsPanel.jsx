@@ -6,7 +6,7 @@ const VARIANT_LABELS = { leasters: 'Leasters', doublers: 'Doublers', schwanzers:
 /**
  * Reusable game options modal.
  *
- * mode="create"  — no API calls; calls onChange({ no_pick_variant, reveal_partner, double_on_bump }) on each change.
+ * mode="create"  — no API calls; calls onChange({ no_pick_variant, reveal_partner, double_on_bump, johnny_blitz }) on each change.
  * mode="update"  — deferred save: local state only until the admin presses Done, which sends
  *                  one PATCH carrying the changed fields plus log_change: true. Escape or
  *                  backdrop click cancels and discards local edits.
@@ -31,6 +31,7 @@ export default function GameOptionsPanel({
   const [variant, setVariant] = useState(values?.no_pick_variant ?? 'doublers')
   const [reveal,  setReveal]  = useState(values?.reveal_partner  ?? false)
   const [dob,     setDob]     = useState(values?.double_on_bump  ?? true)
+  const [johnny,  setJohnny]  = useState(values?.johnny_blitz    ?? false)
   const [saving,  setSaving]  = useState(false)
   const [error,   setError]   = useState(null)
 
@@ -41,12 +42,14 @@ export default function GameOptionsPanel({
       const v = values?.no_pick_variant ?? 'doublers'
       const r = values?.reveal_partner  ?? false
       const d = values?.double_on_bump  ?? true
+      const j = values?.johnny_blitz    ?? false
       setVariant(v)
       setReveal(r)
       setDob(d)
+      setJohnny(j)
       setError(null)
       committedRef.current = false
-      initialRef.current = { no_pick_variant: v, reveal_partner: r, double_on_bump: d }
+      initialRef.current = { no_pick_variant: v, reveal_partner: r, double_on_bump: d, johnny_blitz: j }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -65,21 +68,28 @@ export default function GameOptionsPanel({
   function handleVariantChange(v) {
     setVariant(v)
     if (mode === 'create') {
-      onChange?.({ no_pick_variant: v, reveal_partner: reveal, double_on_bump: dob })
+      onChange?.({ no_pick_variant: v, reveal_partner: reveal, double_on_bump: dob, johnny_blitz: johnny })
     }
   }
 
   function handleRevealChange(v) {
     setReveal(v)
     if (mode === 'create') {
-      onChange?.({ no_pick_variant: variant, reveal_partner: v, double_on_bump: dob })
+      onChange?.({ no_pick_variant: variant, reveal_partner: v, double_on_bump: dob, johnny_blitz: johnny })
     }
   }
 
   function handleDobChange(v) {
     setDob(v)
     if (mode === 'create') {
-      onChange?.({ no_pick_variant: variant, reveal_partner: reveal, double_on_bump: v })
+      onChange?.({ no_pick_variant: variant, reveal_partner: reveal, double_on_bump: v, johnny_blitz: johnny })
+    }
+  }
+
+  function handleJohnnyChange(v) {
+    setJohnny(v)
+    if (mode === 'create') {
+      onChange?.({ no_pick_variant: variant, reveal_partner: reveal, double_on_bump: dob, johnny_blitz: v })
     }
   }
 
@@ -94,6 +104,7 @@ export default function GameOptionsPanel({
     if (variant !== initial.no_pick_variant) changed.no_pick_variant = variant
     if (reveal  !== initial.reveal_partner)  changed.reveal_partner  = reveal
     if (dob     !== initial.double_on_bump)  changed.double_on_bump  = dob
+    if (johnny  !== initial.johnny_blitz)    changed.johnny_blitz    = johnny
 
     if (Object.keys(changed).length === 0) {
       committedRef.current = true
@@ -158,6 +169,8 @@ export default function GameOptionsPanel({
           <span>{reveal ? 'Shown' : 'Hidden'}</span>
           <span style={{ color: '#aaa' }}>Double on bump</span>
           <span>{dob ? 'On' : 'Off'}</span>
+          <span style={{ color: '#aaa' }}>Johnny Blitzing</span>
+          <span>{johnny ? 'On' : 'Off'}</span>
         </div>
       ) : (
         <>
@@ -211,6 +224,19 @@ export default function GameOptionsPanel({
                 type="checkbox"
                 checked={dob}
                 onChange={e => handleDobChange(e.target.checked)}
+                disabled={saving}
+              />
+            </label>
+          </div>
+
+          {/* Johnny Blitzing */}
+          <div style={{ marginBottom: 16 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.85rem' }}>
+              Johnny Blitzing
+              <input
+                type="checkbox"
+                checked={johnny}
+                onChange={e => handleJohnnyChange(e.target.checked)}
                 disabled={saving}
               />
             </label>

@@ -61,7 +61,7 @@ describe('computeBotSuggestion', () => {
     }
     const result = computeBotSuggestion(view, 'u1')
     expect(result.kind).toBe('pick')
-    expect(['pick', 'pass', 'blitz']).toContain(result.actionLabel)
+    expect(['pick', 'pass', 'blitz:black', 'blitz:red', 'blitz:johnny']).toContain(result.actionLabel)
     expect(result.ids).toEqual([])
   })
 
@@ -124,5 +124,47 @@ describe('computeBotSuggestion — deduced-partner schmear unlock', () => {
     const result = computeBotSuggestion(view, 'u4')
     expect(result.kind).toBe('play')
     expect(result.ids).toEqual(['10S'])
+  })
+})
+
+describe('computeBotSuggestion: blitz labels', () => {
+  const card = (id, rank, suit) => ({ id, rank, suit })
+  const strongHand = [
+    card('JC', 'J', 'C'), card('JS', 'J', 'S'), card('JH', 'J', 'H'),
+    card('QC', 'Q', 'C'), card('AC', 'A', 'C'), card('KC', 'K', 'C'),
+  ]
+  const pickingView = (hand, potentialBlitzes) => ({
+    phase: 'picking',
+    hands: { u1: hand },
+    potentialBlitzes,
+    pickOrder: ['u1'],
+    pickIndex: 0,
+  })
+
+  it('names the johnny blitz when it is the only one available', () => {
+    const view = pickingView(strongHand, [{ userId: 'u1', type: 'johnny' }])
+    expect(computeBotSuggestion(view, 'u1').actionLabel).toBe('blitz:johnny')
+  })
+
+  it('names the queen blitz when both are available', () => {
+    const hand = [
+      card('QC', 'Q', 'C'), card('QS', 'Q', 'S'),
+      card('JC', 'J', 'C'), card('JS', 'J', 'S'), card('JH', 'J', 'H'),
+      card('AC', 'A', 'C'),
+    ]
+    const view = pickingView(hand, [
+      { userId: 'u1', type: 'johnny' },
+      { userId: 'u1', type: 'black' },
+    ])
+    expect(computeBotSuggestion(view, 'u1').actionLabel).toBe('blitz:black')
+  })
+
+  it('does not blitz with three jacks and no other trump (6 points)', () => {
+    const hand = [
+      card('JC', 'J', 'C'), card('JS', 'J', 'S'), card('JH', 'J', 'H'),
+      card('AC', 'A', 'C'), card('KC', 'K', 'C'), card('9C', '9', 'C'),
+    ]
+    const view = pickingView(hand, [{ userId: 'u1', type: 'johnny' }])
+    expect(computeBotSuggestion(view, 'u1').actionLabel.startsWith('blitz')).toBe(false)
   })
 })

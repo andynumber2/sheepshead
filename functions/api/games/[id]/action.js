@@ -147,8 +147,11 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       break
 
     case 'blitz':
-      state = blitz(state, userId)
-      statements.push(actionInsert(DB, gameId, state.handNumber, 'blitz', userId, null))
+      state = blitz(state, userId, payload?.type)
+      statements.push(actionInsert(
+        DB, gameId, state.handNumber, 'blitz', userId,
+        { type: state.blitzes[state.blitzes.length - 1].type }
+      ))
       break
 
     case 'pass': {

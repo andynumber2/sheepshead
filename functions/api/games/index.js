@@ -35,7 +35,8 @@ async function listGames({ request, env }) {
   `).bind(user.user_id).all()
 
   return json(results.map(g => {
-    const settings = JSON.parse(g.settings_json)
+    const rawSettings = JSON.parse(g.settings_json)
+    const settings = { ...rawSettings, johnny_blitz: !!rawSettings.johnny_blitz }
     return {
       id:                   g.id,
       name:                 g.name,
@@ -87,6 +88,7 @@ async function createGame({ request, env }) {
   const noPickVariant   = VALID_VARIANTS.includes(bodySettings.no_pick_variant) ? bodySettings.no_pick_variant : 'doublers'
   const revealPartner   = typeof bodySettings.reveal_partner === 'boolean' ? bodySettings.reveal_partner : false
   const doubleOnBump    = typeof bodySettings.double_on_bump  === 'boolean' ? bodySettings.double_on_bump  : true
+  const johnnyBlitz     = typeof bodySettings.johnny_blitz    === 'boolean' ? bodySettings.johnny_blitz    : false
   const testMode        = !!(bodySettings.is_test_mode && user.is_admin)
 
   if (testMode) {
@@ -96,7 +98,7 @@ async function createGame({ request, env }) {
     if (existingTest) return err('A test mode game is already active. Only one test game can exist at a time.', 409)
   }
 
-  const settings = { no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: testMode, reveal_partner: revealPartner, double_on_bump: doubleOnBump }
+  const settings = { no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: testMode, reveal_partner: revealPartner, double_on_bump: doubleOnBump, johnny_blitz: johnnyBlitz }
 
   const result = await env.DB.prepare(
     'INSERT INTO games (name, settings_json, created_by, admin_user_id) VALUES (?, ?, ?, ?)'

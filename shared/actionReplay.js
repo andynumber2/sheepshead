@@ -25,7 +25,7 @@ export function replayActions(actions) {
 
     switch (type) {
       case 'pick':             state = pick(state, uid); break
-      case 'blitz':            state = blitz(state, uid); break
+      case 'blitz':            state = blitz(state, uid, payload?.type); break
       case 'pass':             state = pass(state, uid); break
       case 'setup_leaster':    state = setupLeaster(state); break
       case 'bury':             state = bury(state, uid, payload.cardIds); break

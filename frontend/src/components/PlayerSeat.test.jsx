@@ -20,3 +20,10 @@ describe('PlayerSeat BOT badge', () => {
     expect(screen.queryByText('BOT')).toBeNull()
   })
 })
+
+describe('PlayerSeat blitz badge', () => {
+  test('a picker with a johnny blitz shows the Johnny Blitz badge', () => {
+    render(<PlayerSeat player={human} isPicker blitzType="johnny" />)
+    expect(screen.getByText('Johnny Blitz')).toBeTruthy()
+  })
+})

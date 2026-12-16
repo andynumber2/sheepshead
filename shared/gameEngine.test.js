@@ -3,7 +3,7 @@ import { pickThreshold, PICK_THRESHOLD_BASE, PICK_THRESHOLD_DISCOUNT, decidePick
 import {
   isTrump, trumpRank, suitRank, effectiveSuit, cardPoints,
   schwanzerCardPoints, resolveSchwanzer,
-  dealHand, pick, pass, blitz,
+  dealHand, detectBlitzes, pick, pass, blitz,
   bury, callAce, goAlone, callTen, callKing,
   callAceUnder, crack, recrack,
   playCard, computeScores, resolveLeaster,
@@ -240,8 +240,59 @@ describe('resolveSchwanzer', () => {
   })
 })
 
+describe('detectBlitzes', () => {
+  const hand = (...cards) => ({ p1: cards.map(id => c(id[0] === '1' ? '10' : id[0], id[id.length - 1])) })
+  const johnny = { johnnyBlitz: true }
+
+  it('offers johnny with exactly 3 jacks', () => {
+    const hands = hand('JC', 'JS', 'JH', '9C', '8C', '7C')
+    expect(detectBlitzes(['p1'], hands, johnny)).toEqual([{ userId: 'p1', type: 'johnny' }])
+  })
+
+  it('offers johnny once with 4 jacks', () => {
+    const hands = hand('JC', 'JS', 'JH', 'JD', '8C', '7C')
+    expect(detectBlitzes(['p1'], hands, johnny)).toEqual([{ userId: 'p1', type: 'johnny' }])
+  })
+
+  it('offers nothing with 2 jacks', () => {
+    const hands = hand('JC', 'JS', '10H', '9C', '8C', '7C')
+    expect(detectBlitzes(['p1'], hands, johnny)).toEqual([])
+  })
+
+  it('offers nothing with 3 jacks when the option is off', () => {
+    const hands = hand('JC', 'JS', 'JH', '9C', '8C', '7C')
+    expect(detectBlitzes(['p1'], hands)).toEqual([])
+  })
+
+  it('offers the queen blitz first, then johnny', () => {
+    const hands = hand('QC', 'QS', 'JC', 'JS', 'JH', '7C')
+    expect(detectBlitzes(['p1'], hands, johnny)).toEqual([
+      { userId: 'p1', type: 'black' },
+      { userId: 'p1', type: 'johnny' },
+    ])
+  })
+
+  it('offers one queen blitz for all 4 queens', () => {
+    const hands = hand('QC', 'QS', 'QH', 'QD', '8C', '7C')
+    expect(detectBlitzes(['p1'], hands, johnny)).toEqual([{ userId: 'p1', type: 'black' }])
+  })
+})
+
 describe('dealHand', () => {
   const playerIds = ['p1','p2','p3','p4','p5']
+
+  it('computes blitz eligibility with the johnny option', () => {
+    const ids = ['p1', 'p2', 'p3', 'p4', 'p5']
+    let johnnySeen = false
+    for (let i = 0; i < 1000; i++) {
+      const state = dealHand(ids, 0, 1, 1, { johnnyBlitz: true })
+      expect(state.johnny_blitz).toBe(true)
+      expect(state.potentialBlitzes).toEqual(detectBlitzes(ids, state.hands, { johnnyBlitz: true }))
+      if (state.potentialBlitzes.some(b => b.type === 'johnny')) johnnySeen = true
+    }
+    expect(johnnySeen).toBe(true)
+    expect(dealHand(ids, 0, 1, 1).johnny_blitz).toBe(false)
+  })
 
   it('deals 6 cards to each of 5 players', () => {
     const state = dealHand(playerIds, 0, 1, 1)
@@ -382,6 +433,53 @@ describe('pick / pass / blitz', () => {
     it('throws if player is not in potentialBlitzes', () => {
       const state = { ...makePickingState(), potentialBlitzes: [] }
       expect(() => blitz(state, state.pickOrder[0])).toThrow('Cannot blitz')
+    })
+
+    function makeTwoTypeState() {
+      const state = makePickingState()
+      const firstPicker = state.pickOrder[0]
+      const other = state.pickOrder[1]
+      return {
+        firstPicker,
+        other,
+        state: {
+          ...state,
+          potentialBlitzes: [
+            { userId: firstPicker, type: 'black' },
+            { userId: firstPicker, type: 'johnny' },
+          ],
+        },
+      }
+    }
+
+    it('declares the requested type', () => {
+      const { state, firstPicker } = makeTwoTypeState()
+      const next = blitz(state, firstPicker, 'johnny')
+      expect(next.blitzes).toEqual([{ userId: firstPicker, type: 'johnny' }])
+      expect(next.phase).toBe('burying')
+      expect(next.log[next.log.length - 1]).toContain('Johnny Blitzed!')
+      expect(() => blitz(next, firstPicker, 'black')).toThrow()
+    })
+
+    it('uses the first entry when no type is given', () => {
+      const { state, firstPicker } = makeTwoTypeState()
+      expect(blitz(state, firstPicker, undefined).blitzes[0].type).toBe('black')
+      expect(blitz(state, firstPicker, null).blitzes[0].type).toBe('black')
+    })
+
+    it('rejects a type the player does not hold', () => {
+      const { state, firstPicker } = makeTwoTypeState()
+      expect(() => blitz(state, firstPicker, 'red')).toThrow(/Cannot blitz/)
+      expect(() => blitz(state, firstPicker, 'purple')).toThrow(/Cannot blitz/)
+      expect(() => blitz(state, firstPicker, 7)).toThrow(/Cannot blitz/)
+    })
+
+    it('does not reveal the undeclared blitz', () => {
+      const { state, firstPicker, other } = makeTwoTypeState()
+      const next = blitz(state, firstPicker, 'johnny')
+      const view = getPlayerView(next, other)
+      expect(view.potentialBlitzes).toEqual([])
+      expect(view.blitzes).toEqual([{ userId: firstPicker, type: 'johnny' }])
     })
   })
 })
@@ -1208,6 +1306,16 @@ describe('computeScores', () => {
         doublerMultiplier: 2,
         handCrackMultiplier: 2,
         blitzes: [{ userId: 'p1', type: 'black' }],
+        double_on_bump: true,
+      }))
+      expect(scores).toEqual({ p1: -144, p2: 0, p3: 48, p4: 48, p5: 48 })
+    })
+
+    it('johnny pays a single x2', () => {
+      const scores = computeScores(baseState(trickless(), {
+        doublerMultiplier: 2,
+        handCrackMultiplier: 2,
+        blitzes: [{ userId: 'p1', type: 'johnny' }],
         double_on_bump: true,
       }))
       expect(scores).toEqual({ p1: -144, p2: 0, p3: 48, p4: 48, p5: 48 })

@@ -96,12 +96,13 @@ export async function createHuman(DB) {
 
 // Creates an active game with `humans` human seats (0..n-1) and bots in the rest.
 // humans[0] creates the game and is its admin. Started by the real fill-with-bots handler.
-export async function seedHumanGame(DB, { humans = 2, noPickVariant = 'leasters' } = {}) {
+export async function seedHumanGame(DB, { humans = 2, noPickVariant = 'leasters', settings: settingsOverride = {} } = {}) {
   const people = []
   for (let i = 0; i < humans; i++) people.push(await createHuman(DB))
   const settings = {
     no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: false,
     reveal_partner: false, double_on_bump: true,
+    ...settingsOverride,
   }
   const game = await DB.prepare(
     "INSERT INTO games (name, settings_json, created_by, admin_user_id) VALUES ('test game', ?, ?, ?)"
