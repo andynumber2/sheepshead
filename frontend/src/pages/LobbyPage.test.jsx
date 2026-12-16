@@ -2,7 +2,7 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 
 vi.mock('../lib/api.js', () => ({
-  api: { games: { list: vi.fn(), end: vi.fn() } },
+  api: { games: { list: vi.fn(), end: vi.fn(), create: vi.fn() } },
 }))
 
 import LobbyPage from './LobbyPage.jsx'
@@ -71,5 +71,24 @@ describe('LobbyPage: replaced seat banner', () => {
     renderLobby(() => {})
     await screen.findByText('First')
     expect(screen.queryByText(/A bot is playing your seat/)).toBeNull()
+  })
+})
+
+describe('LobbyPage: Johnny Blitzing option', () => {
+  test('lobby summary shows Johnny when selected and create sends johnny_blitz', async () => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true }
+    HTMLDialogElement.prototype.close = function () { this.open = false }
+    api.games.list.mockReset().mockResolvedValue([])
+    api.games.create.mockReset().mockResolvedValue({ id: 99 })
+    const nav = vi.fn()
+    render(<LobbyPage user={{ id: 1, username: 'u', is_admin: false }} onNavigate={nav} onLogout={() => {}} />)
+    await act(async () => { fireEvent.click(await screen.findByText('New game')) })
+    expect(screen.queryByText(/· Johnny/)).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByText(/Options/)) })
+    fireEvent.click(screen.getByLabelText('Johnny Blitzing'))
+    await act(async () => { fireEvent.click(screen.getByText('Done')) })
+    expect(screen.getByText(/· Johnny/)).toBeTruthy()
+    await act(async () => { fireEvent.submit(screen.getByRole('button', { name: 'Create' }).closest('form')) })
+    expect(api.games.create.mock.calls[0][1]).toMatchObject({ johnny_blitz: true })
   })
 })

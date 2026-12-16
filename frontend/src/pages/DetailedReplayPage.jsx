@@ -168,11 +168,13 @@ export default function DetailedReplayPage({ gameId, handNumber, startSeq, onNav
   )
 }
 
+const BLITZ_LABELS = { black: 'Black', red: 'Red', johnny: 'Johnny' }
+
 function findName(players, userId) {
   return players.find(p => p.userId === userId)?.username ?? userId
 }
 
-function describePlay(action, players) {
+export function describePlay(action, players) {
   if (!action) return 'at start'
   const uname = action.user_id ? findName(players, String(action.user_id)) : null
   switch (action.type) {
@@ -182,6 +184,11 @@ function describePlay(action, players) {
     case 'call_ace':  return `${uname} called ace`
     case 'call_ten':  return `${uname} called ten`
     case 'call_king': return `${uname} called king`
+    case 'blitz': {
+      const payload = action.payload_json ? JSON.parse(action.payload_json) : null
+      if (!payload?.type) return `${uname} blitzed`
+      return `${uname} ${BLITZ_LABELS[payload.type]} Blitzed`
+    }
     case 'bury':      return `${uname} buried`
     case 'play_card': return `${uname} played`
     default:          return action.type

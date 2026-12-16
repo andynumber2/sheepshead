@@ -105,6 +105,11 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
   })
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
+  test('shows the johnny setting from the game', () => {
+    renderAs(gameWith({ settings: { is_test_mode: false, johnny_blitz: true } }))
+    expect(screen.getAllByText(/Johnny Blitzing: on/).length).toBeGreaterThan(0)
+  })
+
   test('Leave now asks with the exact copy and sends leave_now on yes', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderAs(gameWith())

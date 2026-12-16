@@ -1,6 +1,7 @@
 import { sortHand } from './Hand.jsx'
 
 const CARD_BACK_SRC = '/cards/blue_back.png'
+const BLITZ_BADGES = { black: 'Black', red: 'Red', johnny: 'Johnny' }
 
 export default function PlayerSeat({
   player,
@@ -43,8 +44,9 @@ export default function PlayerSeat({
         {isDealer  && <span className="badge badge-dealer">D</span>}
         {isPicker && !isGoingAlone && <span className="badge badge-picker">picker</span>}
         {isGoingAlone && <span className="badge badge-alone">alone</span>}
-        {isPicker && blitzType === 'black' && <span className="badge badge-blitz-black">Black Blitz</span>}
-        {isPicker && blitzType === 'red'   && <span className="badge badge-blitz-red">Red Blitz</span>}
+        {isPicker && BLITZ_BADGES[blitzType] && (
+          <span className={`badge badge-blitz-${blitzType}`}>{BLITZ_BADGES[blitzType]} Blitz</span>
+        )}
         {isPartner && <span className="badge badge-partner">partner</span>}
         {onCrack   && (
           <button onClick={onCrack} style={{ fontSize: '0.6rem', padding: '1px 4px', lineHeight: 1.4, marginLeft: 2 }}>

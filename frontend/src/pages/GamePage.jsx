@@ -62,6 +62,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
   const [currentVariant, setCurrentVariant] = useState(null)
   const [revealPartner, setRevealPartner]   = useState(null)
   const [dobEnabled, setDobEnabled]         = useState(null)
+  const [johnnyEnabled, setJohnnyEnabled]   = useState(null)
   const [showOptions, setShowOptions]       = useState(false)
   const [showBotSuggestion, setShowBotSuggestion] = useState(() => {
     try {
@@ -98,6 +99,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
     setCurrentVariant(prev => prev ?? gameData.settings?.no_pick_variant)
     setRevealPartner(prev => prev ?? gameData.settings?.reveal_partner)
     setDobEnabled(prev => prev ?? gameData.settings?.double_on_bump)
+    setJohnnyEnabled(prev => prev ?? gameData.settings?.johnny_blitz)
   }, [gameData])
 
   // ── Mirror hook errors into local error state ────────────────────────────────
@@ -265,6 +267,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
     if (s.no_pick_variant !== undefined) setCurrentVariant(s.no_pick_variant)
     if (s.reveal_partner  !== undefined) setRevealPartner(s.reveal_partner)
     if (s.double_on_bump  !== undefined) setDobEnabled(s.double_on_bump)
+    if (s.johnny_blitz    !== undefined) setJohnnyEnabled(s.johnny_blitz)
   }
 
   async function handleFillWithBots() {
@@ -381,6 +384,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
     no_pick_variant: currentVariant ?? noPickVariant,
     reveal_partner:  revealPartner  ?? gameData.settings?.reveal_partner  ?? false,
     double_on_bump:  dobEnabled     ?? gameData.settings?.double_on_bump  ?? true,
+    johnny_blitz:    johnnyEnabled  ?? gameData.settings?.johnny_blitz    ?? false,
   }
 
   // ── Game ended ──────────────────────────────────────────────────────────────

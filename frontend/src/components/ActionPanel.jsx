@@ -2,6 +2,11 @@ import { useState } from 'react'
 import Hand from './Hand.jsx'
 
 const SUIT_SYMBOLS = { C: '♣', H: '♥', S: '♠' }
+const BLITZ_BUTTONS = [
+  { type: 'black', label: 'Black Blitz?' },
+  { type: 'red', label: 'Red Blitz?' },
+  { type: 'johnny', label: 'Johnny Blitz?' },
+]
 
 export default function ActionPanel({ state, myUserId, myHand, onAction, loading, actingForName, suggestedAction = null, suggestedIds = null }) {
   const suggestedClass = (label) => (suggestedAction === label ? 'btn-suggested' : '')
@@ -78,18 +83,22 @@ export default function ActionPanel({ state, myUserId, myHand, onAction, loading
         </div>
       )
     }
-    const playerBlitz = (state.potentialBlitzes ?? []).find(b => b.userId === myUserId)
+    const myBlitzTypes = (state.potentialBlitzes ?? []).filter(b => b.userId === myUserId).map(b => b.type)
     return (
       <div className="action-panel" style={botStyle}>
         <h4>{turnLabel} — pick or pass?</h4>
         {doublerMultiplier > 1 && <p style={{ color: '#f59e0b' }}>⚠ Stakes are ×{doublerMultiplier}</p>}
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 8 }}>
-          {playerBlitz?.type === 'black' && (
-            <button className={suggestedClass('blitz')} onClick={() => act('blitz')} disabled={loading}>Black Blitz?</button>
-          )}
-          {playerBlitz?.type === 'red' && (
-            <button className={suggestedClass('blitz')} onClick={() => act('blitz')} disabled={loading}>Red Blitz?</button>
-          )}
+          {BLITZ_BUTTONS.filter(b => myBlitzTypes.includes(b.type)).map(b => (
+            <button
+              key={b.type}
+              className={suggestedClass(`blitz:${b.type}`)}
+              onClick={() => act('blitz', { type: b.type })}
+              disabled={loading}
+            >
+              {b.label}
+            </button>
+          ))}
           <button className={suggestedClass('pick')} onClick={() => act('pick')} disabled={loading}>Pick the Blind?</button>
           <button className={`secondary ${suggestedClass('pass')}`} onClick={() => act('pass')} disabled={loading}>Pass</button>
         </div>
