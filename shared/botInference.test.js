@@ -824,6 +824,53 @@ describe('knownCardLocations', () => {
     const result = knownCardLocations(view, 'p2')
     expect(result.get('p2')).toContainEqual({ id: 'AC', rank: 'A', suit: 'C' })
   })
+
+  describe('johnny blitz', () => {
+    const jv = (extra = {}) => ({
+      blitzes: [{ userId: 'p1', type: 'johnny' }],
+      hands: { p1: [{ id: 'HIDDEN', hidden: true }], p2: [], p3: [], p4: [], p5: [] },
+      tricks: [],
+      currentTrick: [],
+      ...extra,
+    })
+    const ids = (r) => r.get('p1').map(x => x.id).sort()
+    const jd = { id: 'JD', rank: 'J', suit: 'D' }
+    const jc = { id: 'JC', rank: 'J', suit: 'C' }
+
+    it('johnny alone reveals no specific jacks', () => {
+      expect(knownCardLocations(jv()).has('p1')).toBe(false)
+    })
+
+    it('johnny resolves when the viewer holds the fourth jack', () => {
+      const view = jv({ hands: { p1: [{ id: 'HIDDEN', hidden: true }], p2: [jd], p3: [], p4: [], p5: [] } })
+      expect(ids(knownCardLocations(view))).toEqual(['JC', 'JH', 'JS'])
+    })
+
+    it('johnny resolves when another player plays a jack', () => {
+      const inTricks = jv({ tricks: [{ plays: [{ userId: 'p3', card: jd }] }] })
+      expect(ids(knownCardLocations(inTricks))).toEqual(['JC', 'JH', 'JS'])
+      const inCurrent = jv({ currentTrick: [{ userId: 'p3', card: jd }] })
+      expect(ids(knownCardLocations(inCurrent))).toEqual(['JC', 'JH', 'JS'])
+    })
+
+    it('a jack played by the blitzer proves nothing', () => {
+      const view = jv({ currentTrick: [{ userId: 'p1', card: jd }] })
+      expect(knownCardLocations(view).has('p1')).toBe(false)
+    })
+
+    it('johnny stays resolved after the blitzer plays a known jack', () => {
+      const view = jv({
+        tricks: [{ plays: [{ userId: 'p3', card: jd }] }],
+        currentTrick: [{ userId: 'p1', card: jc }],
+      })
+      expect(ids(knownCardLocations(view))).toEqual(['JC', 'JH', 'JS'])
+    })
+
+    it('hidden plays prove nothing', () => {
+      const view = jv({ currentTrick: [{ userId: 'p3', card: { id: 'HIDDEN', hidden: true } }] })
+      expect(knownCardLocations(view).has('p1')).toBe(false)
+    })
+  })
 })
 
 describe('resolveView', () => {
@@ -1006,6 +1053,37 @@ describe('isGuaranteedWinner – blitz inference (trump case)', () => {
     }
     const rv = resolveView(view, 'p1')
     expect(isGuaranteedWinner(jc, rv, 'p1')).toBe(true)
+  })
+})
+
+describe('isGuaranteedWinner – johnny blitz inference', () => {
+  it('partner holds JD and QD; picker Johnny Blitzed; QC QS QH played → JD wins only with the blitz', () => {
+    const jd = { id: 'JD', rank: 'J', suit: 'D' }
+    const qd = { id: 'QD', rank: 'Q', suit: 'D' }
+    const make = (blitzes) => ({
+      picker: 'p1',
+      partner: 'p2',
+      blitzes,
+      hands: {
+        p1: [{ id: 'HIDDEN', hidden: true }],
+        p2: [jd, qd],
+        p3: [], p4: [], p5: [],
+      },
+      tricks: [{
+        plays: [
+          { userId: 'p3', card: { id: 'QC', rank: 'Q', suit: 'C' } },
+          { userId: 'p4', card: { id: 'QS', rank: 'Q', suit: 'S' } },
+          { userId: 'p5', card: { id: 'QH', rank: 'Q', suit: 'H' } },
+        ],
+      }],
+      currentTrick: [],
+      buried: [],
+      isLeaster: false,
+    })
+    const without = make([])
+    expect(isGuaranteedWinner(jd, resolveView(without, 'p2'), 'p2')).toBe(false)
+    const withBlitz = make([{ userId: 'p1', type: 'johnny' }])
+    expect(isGuaranteedWinner(jd, resolveView(withBlitz, 'p2'), 'p2')).toBe(true)
   })
 })
 

@@ -10,7 +10,7 @@ export function computeBotSuggestion(view, userId) {
     case 'picking': {
       const potentialBlitz = (view.potentialBlitzes ?? []).find(b => b.userId === userId)
       if (potentialBlitz && decideBlitz(view, userId)) {
-        return { kind: 'pick', ids: [], actionLabel: 'blitz' }
+        return { kind: 'pick', ids: [], actionLabel: `blitz:${potentialBlitz.type}` }
       }
       const shouldPick = decidePick(view, userId)
       return { kind: 'pick', ids: [], actionLabel: shouldPick ? 'pick' : 'pass' }
