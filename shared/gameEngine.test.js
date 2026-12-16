@@ -20,7 +20,7 @@ import {
   pickBySchmearPriority,
   resolveView,
 } from './botInference.js'
-import { rigDeals, MISDEAL_DEAL, PLAIN_DEAL } from '../tests/functions/helpers.js'
+import { rigDeals, MISDEAL_DEAL, PLAIN_DEAL } from '../tests/functions/riggedDeals.js'
 
 const c = (rank, suit) => ({ id: `${rank}${suit}`, rank, suit })
 
@@ -1765,6 +1765,13 @@ describe('getPlayerView', () => {
       const blindPlays = view.tricks[5].plays.slice(5)
       expect(blindPlays.map(p => p.card.id)).toEqual(blindIds)
       expect(blindPlays.every(p => p.userId === 'p3')).toBe(true)
+
+      // Every trick card is a 0-point 7, so p3's total is the blind: Q (3) + J (2).
+      const pointsWon = awarded.tricks
+        .filter(t => t.winner === 'p3')
+        .flatMap(t => t.plays)
+        .reduce((sum, p) => sum + cardPoints(p.card), 0)
+      expect(pointsWon).toBe(5)
     })
   })
 

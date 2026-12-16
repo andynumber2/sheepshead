@@ -269,7 +269,11 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       const caller = seats.find(seat => seat.user_id === String(user.user_id))
       if (!caller || !isPlayingHuman(caller)) return err('Only a seated player can do this.', 403)
       const msLeft = state.misdeal.redealAt - Date.now()
-      if (msLeft > 0) return err(`You can deal again in ${Math.ceil(msLeft / 1000)} seconds.`)
+      if (msLeft > 0) {
+        const seconds = Math.ceil(msLeft / 1000)
+        if (seconds === 1) return err('You can deal again in 1 second.')
+        return err(`You can deal again in ${seconds} seconds.`)
+      }
 
       // The same dealer deals again at the same stakes. No hand_actions row:
       // replay does not know a redeal type, and the hand has nothing to replay.

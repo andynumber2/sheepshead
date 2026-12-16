@@ -188,6 +188,14 @@ describe('redeal', () => {
     expect(await handCount(gameId)).toBe(1)
   })
 
+  test('with under a second left the message says 1 second', async () => {
+    const { gameId, humans } = await seedMisdeal({ waitOver: false })
+    await editState(gameId, state => { state.misdeal.redealAt = Date.now() + 500 })
+    const res = await redeal(gameId, humans[0].cookie)
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toBe('You can deal again in 1 second.')
+  })
+
   test('after the wait any seated human deals hand 2 with the same dealer', async () => {
     // One human at seat 0, the dealer, so the four bots pick first.
     const { gameId, humans } = await seedMisdeal({ humans: 1 })
@@ -288,6 +296,7 @@ describe('redeal', () => {
     const paused = (await readState(DB, gameId)).state
     expect(paused.phase).toBe('paused')
     expect(paused.nextDealerSeat).toBe(0)
+    expect(paused.misdeal).toBeNull()
     const game = await DB.prepare('SELECT status FROM games WHERE id = ?').bind(gameId).first()
     expect(game.status).toBe('waiting')
     expect(await count(DB, 'SELECT COUNT(*) AS n FROM game_players WHERE game_id = ? AND user_id = ?', gameId, humans[1].userId)).toBe(0)

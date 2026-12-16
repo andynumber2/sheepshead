@@ -102,7 +102,7 @@ export async function dealNextHand(
       statements.push(endGameStatement(DB, gameId))
     }
     const { rewindHistory: _dropped, ...rest } = prevState
-    return { ...rest, phase: 'paused', nextDealerSeat: dealerSeat, log: [...prevState.log, ...extraLog] }
+    return { ...rest, phase: 'paused', misdeal: null, nextDealerSeat: dealerSeat, log: [...prevState.log, ...extraLog] }
   }
 
   const playerIds = seats.map(seat => seat.user_id)
