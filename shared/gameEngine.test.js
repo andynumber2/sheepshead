@@ -1559,6 +1559,50 @@ describe('getPlayerView', () => {
     }
   })
 
+  describe('blitz eligibility', () => {
+    function makeBlitzState() {
+      return {
+        ...makeViewState(),
+        phase: 'picking',
+        picker: null,
+        partner: null,
+        potentialBlitzes: [
+          { userId: 'p1', type: 'black' },
+          { userId: 'p3', type: 'red' },
+        ],
+        blitzes: [],
+      }
+    }
+
+    it('shows a player only their own potential blitz', () => {
+      const view = getPlayerView(makeBlitzState(), 'p1')
+      expect(view.potentialBlitzes).toEqual([{ userId: 'p1', type: 'black' }])
+    })
+
+    it('shows no potential blitzes to a player who has none', () => {
+      const view = getPlayerView(makeBlitzState(), 'p2')
+      expect(view.potentialBlitzes).toEqual([])
+    })
+
+    it('shows no potential blitzes to a spectator', () => {
+      const view = getPlayerView(makeBlitzState(), 'spectator')
+      expect(view.potentialBlitzes).toEqual([])
+    })
+
+    it('hides an undeclared blitz after picking ends', () => {
+      const view = getPlayerView({ ...makeBlitzState(), phase: 'playing', picker: 'p2' }, 'p4')
+      expect(view.potentialBlitzes).toEqual([])
+    })
+
+    it('shows a declared blitz to everyone', () => {
+      const declared = [{ userId: 'p1', type: 'black' }]
+      const state = { ...makeBlitzState(), phase: 'burying', picker: 'p1', blitzes: declared }
+      for (const uid of ['p1', 'p3', 'spectator']) {
+        expect(getPlayerView(state, uid).blitzes).toEqual(declared)
+      }
+    })
+  })
+
 })
 
 // ─── botInference helpers ─────────────────────────────────────────────────────
