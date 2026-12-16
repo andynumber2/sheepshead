@@ -1,4 +1,4 @@
-import { dealHand } from '../../shared/gameEngine.js'
+import { dealForGame } from './_deal.js'
 import { processBotTurns } from './_botHelpers.js'
 import { loadGameState, commitGame } from './_gameWrites.js'
 
@@ -26,13 +26,9 @@ export async function startGame(DB, gameId, game) {
     multiplier = settings.doubler_multiplier ?? 1
   }
 
-  const dealt = dealHand(playerIds, dealerSeat, handNumber, multiplier, { johnnyBlitz: !!settings.johnny_blitz })
-  dealt.reveal_partner = settings.reveal_partner
-  dealt.double_on_bump = settings.double_on_bump
-  if (paused) {
-    dealt.log = paused.log
-    dealt.lastTrick = paused.lastTrick
-  }
+  let carried = {}
+  if (paused) carried = { log: paused.log, lastTrick: paused.lastTrick }
+  const dealt = dealForGame(playerIds, dealerSeat, handNumber, multiplier, settings, carried)
   const { rewindHistory: _dropped, ...dealtToStore } = dealt
 
   // Bots run on top of the dealt state; their writes join the start batch so

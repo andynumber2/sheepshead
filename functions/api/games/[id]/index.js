@@ -106,6 +106,12 @@ export async function onRequestGet({ request, env, params }) {
         const userId = String(user.user_id)
         const isTestModeAdmin = settings.is_test_mode && user.is_admin
         stateView = isTestModeAdmin ? state : getPlayerView(state, userId)
+        // Clients get a countdown, not the server clock time.
+        if (stateView.misdeal) {
+          const { redealAt, ...misdeal } = stateView.misdeal
+          const secondsLeft = Math.max(0, Math.ceil((redealAt - Date.now()) / 1000))
+          stateView = { ...stateView, misdeal: { ...misdeal, secondsLeft } }
+        }
       }
     }
 

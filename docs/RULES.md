@@ -116,6 +116,12 @@ The final multiplier is: `base × doubler × crack × blitz`.
 - Off: the normal losing split applies. Picker loses 2 points, partner loses 1 point; each opponent gains 1 point (all × multiplier). At the ×3 for Schwarz: picker -6, partner -3, each opponent +3.
 - Going alone, or a picker team that took at least one trick, scores the same either way.
 
+## Misdeal
+
+**Misdeal: no face, no ace, no trump** is a game option, on by default. A player whose six dealt cards are all 7s, 8s, or 9s of Clubs, Spades, or Hearts has been misdealt. The blind does not count. Only nine such cards exist, so at most one player can be misdealt, which happens in about 1 in 2,150 deals. The check runs on every deal.
+
+When a hand is misdealt, picking does not start. Every player's hand and the blind are shown face up to the whole table, and the log names the misdealt player. After a 10-second wait, any seated human may deal again. The same dealer deals the new hand, nobody scores, and the doubler multiplier carries over unchanged.
+
 ## Leaster
 
 When all five players pass and the no-pick variant is Leasters, a Leaster is played. There is no picker or partner — everyone plays for themselves. The blind cards are awarded to the winner of the last trick; until then they stay face-down and no player can see them. The player who takes at least one trick and ends with the **fewest points** wins. **Tie-break:** if two or more eligible players are tied on points, the one who took the fewest tricks wins. The winner gains 4 points; all others lose 1 point.

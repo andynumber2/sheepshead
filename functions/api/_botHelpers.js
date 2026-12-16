@@ -8,8 +8,9 @@ import {
   playCard, crack, recrack,
   setupLeaster, resolveLeaster,
   resolveSchwanzer,
-  dealHand, getPlayerView,
+  getPlayerView,
 } from '../../shared/gameEngine.js'
+import { dealForGame } from './_deal.js'
 import { loadSeats, isPlayingHuman, isBotDriven, reassignAdminStatement, endGameStatement } from './_seats.js'
 
 import {
@@ -103,14 +104,10 @@ export async function dealNextHand(DB, gameId, prevState, { multiplier, extraLog
 
   const gameRow = await DB.prepare('SELECT settings_json FROM games WHERE id = ?').bind(gameId).first()
   const settings = JSON.parse(gameRow.settings_json)
-  const nextState = dealHand(
-    playerIds, (prevState.dealerSeat + 1) % 5, nextHandNumber, multiplier, { johnnyBlitz: !!settings.johnny_blitz }
+  const nextState = dealForGame(
+    playerIds, (prevState.dealerSeat + 1) % 5, nextHandNumber, multiplier, settings,
+    { log: [...prevState.log, ...extraLog], lastTrick: prevState.lastTrick }
   )
-  nextState.doublerMultiplier = multiplier
-  nextState.reveal_partner = settings.reveal_partner
-  nextState.double_on_bump = settings.double_on_bump
-  nextState.log = [...prevState.log, ...extraLog]
-  nextState.lastTrick = prevState.lastTrick
 
   const { rewindHistory: _dropped, ...nextToStore } = nextState
   statements.push(

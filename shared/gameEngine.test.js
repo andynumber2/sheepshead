@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { pickThreshold, PICK_THRESHOLD_BASE, PICK_THRESHOLD_DISCOUNT, decidePick, decideBury, decideCall, decidePlay } from './botStrategy.js'
 import {
   isTrump, trumpRank, suitRank, effectiveSuit, cardPoints,
@@ -8,7 +8,7 @@ import {
   callAceUnder, crack, recrack,
   playCard, computeScores, resolveLeaster,
   setupLeaster, awardLeasterBlind, getPlayerView,
-  getLegalCards, beats, playerMarker,
+  getLegalCards, beats, playerMarker, findMisdeal,
 } from './gameEngine.js'
 import {
   countTrumpPlayed, trumpRemainingElsewhere,
@@ -20,6 +20,7 @@ import {
   pickBySchmearPriority,
   resolveView,
 } from './botInference.js'
+import { rigDeals, MISDEAL_DEAL, PLAIN_DEAL } from '../tests/functions/helpers.js'
 
 const c = (rank, suit) => ({ id: `${rank}${suit}`, rank, suit })
 
@@ -3807,5 +3808,93 @@ describe('getLegalCards', () => {
     state.hands.p5 = [c('8','S')]
     expect(getLegalCards(state, 'p5').map(x => x.id)).toEqual(['8S'])
     expect(() => playCard(state, 'p5', 'UNDER_CARD')).toThrow('Under card can only be played')
+  })
+})
+
+describe('misdeal', () => {
+  const ids = ['p1', 'p2', 'p3', 'p4', 'p5']
+  const card = id => ({ id, rank: id.slice(0, -1), suit: id.slice(-1) })
+  const handOf = cardIds => cardIds.map(card)
+  const misdealHand = ['7C', '8C', '9C', '7S', '8H', '9H']
+
+  let spy = null
+  afterEach(() => {
+    if (spy) spy.mockRestore()
+    spy = null
+  })
+
+  function handsWith(p3Hand) {
+    return {
+      p1: handOf(['QC', 'QS', 'QH', 'QD', 'JC', 'JS']),
+      p2: handOf(['JH', 'JD', 'AD', '10D', 'KD', '9D']),
+      p3: handOf(p3Hand),
+      p4: handOf(['AC', '10C', 'KC', 'AS', '10S', 'KS']),
+      p5: handOf(['AH', '10H', 'KH', '9S', '7H', '8D']),
+    }
+  }
+
+  it('finds a player whose six cards are all 7s, 8s, and 9s of fail suits', () => {
+    expect(findMisdeal(ids, handsWith(misdealHand))).toBe('p3')
+  })
+
+  it.each(['10C', '7D', 'KH', 'JC', 'AS'])('is not a misdeal when the hand holds %s', swapIn => {
+    const hand = [...misdealHand.slice(0, 5), swapIn]
+    expect(findMisdeal(ids, handsWith(hand))).toBeNull()
+  })
+
+  it('deals into the misdeal phase when the option is on and a hand qualifies', () => {
+    spy = rigDeals(MISDEAL_DEAL)
+    const state = dealHand(ids, 0, 1, 1, { misdeal: true })
+    expect(state.phase).toBe('misdeal')
+    expect(state.misdeal).toEqual({ userId: 'p2' })
+    expect(state.hands.p2.map(c => c.id)).toEqual(MISDEAL_DEAL.hands[1])
+    expect(state.blind.map(c => c.id)).toEqual(MISDEAL_DEAL.blind)
+  })
+
+  it('deals into picking when the option is off, even for a misdealt hand', () => {
+    spy = rigDeals(MISDEAL_DEAL)
+    const state = dealHand(ids, 0, 1, 1)
+    expect(state.phase).toBe('picking')
+    expect(state.misdeal).toBeNull()
+  })
+
+  it('deals into picking when the option is on and no hand qualifies', () => {
+    spy = rigDeals(PLAIN_DEAL)
+    const state = dealHand(ids, 0, 1, 1, { misdeal: true })
+    expect(state.phase).toBe('picking')
+    expect(state.misdeal).toBeNull()
+  })
+
+  it('rejects picking, passing, and playing during a misdeal', () => {
+    spy = rigDeals(MISDEAL_DEAL)
+    const state = dealHand(ids, 0, 1, 1, { misdeal: true })
+    const first = state.pickOrder[0]
+    expect(() => pick(state, first)).toThrow(/phase/)
+    expect(() => pass(state, first)).toThrow(/phase/)
+    expect(() => playCard(state, first, state.hands[first][0].id)).toThrow(/phase/)
+  })
+
+  it('shows every hand and the blind to each player and to a spectator', () => {
+    spy = rigDeals(MISDEAL_DEAL)
+    const state = dealHand(ids, 0, 1, 1, { misdeal: true })
+    for (const viewer of [...ids, 'spectator']) {
+      const view = getPlayerView(state, viewer)
+      const shown = Object.values(view.hands).flat()
+      expect(shown).toHaveLength(30)
+      expect(shown.every(c => !c.hidden)).toBe(true)
+      expect(view.hands).toEqual(state.hands)
+      expect(view.blind.map(c => c.id)).toEqual(MISDEAL_DEAL.blind)
+    }
+  })
+
+  it('still hides other hands and the blind during picking', () => {
+    spy = rigDeals(PLAIN_DEAL)
+    const state = dealHand(ids, 0, 1, 1, { misdeal: true })
+    const view = getPlayerView(state, 'p1')
+    expect(view.hands.p1).toEqual(state.hands.p1)
+    for (const other of ['p2', 'p3', 'p4', 'p5']) {
+      expect(view.hands[other].every(c => c.hidden)).toBe(true)
+    }
+    expect(view.blind.every(c => c.hidden)).toBe(true)
   })
 })
