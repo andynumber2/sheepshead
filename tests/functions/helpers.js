@@ -266,6 +266,47 @@ export function pauseAfterStateRead(DB) {
   return { DB: wrapped, reached, release }
 }
 
+// Wraps DB so that the first read of a game's seat list (join and fill read it
+// with all()) runs, then waits, like pauseAfterStateRead.
+export function pauseAfterSeatsRead(DB) {
+  let signalReached
+  let release
+  const reached = new Promise(resolve => { signalReached = resolve })
+  const released = new Promise(resolve => { release = resolve })
+  let paused = false
+
+  const wrapped = new Proxy(DB, {
+    get(target, prop) {
+      if (prop !== 'prepare') {
+        const value = target[prop]
+        if (typeof value === 'function') return value.bind(target)
+        return value
+      }
+      return sql => {
+        const statement = target.prepare(sql)
+        const isSeatsRead = !paused && /^\s*SELECT seat, user_id FROM game_players WHERE game_id = \? ORDER BY seat/i.test(sql)
+        if (!isSeatsRead) return statement
+        paused = true
+        return {
+          bind: (...args) => {
+            const bound = statement.bind(...args)
+            return {
+              all: async () => {
+                const rows = await bound.all()
+                signalReached()
+                await released
+                return rows
+              },
+            }
+          },
+        }
+      }
+    },
+  })
+
+  return { DB: wrapped, reached, release }
+}
+
 // Wraps DB so that after every game_state SELECT a different writer "wins":
 // the version is bumped, so the reading request's commit always conflicts.
 export function conflictOnEveryStateRead(DB) {
@@ -292,6 +333,28 @@ export function conflictOnEveryStateRead(DB) {
           },
         }
       }
+    },
+  })
+}
+
+// Wraps DB so that the first batch gets one more statement at its end, an
+// INSERT that breaks a NOT NULL constraint. D1 then rolls the whole batch back,
+// just as for any real failure. Later batches run unchanged.
+export function failFirstBatch(DB) {
+  let failed = false
+  return new Proxy(DB, {
+    get(target, prop) {
+      if (prop === 'batch') {
+        return statements => {
+          if (failed) return target.batch(statements)
+          failed = true
+          const breaksNotNull = target.prepare('INSERT INTO games (name, created_by) VALUES (NULL, 1)')
+          return target.batch([...statements, breaksNotNull])
+        }
+      }
+      const value = target[prop]
+      if (typeof value === 'function') return value.bind(target)
+      return value
     },
   })
 }

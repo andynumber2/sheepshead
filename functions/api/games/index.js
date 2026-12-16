@@ -120,15 +120,12 @@ async function createGame({ request, env }) {
     ).all()
     if (bots.length < 4) return err('Not enough test bot accounts found. Run migrations to seed test bots.', 500)
 
-    const botStmts = bots.map((bot, i) =>
-      env.DB.prepare('INSERT INTO game_players (game_id, user_id, seat) VALUES (?, ?, ?)')
-        .bind(gameId, bot.id, i + 1)
-    )
-    await env.DB.batch(botStmts)
+    const botSeats = bots.map((bot, i) => ({ userId: bot.id, seat: i + 1, isBot: true, botType: 'test' }))
 
-    // All 5 seats filled: start the game immediately
+    // startGame seats the bots in the same write that starts the game, so a
+    // failed start leaves the admin alone in the waiting game.
     const newGame = await env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(gameId).first()
-    await startGame(env.DB, gameId, newGame)
+    await startGame(env.DB, gameId, newGame, botSeats)
 
     return json({ id: gameId, name, settings, started: true }, 201)
   }
