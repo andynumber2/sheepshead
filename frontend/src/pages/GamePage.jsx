@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { getLegalCards } from '@shared/gameEngine.js'
 import { computeBotSuggestion } from '@shared/botSuggestion.js'
+import { readSettings } from '@shared/gameSettings.js'
 import { api } from '../lib/api.js'
 import { useGameState } from '../hooks/useGameState.js'
 import PlayerSeat from '../components/PlayerSeat.jsx'
@@ -59,10 +60,9 @@ export default function GamePage({ gameId, user, onNavigate }) {
   const { game: gameData, error: hookError, refresh } = useGameState(gameId, api.games.get)
   const [actionLoading, setActionLoading]   = useState(false)
   const [leaving, setLeaving]               = useState(false)
-  const [currentVariant, setCurrentVariant] = useState(null)
-  const [revealPartner, setRevealPartner]   = useState(null)
-  const [dobEnabled, setDobEnabled]         = useState(null)
-  const [johnnyEnabled, setJohnnyEnabled]   = useState(null)
+  // Game settings as this page knows them: seeded once from the game, then
+  // replaced by each settings PATCH response. Null until the game loads.
+  const [localSettings, setLocalSettings]   = useState(null)
   const [showOptions, setShowOptions]       = useState(false)
   const [showBotSuggestion, setShowBotSuggestion] = useState(() => {
     try {
@@ -93,13 +93,10 @@ export default function GamePage({ gameId, user, onNavigate }) {
 
   const myUserId = String(user.id)
 
-  // ── Seed variant/reveal/DOB defaults once from game settings ────────────────
+  // ── Seed game settings once from the game ───────────────────────────────────
   useEffect(() => {
     if (!gameData) return
-    setCurrentVariant(prev => prev ?? gameData.settings?.no_pick_variant)
-    setRevealPartner(prev => prev ?? gameData.settings?.reveal_partner)
-    setDobEnabled(prev => prev ?? gameData.settings?.double_on_bump)
-    setJohnnyEnabled(prev => prev ?? gameData.settings?.johnny_blitz)
+    setLocalSettings(prev => prev ?? readSettings(gameData.settings))
   }, [gameData])
 
   // ── Mirror hook errors into local error state ────────────────────────────────
@@ -263,11 +260,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
   }
 
   function handleSettingsUpdate(result) {
-    const s = result.settings ?? {}
-    if (s.no_pick_variant !== undefined) setCurrentVariant(s.no_pick_variant)
-    if (s.reveal_partner  !== undefined) setRevealPartner(s.reveal_partner)
-    if (s.double_on_bump  !== undefined) setDobEnabled(s.double_on_bump)
-    if (s.johnny_blitz    !== undefined) setJohnnyEnabled(s.johnny_blitz)
+    setLocalSettings(prev => readSettings({ ...prev, ...result.settings }))
   }
 
   async function handleFillWithBots() {
@@ -376,16 +369,10 @@ export default function GamePage({ gameId, user, onNavigate }) {
     admin_user_id: adminUserId,
     settings: {
       is_test_mode:    isTestMode,
-      no_pick_variant: noPickVariant,
     } = {},
   } = gameData
 
-  const currentSettings = {
-    no_pick_variant: currentVariant ?? noPickVariant,
-    reveal_partner:  revealPartner  ?? gameData.settings?.reveal_partner  ?? false,
-    double_on_bump:  dobEnabled     ?? gameData.settings?.double_on_bump  ?? true,
-    johnny_blitz:    johnnyEnabled  ?? gameData.settings?.johnny_blitz    ?? false,
-  }
+  const currentSettings = localSettings ?? readSettings(gameData.settings)
 
   // ── Game ended ──────────────────────────────────────────────────────────────
   if (status === 'complete') {

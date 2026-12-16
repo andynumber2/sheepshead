@@ -60,9 +60,11 @@ async function createPlayBotUser(DB) {
 // move is a bot_play (or earlier if a no-pick variant redeals).
 export async function seedGame(DB, { noPickVariant = 'leasters' } = {}) {
   const userId = await createPlayBotUser(DB)
+  // misdeal is off so a random deal never becomes a misdeal redeal, which
+  // happens about once in 2,150 deals and would make tests flaky.
   const settings = {
     no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: false,
-    reveal_partner: false, double_on_bump: true,
+    reveal_partner: false, double_on_bump: true, misdeal: false,
   }
   const game = await DB.prepare(
     "INSERT INTO games (name, settings_json, created_by, admin_user_id) VALUES ('test game', ?, ?, ?)"
@@ -99,9 +101,11 @@ export async function createHuman(DB) {
 export async function seedHumanGame(DB, { humans = 2, noPickVariant = 'leasters', settings: settingsOverride = {} } = {}) {
   const people = []
   for (let i = 0; i < humans; i++) people.push(await createHuman(DB))
+  // misdeal is off by default for the same reason as in seedGame; a test
+  // that needs it passes settings: { misdeal: true }.
   const settings = {
     no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: false,
-    reveal_partner: false, double_on_bump: true,
+    reveal_partner: false, double_on_bump: true, misdeal: false,
     ...settingsOverride,
   }
   const game = await DB.prepare(

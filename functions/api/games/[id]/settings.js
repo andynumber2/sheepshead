@@ -1,8 +1,12 @@
 import { json, err, requireUser, AuthError } from '../../_helpers.js'
 import { formatSettingsSummary } from '../../../../shared/settingsSummary.js'
+import { readSettings } from '../../../../shared/gameSettings.js'
 import { loadGameState, commitGame, ConflictError } from '../../_gameWrites.js'
 
 const MAX_TRIES = 3
+
+// Boolean settings the game admin may change.
+const EDITABLE_BOOLEANS = ['reveal_partner', 'double_on_bump', 'johnny_blitz', 'misdeal', 'brent_rule']
 
 export async function onRequestPatch({ request, env, params }) {
   try {
@@ -18,19 +22,16 @@ export async function onRequestPatch({ request, env, params }) {
     let body
     try { body = await request.json() } catch { return err('Invalid JSON.') }
 
-    const { no_pick_variant, reveal_partner, double_on_bump, johnny_blitz, log_change } = body ?? {}
+    const fields = body ?? {}
+    const { no_pick_variant, log_change } = fields
 
     if (no_pick_variant !== undefined && !['leasters', 'doublers', 'schwanzers'].includes(no_pick_variant)) {
       return err('no_pick_variant must be "leasters", "doublers", or "schwanzers".')
     }
-    if (reveal_partner !== undefined && typeof reveal_partner !== 'boolean') {
-      return err('reveal_partner must be a boolean.')
-    }
-    if (double_on_bump !== undefined && typeof double_on_bump !== 'boolean') {
-      return err('double_on_bump must be a boolean.')
-    }
-    if (johnny_blitz !== undefined && typeof johnny_blitz !== 'boolean') {
-      return err('johnny_blitz must be a boolean.')
+    for (const key of EDITABLE_BOOLEANS) {
+      if (fields[key] !== undefined && typeof fields[key] !== 'boolean') {
+        return err(`${key} must be a boolean.`)
+      }
     }
     if (log_change !== undefined && typeof log_change !== 'boolean') {
       return err('log_change must be a boolean.')
@@ -45,17 +46,11 @@ export async function onRequestPatch({ request, env, params }) {
       jsonSetExpr = `json_set(${jsonSetExpr}, '$.no_pick_variant', ?)`
       bindings.push(no_pick_variant)
     }
-    if (reveal_partner !== undefined) {
-      jsonSetExpr = `json_set(${jsonSetExpr}, '$.reveal_partner', json(?))`
-      bindings.push(reveal_partner ? 'true' : 'false')
-    }
-    if (double_on_bump !== undefined) {
-      jsonSetExpr = `json_set(${jsonSetExpr}, '$.double_on_bump', json(?))`
-      bindings.push(double_on_bump ? 'true' : 'false')
-    }
-    if (johnny_blitz !== undefined) {
-      jsonSetExpr = `json_set(${jsonSetExpr}, '$.johnny_blitz', json(?))`
-      bindings.push(johnny_blitz ? 'true' : 'false')
+    for (const key of EDITABLE_BOOLEANS) {
+      if (fields[key] !== undefined) {
+        jsonSetExpr = `json_set(${jsonSetExpr}, '$.${key}', json(?))`
+        bindings.push(String(fields[key]))
+      }
     }
 
     if (bindings.length === 0 && log_change !== true) {
@@ -70,8 +65,7 @@ export async function onRequestPatch({ request, env, params }) {
     }
 
     const updated = await env.DB.prepare('SELECT settings_json FROM games WHERE id = ?').bind(gameId).first()
-    const raw = JSON.parse(updated.settings_json)
-    const settings = { ...raw, reveal_partner: !!raw.reveal_partner, double_on_bump: !!raw.double_on_bump, johnny_blitz: !!raw.johnny_blitz, is_test_mode: !!raw.is_test_mode }
+    const settings = readSettings(JSON.parse(updated.settings_json))
 
     if (log_change === true) {
       const line = `Next Hand: ${formatSettingsSummary(settings)}`

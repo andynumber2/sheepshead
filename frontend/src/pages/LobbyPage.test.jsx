@@ -92,3 +92,46 @@ describe('LobbyPage: Johnny Blitzing option', () => {
     expect(api.games.create.mock.calls[0][1]).toMatchObject({ johnny_blitz: true })
   })
 })
+
+describe('LobbyPage: misdeal and Brent rule options', () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true }
+    HTMLDialogElement.prototype.close = function () { this.open = false }
+    api.games.list.mockReset().mockResolvedValue([])
+    api.games.create.mockReset().mockResolvedValue({ id: 99 })
+  })
+
+  async function openCreateForm() {
+    render(<LobbyPage user={{ id: 1, username: 'u', is_admin: false }} onNavigate={vi.fn()} onLogout={() => {}} />)
+    await act(async () => { fireEvent.click(await screen.findByText('New game')) })
+  }
+
+  async function submitCreate() {
+    await act(async () => { fireEvent.submit(screen.getByRole('button', { name: 'Create' }).closest('form')) })
+    return api.games.create.mock.calls[0][1]
+  }
+
+  test('create sends both on by default', async () => {
+    await openCreateForm()
+    const sent = await submitCreate()
+    expect(sent.misdeal).toBe(true)
+    expect(sent.brent_rule).toBe(true)
+  })
+
+  test('create sends them off when unchecked', async () => {
+    await openCreateForm()
+    await act(async () => { fireEvent.click(screen.getByText(/Options/)) })
+    fireEvent.click(screen.getByLabelText('Misdeal: no face, no ace, no trump'))
+    fireEvent.click(screen.getByLabelText('Brent rule'))
+    await act(async () => { fireEvent.click(screen.getByText('Done')) })
+    const sent = await submitCreate()
+    expect(sent.misdeal).toBe(false)
+    expect(sent.brent_rule).toBe(false)
+  })
+
+  test('the one-line options description does not mention them', async () => {
+    await openCreateForm()
+    const line = screen.getByText(/Partner: hidden/)
+    expect(line.textContent).not.toMatch(/Misdeal|Brent/)
+  })
+})

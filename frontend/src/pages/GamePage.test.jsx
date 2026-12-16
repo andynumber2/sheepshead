@@ -110,6 +110,11 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     expect(screen.getAllByText(/Johnny Blitzing: on/).length).toBeGreaterThan(0)
   })
 
+  test('shows the misdeal and Brent rule settings from the game', () => {
+    renderAs(gameWith({ settings: { is_test_mode: false, misdeal: false } }))
+    expect(screen.getAllByText(/Misdeal: off · Brent rule: on/).length).toBeGreaterThan(0)
+  })
+
   test('Leave now asks with the exact copy and sends leave_now on yes', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderAs(gameWith())
