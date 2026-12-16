@@ -12,6 +12,7 @@ import GameControls from '../components/GameControls.jsx'
 import ScoreBoard from '../components/ScoreBoard.jsx'
 import GameOptionsPanel from '../components/GameOptionsPanel.jsx'
 import SettingsSummary from '../components/SettingsSummary.jsx'
+import MisdealPanel from '../components/MisdealPanel.jsx'
 import { resolveLogNames } from '../lib/logNames.js'
 
 const SUIT_SYMBOLS = { C: '♣', D: '♦', H: '♥', S: '♠' }
@@ -253,6 +254,22 @@ export default function GamePage({ gameId, user, onNavigate }) {
     setActionLoading(true)
     try {
       await api.games.action(gameId, type, payload, actAs)
+      await refresh()
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  // A failed redeal means the table moved on or the wait is not over; either
+  // way the next poll shows the truth, so refresh instead of erroring the page.
+  async function handleRedeal(handNumber) {
+    setActionLoading(true)
+    try {
+      await api.games.action(gameId, 'redeal', { hand_number: handNumber }, null)
+    } catch {
+      // Fall through to the refresh below.
+    }
+    try {
       await refresh()
     } finally {
       setActionLoading(false)
@@ -592,9 +609,27 @@ export default function GamePage({ gameId, user, onNavigate }) {
 
   const suggestedActionForPanel = botSuggestion?.actionLabel ?? null
 
-  return (
-    <div className="game-table">
+  // During a misdeal one panel takes the place of the seats, trick area, and
+  // action panel. Only a seated human whose seat no bot is playing may redeal.
+  const isMisdeal = state.phase === 'misdeal'
+  const canRedeal = !!myPlayer && !myPlayer.stand_in
+  let tableClass = 'game-table'
+  if (isMisdeal) tableClass += ' game-table-misdeal'
 
+  return (
+    <div className={tableClass}>
+
+      {isMisdeal && (
+        <MisdealPanel
+          state={state}
+          players={players}
+          canRedeal={canRedeal}
+          onRedeal={() => handleRedeal(state.handNumber)}
+          busy={actionLoading}
+        />
+      )}
+
+      {!isMisdeal && <>
       {/* ── 5 seats ── */}
       <div className="seat-top-left">
         <PlayerSeat player={seats.topLeft}  {...seatProps(seats.topLeft)} />
@@ -615,6 +650,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
         seats={seats}
         blind={state.phase === 'picking' ? (state.blind ?? []) : []}
       />
+      </>}
 
       {/* ── Right panel: last trick + game options + leave game ── */}
       <div className="last-trick-area">
@@ -684,7 +720,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
       </div>
 
       {/* ── Your seat + hand (cards inside the seat box, playable on your turn) ── */}
-      <div className="seat-bottom" style={{ textAlign: 'center' }}>
+      {!isMisdeal && <div className="seat-bottom" style={{ textAlign: 'center' }}>
         <PlayerSeat
           player={seats.bottom}
           {...seatProps(seats.bottom)}
@@ -696,10 +732,10 @@ export default function GamePage({ gameId, user, onNavigate }) {
             ? (card) => { if (legalIds.includes(card.id)) handleAction('play_card', { cardId: card.id }, isActingForBot ? turnUserId : null) }
             : undefined}
         />
-      </div>
+      </div>}
 
       {/* ── Action panel (hidden on your real playing turn — cards in seat instead) ── */}
-      {!viewerIsStandIn && !(isMyPlayingTurn && !isActingForBot) && (
+      {!isMisdeal && !viewerIsStandIn && !(isMyPlayingTurn && !isActingForBot) && (
         <div className={`action-panel${isPickerOverlay ? ' action-panel-bury-overlay' : ''}`}>
           <ActionPanel
             state={state}
