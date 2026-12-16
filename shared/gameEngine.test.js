@@ -1332,6 +1332,105 @@ describe('computeScores', () => {
       expect(computeScores(baseState(tricks)))
         .toEqual({ p1: -4, p2: -2, p3: 2, p4: 2, p5: 2 })
     })
+
+    describe('Brent rule option', () => {
+      const sum = (scores) => Object.values(scores).reduce((a, b) => a + b, 0)
+      const BRENT_LINE = 'Brent rule: only the picker pays.'
+      const oneTrickTaken = () => {
+        const tricks = trickless()
+        tricks[0] = makeTrick('p2', [])
+        return tricks
+      }
+
+      it('off: the partner pays a normal losing share at x3', () => {
+        const scores = computeScores(baseState(trickless(), { brent_rule: false }))
+        expect(scores).toEqual({ p1: -6, p2: -3, p3: 3, p4: 3, p5: 3 })
+        expect(sum(scores)).toBe(0)
+      })
+
+      it('off: a x2 blitz doubles the normal losing shares', () => {
+        const scores = computeScores(baseState(trickless(), {
+          brent_rule: false,
+          blitzes: [{ userId: 'p1', type: 'black' }],
+        }))
+        expect(scores).toEqual({ p1: -12, p2: -6, p3: 6, p4: 6, p5: 6 })
+        expect(sum(scores)).toBe(0)
+      })
+
+      it('on: only the picker pays', () => {
+        const scores = computeScores(baseState(trickless(), { brent_rule: true }))
+        expect(scores).toEqual({ p1: -9, p2: 0, p3: 3, p4: 3, p5: 3 })
+        expect(sum(scores)).toBe(0)
+      })
+
+      it('missing setting counts as on', () => {
+        const state = baseState(trickless())
+        expect('brent_rule' in state).toBe(false)
+        const scores = computeScores(state)
+        expect(scores).toEqual({ p1: -9, p2: 0, p3: 3, p4: 3, p5: 3 })
+        expect(sum(scores)).toBe(0)
+      })
+
+      it('going alone with no tricks scores the same on and off', () => {
+        const alone = { goingAlone: true, partner: null }
+        const on = computeScores(baseState(trickless(), { ...alone, brent_rule: true }))
+        const off = computeScores(baseState(trickless(), { ...alone, brent_rule: false }))
+        expect(on).toEqual({ p1: -12, p2: 3, p3: 3, p4: 3, p5: 3 })
+        expect(off).toEqual(on)
+        expect(sum(on)).toBe(0)
+      })
+
+      it('a losing team that took one trick scores the same on and off', () => {
+        const on = computeScores(baseState(oneTrickTaken(), { brent_rule: true }))
+        const off = computeScores(baseState(oneTrickTaken(), { brent_rule: false }))
+        expect(on).toEqual({ p1: -4, p2: -2, p3: 2, p4: 2, p5: 2 })
+        expect(off).toEqual(on)
+        expect(sum(on)).toBe(0)
+      })
+
+      it('logs the Brent line when the Brent scoring was used', () => {
+        const state = baseState(trickless(), { brent_rule: true })
+        computeScores(state)
+        expect(state.log).toContain(BRENT_LINE)
+      })
+
+      it('logs the Brent line when the setting is missing and Brent scoring was used', () => {
+        const state = baseState(trickless())
+        computeScores(state)
+        expect(state.log).toContain(BRENT_LINE)
+      })
+
+      it('does not log the Brent line when the option is off', () => {
+        const state = baseState(trickless(), { brent_rule: false })
+        computeScores(state)
+        expect(state.log).not.toContain(BRENT_LINE)
+      })
+
+      it('does not log the Brent line when the picker went alone', () => {
+        const state = baseState(trickless(), { goingAlone: true, partner: null, brent_rule: true })
+        computeScores(state)
+        expect(state.log).not.toContain(BRENT_LINE)
+      })
+
+      it('does not log the Brent line when the picker team took a trick', () => {
+        const state = baseState(oneTrickTaken(), { brent_rule: true })
+        computeScores(state)
+        expect(state.log).not.toContain(BRENT_LINE)
+      })
+
+      it('does not log the Brent line in a leaster', () => {
+        const state = {
+          isLeaster: true,
+          brent_rule: true,
+          log: [],
+          hands: { p1: [], p2: [], p3: [], p4: [], p5: [] },
+          tricks: trickless(),
+        }
+        resolveLeaster(state)
+        expect(state.log.length).toBeGreaterThan(0)
+        expect(state.log).not.toContain(BRENT_LINE)
+      })
+    })
   })
 })
 

@@ -108,8 +108,13 @@ The final multiplier is: `base × doubler × crack × blitz`.
 
 **Picker loses:**
 - With partner, picker team took at least one trick: picker loses 2 points, partner loses 1 point; each opponent gains 1 point (all × multiplier).
-- With partner, picker team took no tricks: only the picker pays. Picker loses 3 points, partner loses nothing; each opponent gains 1 point (all × multiplier, which includes the ×3 for Schwarz).
+- With partner, picker team took no tricks: depends on the Brent rule (below).
 - Going alone: picker loses 4 points; each opponent gains 1 point (all × multiplier).
+
+**Brent rule:** a game option, on by default. It applies only when the picker has a partner and the picker team takes no tricks.
+- On: only the picker pays. Picker loses 3 points, partner loses nothing; each opponent gains 1 point (all × multiplier). At the ×3 for Schwarz: picker -9, partner 0, each opponent +3.
+- Off: the normal losing split applies. Picker loses 2 points, partner loses 1 point; each opponent gains 1 point (all × multiplier). At the ×3 for Schwarz: picker -6, partner -3, each opponent +3.
+- Going alone, or a picker team that took at least one trick, scores the same either way.
 
 ## Leaster
 

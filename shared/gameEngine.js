@@ -768,6 +768,11 @@ export function computeScores(state) {
   const dobMultiplier = (!pickerWon && state.double_on_bump) ? 2 : 1
   const multiplier = baseMultiplier * doublerMultiplier * (state.handCrackMultiplier ?? 1) * blitzMultiplier * dobMultiplier
 
+  // Brent rule (game option, on unless explicitly off): when the picker has a partner
+  // and the picker team takes no tricks, only the picker pays.
+  const brentRuleOn = state.brent_rule ?? true
+  const brentRuleApplies = Boolean(brentRuleOn) && !pickerWon && !goingAlone && Boolean(partner) && pickerTeamTricks === 0
+
   const scores = {}
   for (const uid of Object.keys(state.hands)) scores[uid] = 0
 
@@ -789,8 +794,8 @@ export function computeScores(state) {
     if (goingAlone) {
       scores[picker] = -opponents.length * multiplier
       for (const opp of opponents) scores[opp] = 1 * multiplier
-    } else if (partner && pickerTeamTricks === 0) {
-      // Trickless: only the picker pays, covering the partner's share too
+    } else if (brentRuleApplies) {
+      // Brent rule: only the picker pays, covering the partner's share too
       scores[picker] = -opponents.length * multiplier
       for (const opp of opponents) scores[opp] = 1 * multiplier
     } else {
@@ -819,6 +824,7 @@ export function computeScores(state) {
   if (partner) scoreLine += `, ${playerMarker(partner)}: ${fmt(scores[partner])}`
   scoreLine += `. Rest ${pickerWon ? 'lost' : 'earned'} ${Math.abs(scores[opponents[0]])}.`
   state.log.push(scoreLine)
+  if (brentRuleApplies) state.log.push('Brent rule: only the picker pays.')
 
   return scores
 }
