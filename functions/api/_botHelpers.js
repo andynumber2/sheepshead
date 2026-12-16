@@ -100,11 +100,13 @@ export async function dealNextHand(DB, gameId, prevState, { multiplier, extraLog
 
   const playerIds = seats.map(seat => seat.user_id)
   const nextHandNumber = prevState.handNumber + 1
-  const nextState = dealHand(playerIds, (prevState.dealerSeat + 1) % 5, nextHandNumber, multiplier)
-  nextState.doublerMultiplier = multiplier
 
   const gameRow = await DB.prepare('SELECT settings_json FROM games WHERE id = ?').bind(gameId).first()
   const settings = JSON.parse(gameRow.settings_json)
+  const nextState = dealHand(
+    playerIds, (prevState.dealerSeat + 1) % 5, nextHandNumber, multiplier, { johnnyBlitz: !!settings.johnny_blitz }
+  )
+  nextState.doublerMultiplier = multiplier
   nextState.reveal_partner = settings.reveal_partner
   nextState.double_on_bump = settings.double_on_bump
   nextState.log = [...prevState.log, ...extraLog]

@@ -26,7 +26,7 @@ export async function startGame(DB, gameId, game) {
     multiplier = settings.doubler_multiplier ?? 1
   }
 
-  const dealt = dealHand(playerIds, dealerSeat, handNumber, multiplier)
+  const dealt = dealHand(playerIds, dealerSeat, handNumber, multiplier, { johnnyBlitz: !!settings.johnny_blitz })
   dealt.reveal_partner = settings.reveal_partner
   dealt.double_on_bump = settings.double_on_bump
   if (paused) {
