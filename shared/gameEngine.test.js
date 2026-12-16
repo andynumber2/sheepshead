@@ -434,6 +434,53 @@ describe('pick / pass / blitz', () => {
       const state = { ...makePickingState(), potentialBlitzes: [] }
       expect(() => blitz(state, state.pickOrder[0])).toThrow('Cannot blitz')
     })
+
+    function makeTwoTypeState() {
+      const state = makePickingState()
+      const firstPicker = state.pickOrder[0]
+      const other = state.pickOrder[1]
+      return {
+        firstPicker,
+        other,
+        state: {
+          ...state,
+          potentialBlitzes: [
+            { userId: firstPicker, type: 'black' },
+            { userId: firstPicker, type: 'johnny' },
+          ],
+        },
+      }
+    }
+
+    it('declares the requested type', () => {
+      const { state, firstPicker } = makeTwoTypeState()
+      const next = blitz(state, firstPicker, 'johnny')
+      expect(next.blitzes).toEqual([{ userId: firstPicker, type: 'johnny' }])
+      expect(next.phase).toBe('burying')
+      expect(next.log[next.log.length - 1]).toContain('Johnny Blitzed!')
+      expect(() => blitz(next, firstPicker, 'black')).toThrow()
+    })
+
+    it('uses the first entry when no type is given', () => {
+      const { state, firstPicker } = makeTwoTypeState()
+      expect(blitz(state, firstPicker, undefined).blitzes[0].type).toBe('black')
+      expect(blitz(state, firstPicker, null).blitzes[0].type).toBe('black')
+    })
+
+    it('rejects a type the player does not hold', () => {
+      const { state, firstPicker } = makeTwoTypeState()
+      expect(() => blitz(state, firstPicker, 'red')).toThrow(/Cannot blitz/)
+      expect(() => blitz(state, firstPicker, 'purple')).toThrow(/Cannot blitz/)
+      expect(() => blitz(state, firstPicker, 7)).toThrow(/Cannot blitz/)
+    })
+
+    it('does not reveal the undeclared blitz', () => {
+      const { state, firstPicker, other } = makeTwoTypeState()
+      const next = blitz(state, firstPicker, 'johnny')
+      const view = getPlayerView(next, other)
+      expect(view.potentialBlitzes).toEqual([])
+      expect(view.blitzes).toEqual([{ userId: firstPicker, type: 'johnny' }])
+    })
   })
 })
 
@@ -1259,6 +1306,16 @@ describe('computeScores', () => {
         doublerMultiplier: 2,
         handCrackMultiplier: 2,
         blitzes: [{ userId: 'p1', type: 'black' }],
+        double_on_bump: true,
+      }))
+      expect(scores).toEqual({ p1: -144, p2: 0, p3: 48, p4: 48, p5: 48 })
+    })
+
+    it('johnny pays a single x2', () => {
+      const scores = computeScores(baseState(trickless(), {
+        doublerMultiplier: 2,
+        handCrackMultiplier: 2,
+        blitzes: [{ userId: 'p1', type: 'johnny' }],
         double_on_bump: true,
       }))
       expect(scores).toEqual({ p1: -144, p2: 0, p3: 48, p4: 48, p5: 48 })

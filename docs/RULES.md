@@ -35,6 +35,8 @@ The **blind** is the 2 cards set aside from the deal face-down, available for th
 
 A player holding both black queens (Queen of Clubs + Queen of Spades) or both red queens (Queen of Hearts + Queen of Diamonds) may **blitz** when it is their turn to pick. Blitzing forces the player to pick (they take the blind and proceed to burying), and doubles the hand's final payout (×2 on top of all other multipliers).
 
+**Johnny Blitz** is a game option, off by default. A player holding 3 or more Jacks in the dealt hand may blitz with a Johnny Blitz when it is their turn to pick. A player who qualifies for more than one blitz (for example, two black queens and three Jacks) chooses which one to declare. They declare only one, and the payout is a single ×2 regardless of which type is declared.
+
 ### 2. Burying
 
 The picker adds the 2 blind cards to their hand (8 total) and **buries** 2 cards face-down. Burying is the act of setting those 2 cards aside; they are not discarded — they count toward the picker's point pile at scoring. The picker may not bury cards required for the partner call (see below).

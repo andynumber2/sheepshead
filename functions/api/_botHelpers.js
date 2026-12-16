@@ -280,7 +280,7 @@ export function applyBotDecision(state, userId, view) {
     case 'picking': {
       const potentialBlitz = (view.potentialBlitzes ?? []).find(b => b.userId === userId)
       if (potentialBlitz && decideBlitz(view, userId)) {
-        return { state: blitz(state, userId), actionType: 'blitz', payload: null }
+        return { state: blitz(state, userId, potentialBlitz.type), actionType: 'blitz', payload: { type: potentialBlitz.type } }
       }
       const shouldPick = decidePick(view, userId)
       if (shouldPick) {

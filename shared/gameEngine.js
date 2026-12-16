@@ -147,8 +147,8 @@ export function dealHand(playerIds, dealerSeat, handNumber, doublerMultiplier, {
     crackerId: null,           // userId of opponent who cracked, or null
     recrackerId: null,         // userId of picker or partner who recracked, or null
     johnny_blitz: johnnyBlitz, // Johnny Blitz option for this hand
-    potentialBlitzes,          // [{ userId, type: 'black'|'red'|'johnny' }] — players who may blitz
-    blitzes: [],               // [{ userId, type: 'black'|'red'|'johnny' }] — players who declared a blitz
+    potentialBlitzes,          // [{ userId, type: 'black'|'red'|'johnny' }]: players who may blitz
+    blitzes: [],               // [{ userId, type: 'black'|'red'|'johnny' }]: players who declared a blitz
     log: [],                   // string messages
     scores: {},                // { userId: delta } — populated at scoring
   }
@@ -171,13 +171,19 @@ export function pick(state, userId) {
   return newState
 }
 
-export function blitz(state, userId) {
+const BLITZ_LABELS = { black: 'Black', red: 'Red', johnny: 'Johnny' }
+
+export function blitz(state, userId, type) {
   assertPhase(state, 'picking')
   assertTurn(state, userId, currentPicker(state))
 
-  const potentialBlitz = (state.potentialBlitzes ?? []).find(b => b.userId === userId)
+  const held = (state.potentialBlitzes ?? []).filter(b => b.userId === userId)
+  let potentialBlitz = held[0]
+  if (type !== undefined && type !== null) {
+    potentialBlitz = held.find(b => b.type === type)
+  }
   if (!potentialBlitz) {
-    throw new Error('Cannot blitz — you do not hold 2 queens of the same color.')
+    throw new Error('Cannot blitz: you do not hold the cards for that blitz.')
   }
 
   const newState = deepClone(state)
@@ -188,7 +194,7 @@ export function blitz(state, userId) {
   newState.hands[userId] = [...newState.hands[userId], ...newState.blind]
   newState.blind = []
   newState.phase = 'burying'
-  newState.log.push(`${playerMarker(userId)} ${potentialBlitz.type === 'black' ? 'Black' : 'Red'} Blitzed!`)
+  newState.log.push(`${playerMarker(userId)} ${BLITZ_LABELS[potentialBlitz.type]} Blitzed!`)
 
   return newState
 }

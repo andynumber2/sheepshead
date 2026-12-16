@@ -23,6 +23,31 @@ describe('replayActions', () => {
     expect(result.dealerSeat).toBe(0)
   })
 
+  describe('blitz replay', () => {
+    function blitzActions(payload_json) {
+      const initial = dealHand(['1', '2', '3', '4', '5'], 0, 1, 1)
+      const pickerId = initial.pickOrder[0]
+      initial.potentialBlitzes = [
+        { userId: pickerId, type: 'black' },
+        { userId: pickerId, type: 'johnny' },
+      ]
+      return [
+        { type: 'deal', user_id: null, payload_json: JSON.stringify(initial) },
+        { type: 'blitz', user_id: Number(pickerId), payload_json },
+      ]
+    }
+
+    it('replays the declared blitz type', () => {
+      const result = replayActions(blitzActions('{"type":"johnny"}'))
+      expect(result.blitzes[0].type).toBe('johnny')
+    })
+
+    it('replays a blitz recorded without a type', () => {
+      const result = replayActions(blitzActions(null))
+      expect(result.blitzes[0].type).toBe('black')
+    })
+  })
+
   it('replays a pick action', () => {
     const playerIds = ['1', '2', '3', '4', '5']
     const initial = dealHand(playerIds, 0, 1, 1)

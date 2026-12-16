@@ -1,12 +1,13 @@
 import { describe, test, expect, beforeEach, afterEach } from 'vitest'
 import {
   createTestDb, seedGame, post, pauseAfterStateRead, conflictOnEveryStateRead,
-  cookieFor, count, readState, seedDrivenGame,
+  cookieFor, count, readState, seedDrivenGame, seedHumanGame,
 } from './helpers.js'
 import { onRequestPatch as settingsPatch } from '../../functions/api/games/[id]/settings.js'
-import { currentPlayer, currentPicker, dealHand, getLegalCards } from '../../shared/gameEngine.js'
+import { currentPlayer, currentPicker, dealHand, getLegalCards, getPlayerView } from '../../shared/gameEngine.js'
 import { replayActions } from '../../shared/actionReplay.js'
 import { commitGame, ConflictError } from '../../functions/api/_gameWrites.js'
+import { applyBotDecision } from '../../functions/api/_botHelpers.js'
 
 let DB
 let dispose
@@ -249,5 +250,76 @@ describe('fill-with-bots', () => {
     expect(results.map(r => r.seq)).toEqual(results.map((_, i) => i))
     const { rewindHistory: _dropped, ...replayed } = replayActions(results)
     expect(state).toEqual(replayed)
+  })
+})
+
+describe('blitz type', () => {
+  async function seedTwoTypeBlitz() {
+    const { gameId, humans } = await seedHumanGame(DB)
+    const playerIds = await seatedPlayerIds(gameId)
+    const hand = dealHand(playerIds, 4, 1, 1)
+    const human = humans[0]
+    const userId = String(human.userId)
+    hand.potentialBlitzes = [
+      { userId, type: 'black' },
+      { userId, type: 'johnny' },
+    ]
+    await DB.prepare('UPDATE game_state SET state_json = ?, version = version + 1 WHERE game_id = ?')
+      .bind(JSON.stringify(hand), gameId).run()
+    return { gameId, cookie: human.cookie }
+  }
+
+  const lastBlitzPayload = (gameId) => DB.prepare(
+    "SELECT payload_json FROM hand_actions WHERE game_id = ? AND type = 'blitz' ORDER BY seq DESC LIMIT 1"
+  ).bind(gameId).first()
+
+  test('records the declared blitz type', async () => {
+    const { gameId, cookie } = await seedTwoTypeBlitz()
+    const res = await post(DB, gameId, { type: 'blitz', payload: { type: 'johnny' } }, cookie)
+    expect(res.status).toBe(200)
+    const row = await lastBlitzPayload(gameId)
+    expect(JSON.parse(row.payload_json)).toEqual({ type: 'johnny' })
+  })
+
+  test('records the type when the client sends none', async () => {
+    const { gameId, cookie } = await seedTwoTypeBlitz()
+    const res = await post(DB, gameId, { type: 'blitz' }, cookie)
+    expect(res.status).toBe(200)
+    const row = await lastBlitzPayload(gameId)
+    expect(JSON.parse(row.payload_json)).toEqual({ type: 'black' })
+  })
+
+  test('rejects a blitz type the player does not hold', async () => {
+    const { gameId, cookie } = await seedTwoTypeBlitz()
+    const actionsBefore = await count(DB, 'SELECT COUNT(*) AS n FROM hand_actions WHERE game_id = ?', gameId)
+    const before = await readState(DB, gameId)
+    const res = await post(DB, gameId, { type: 'blitz', payload: { type: 'red' } }, cookie)
+    expect(res.status).toBe(400)
+    expect(await count(DB, 'SELECT COUNT(*) AS n FROM hand_actions WHERE game_id = ?', gameId)).toBe(actionsBefore)
+    expect((await readState(DB, gameId)).version).toBe(before.version)
+  })
+
+  test('a bot records the type it declares', () => {
+    const botState = (entries) => {
+      const state = dealHand(['p1', 'p2', 'p3', 'p4', 'p5'], 4, 1, 1)
+      const bot = state.pickOrder[0]
+      state.hands[bot] = [
+        { id: 'QC', rank: 'Q', suit: 'C' }, { id: 'QS', rank: 'Q', suit: 'S' },
+        { id: 'JC', rank: 'J', suit: 'C' }, { id: 'JS', rank: 'J', suit: 'S' },
+        { id: 'JH', rank: 'J', suit: 'H' }, { id: '7H', rank: '7', suit: 'H' },
+      ]
+      state.potentialBlitzes = entries.map(type => ({ userId: bot, type }))
+      return { state, bot }
+    }
+
+    const both = botState(['black', 'johnny'])
+    const first = applyBotDecision(both.state, both.bot, getPlayerView(both.state, both.bot))
+    expect(first.actionType).toBe('blitz')
+    expect(first.payload).toEqual({ type: 'black' })
+
+    const only = botState(['johnny'])
+    const second = applyBotDecision(only.state, only.bot, getPlayerView(only.state, only.bot))
+    expect(second.actionType).toBe('blitz')
+    expect(second.payload).toEqual({ type: 'johnny' })
   })
 })
