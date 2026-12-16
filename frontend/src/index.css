@@ -342,17 +342,19 @@ body {
   border-radius: 8px;
   padding: 12px;
   color: #fff;
-  --card-width: 72px;
-  --card-height: 101px;
+  /* Small enough that a hand of six fits on one line in the center column,
+     and the heading, five hands, the blind, and the footer fit in 800 px. */
+  --card-width: 52px;
+  --card-height: 73px;
 }
 
-.misdeal-panel h3 { margin: 0 0 12px; text-align: center; }
+.misdeal-panel h3 { margin: 0 0 8px; text-align: center; font-size: 1.05rem; }
 
 .misdeal-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px;
+  padding: 4px 6px;
   border: 2px solid transparent;
   border-radius: 6px;
 }
@@ -377,6 +379,9 @@ body {
   font-weight: 700;
   text-transform: uppercase;
   color: #fbbf24;
+  /* The label column breaks long names anywhere; the tag must stay whole. */
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 
 .misdeal-cards {
@@ -415,6 +420,7 @@ body {
   }
 
   .misdeal-row-label { width: 56px; font-size: 0.85rem; }
+  .misdeal-tag { font-size: 0.6rem; }
 }
 
 /* ── Game log ────────────────────────────────────────────── */

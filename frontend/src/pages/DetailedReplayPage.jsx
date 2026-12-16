@@ -132,13 +132,16 @@ export default function DetailedReplayPage({ gameId, handNumber, startSeq, onNav
           </div>
           <div className="replay-seats-mid">
             {seatLeft && <ReplaySeat player={seatLeft} dealt={dealtOf(seatLeft.userId)} playedCardIds={playedCardIds} nowCardId={nowCardId} roles={rolesOf(seatLeft.userId)} />}
-            <ReplayTrickZone
-              plays={trickZonePlays}
-              allPlayers={players}
-              winnerUserId={trickZoneWinner}
-              trickNumber={currentTrickNumber > 0 && currentTrickNumber <= 6 ? currentTrickNumber : null}
-              totalTricks={6}
-            />
+            {/* A misdeal was dealt again before any play, so it has no trick area. */}
+            {digest.variant !== 'misdeal' && (
+              <ReplayTrickZone
+                plays={trickZonePlays}
+                allPlayers={players}
+                winnerUserId={trickZoneWinner}
+                trickNumber={currentTrickNumber > 0 && currentTrickNumber <= 6 ? currentTrickNumber : null}
+                totalTricks={6}
+              />
+            )}
             {seatRight && <ReplaySeat player={seatRight} dealt={dealtOf(seatRight.userId)} playedCardIds={playedCardIds} nowCardId={nowCardId} roles={rolesOf(seatRight.userId)} />}
           </div>
           <div className="replay-seats-bottom">
