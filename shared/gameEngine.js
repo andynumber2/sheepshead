@@ -74,12 +74,31 @@ function shuffle(arr) {
   return a
 }
 
+// ─── Blitz detection ──────────────────────────────────────────────────────────
+// Returns [{ userId, type }] for each blitz a player may declare, based on the
+// dealt 6 cards only. A player has at most one Queen entry (black checked first),
+// listed before their johnny entry. The johnny entry needs 3 or more Jacks and
+// the johnnyBlitz option.
+export function detectBlitzes(playerIds, hands, { johnnyBlitz = false } = {}) {
+  const entries = []
+  for (const pid of playerIds) {
+    const hand = hands[pid]
+    const has = id => hand.some(card => card.id === id)
+    if (has('QC') && has('QS')) entries.push({ userId: pid, type: 'black' })
+    else if (has('QH') && has('QD')) entries.push({ userId: pid, type: 'red' })
+    if (johnnyBlitz && hand.filter(card => card.rank === 'J').length >= 3) {
+      entries.push({ userId: pid, type: 'johnny' })
+    }
+  }
+  return entries
+}
+
 // ─── Deal ─────────────────────────────────────────────────────────────────────
 // Returns a fresh hand state for a new hand within a game.
 // playerIds: array of 5 user IDs in seat order [seat0, seat1, seat2, seat3, seat4]
 // dealerSeat: 0-4
 // doublerMultiplier: current multiplier (passed in, not modified here)
-export function dealHand(playerIds, dealerSeat, handNumber, doublerMultiplier) {
+export function dealHand(playerIds, dealerSeat, handNumber, doublerMultiplier, { johnnyBlitz = false } = {}) {
   const deck = shuffle(createDeck())
   const hands = {}
   const blind = deck.slice(0, 2)
@@ -95,17 +114,7 @@ export function dealHand(playerIds, dealerSeat, handNumber, doublerMultiplier) {
     pickOrder.push(playerIds[(dealerSeat + i) % 5])
   }
 
-  // Detect potential blitzes: a player holding 2 queens of the same color may blitz
-  const potentialBlitzes = []
-  for (const pid of playerIds) {
-    const hand = hands[pid]
-    const hasQC = hand.some(c => c.id === 'QC')
-    const hasQS = hand.some(c => c.id === 'QS')
-    const hasQH = hand.some(c => c.id === 'QH')
-    const hasQD = hand.some(c => c.id === 'QD')
-    if (hasQC && hasQS) potentialBlitzes.push({ userId: pid, type: 'black' })
-    else if (hasQH && hasQD) potentialBlitzes.push({ userId: pid, type: 'red' })
-  }
+  const potentialBlitzes = detectBlitzes(playerIds, hands, { johnnyBlitz })
 
   return {
     phase: 'picking',          // picking | burying | calling | playing | scoring | complete
@@ -137,8 +146,9 @@ export function dealHand(playerIds, dealerSeat, handNumber, doublerMultiplier) {
     crackState: null,          // null | 'cracked' | 'recracked'
     crackerId: null,           // userId of opponent who cracked, or null
     recrackerId: null,         // userId of picker or partner who recracked, or null
-    potentialBlitzes,          // [{ userId, type: 'black'|'red' }] — players who may blitz
-    blitzes: [],               // [{ userId, type: 'black'|'red' }] — players who declared a blitz
+    johnny_blitz: johnnyBlitz, // Johnny Blitz option for this hand
+    potentialBlitzes,          // [{ userId, type: 'black'|'red'|'johnny' }] — players who may blitz
+    blitzes: [],               // [{ userId, type: 'black'|'red'|'johnny' }] — players who declared a blitz
     log: [],                   // string messages
     scores: {},                // { userId: delta } — populated at scoring
   }
