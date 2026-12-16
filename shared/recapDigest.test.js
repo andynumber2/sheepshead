@@ -208,3 +208,32 @@ describe('buildHandDigest: no_pick variant (#216)', () => {
     expect(viaNull.variant).toBe('normal')
   })
 })
+
+describe('buildHandDigest: misdeal variant', () => {
+  function misdealDeal() {
+    const initial = dealHand(['1', '2', '3', '4', '5'], 0, 1, 1)
+    return { ...initial, phase: 'misdeal', misdeal: { userId: '3', redealAt: 1000 } }
+  }
+
+  it('gives the misdealt player, every dealt hand, the blind, and no tricks', () => {
+    const initial = misdealDeal()
+    const digest = buildHandDigest([dealAction(initial)], PLAYERS, {}, 'misdeal')
+    expect(digest.variant).toBe('misdeal')
+    expect(digest.misdeal).toEqual({ userId: '3' })
+    for (const p of PLAYERS) {
+      expect(digest.dealt[p.userId]).toEqual(initial.hands[p.userId].map(c => c.id))
+    }
+    expect(digest.blind).toEqual(initial.blind.map(c => c.id))
+    expect(digest.tricks).toEqual([])
+    expect(digest.pickerBuried).toBeNull()
+    expect(digest.picker).toBeNull()
+  })
+
+  it('is null for the other variants', () => {
+    const initial = dealHand(['1', '2', '3', '4', '5'], 0, 1, 1)
+    for (const variant of ['normal', 'no_pick', 'leaster', 'schwanzer']) {
+      expect(buildHandDigest([dealAction(initial)], PLAYERS, {}, variant).misdeal).toBeNull()
+    }
+    expect(buildHandDigest([dealAction(initial)], PLAYERS, {}).misdeal).toBeNull()
+  })
+})

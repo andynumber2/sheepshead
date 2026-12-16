@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api.js'
 import MetaStrip from '../components/recap/MetaStrip.jsx'
-import BlindStrip from '../components/recap/BlindStrip.jsx'
+import BlindStrip, { CardStatic } from '../components/recap/BlindStrip.jsx'
 import ScoresList from '../components/recap/ScoresList.jsx'
 import TrickTable from '../components/recap/TrickTable.jsx'
 import '../components/recap/recap.css'
@@ -38,8 +38,31 @@ export default function RecapPage({ gameId, handNumber, onNavigate }) {
       {digest.variant === 'no_pick' && (
         <p className="recap-no-pick">Everyone passed. Stakes doubled for the next hand.</p>
       )}
-      {digest.variant !== 'no_pick' && <RecapBody digest={digest} onCardClick={onCardClick} />}
+      {digest.variant === 'misdeal' && <MisdealBody digest={digest} />}
+      {digest.variant !== 'no_pick' && digest.variant !== 'misdeal' && (
+        <RecapBody digest={digest} onCardClick={onCardClick} />
+      )}
     </div>
+  )
+}
+
+// A misdeal has no play and no scores: show who misdealt, every dealt hand,
+// and the blind.
+function MisdealBody({ digest }) {
+  const misdealtName = digest.players.find(p => p.userId === digest.misdeal.userId)?.username ?? digest.misdeal.userId
+  return (
+    <>
+      <p className="recap-no-pick">{misdealtName} had no face, no ace, no trump. The hand was dealt again.</p>
+      {digest.players.map(p => (
+        <div key={p.userId} className="recap-blind">
+          <div className="group">
+            <div className="label">{p.username}</div>
+            <div className="cards">{(digest.dealt[p.userId] ?? []).map(id => <CardStatic key={id} id={id} />)}</div>
+          </div>
+        </div>
+      ))}
+      <BlindStrip blind={digest.blind} pickerBuried={null} label="Blind" />
+    </>
   )
 }
 

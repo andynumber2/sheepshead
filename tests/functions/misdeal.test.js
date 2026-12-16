@@ -8,6 +8,7 @@ import { onRequestPatch as settingsPatch } from '../../functions/api/games/[id]/
 import { dealNextHand, getNextActor } from '../../functions/api/_botHelpers.js'
 import { MISDEAL_WAIT_MS } from '../../functions/api/_deal.js'
 import { playerMarker } from '../../shared/gameEngine.js'
+import { onRequestGet as digestGet } from '../../functions/api/recap/[gameId]/[handNumber].js'
 
 let DB
 let dispose
@@ -347,5 +348,31 @@ describe('redeal', () => {
       expect((await res.json()).error).toBe('There is nothing to rewind during a misdeal.')
     }
     expect((await readState(DB, gameId)).state.phase).toBe('misdeal')
+  })
+})
+
+describe('recap of a misdealt hand', () => {
+  test('is hidden during the misdeal and shows the dealt hands after the redeal', async () => {
+    const { gameId, humans } = await seedMisdeal()
+    const { state } = await readState(DB, gameId)
+    const misdealtUserId = state.misdeal.userId
+    const getRecap = () => digestGet({
+      request: new Request('http://test/recap', { headers: { Cookie: humans[0].cookie } }),
+      env: { DB },
+      params: { gameId: String(gameId), handNumber: '1' },
+    })
+
+    expect((await getRecap()).status).toBe(404)
+
+    expect((await redeal(gameId, humans[0].cookie)).status).toBe(200)
+    const res = await getRecap()
+    expect(res.status).toBe(200)
+    const digest = await res.json()
+    expect(digest.variant).toBe('misdeal')
+    expect(digest.misdeal).toEqual({ userId: misdealtUserId })
+    expect(Object.keys(digest.dealt)).toHaveLength(5)
+    expect(digest.blind).toHaveLength(2)
+    expect(digest.tricks).toEqual([])
+    expect(digest.scores.every(s => s.scoreDelta === 0)).toBe(true)
   })
 })

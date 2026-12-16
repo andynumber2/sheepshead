@@ -94,6 +94,8 @@ export default function DetailedReplayPage({ gameId, handNumber, startSeq, onNav
   const rolesOf = uid => ({
     isPicker: uid === pickerId,
     isPartner: uid === partnerId,
+    // Nobody defends in a misdeal: the hand was dealt again before any play.
+    isDefender: digest.variant !== 'misdeal' && uid !== pickerId && uid !== partnerId,
     isActive: uid === activeUserId,
   })
 
