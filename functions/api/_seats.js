@@ -1,4 +1,5 @@
-// Seat helpers shared by the leave, presence, and action handlers.
+// Seat helpers shared by the join, fill, leave, presence, and action handlers
+// and by startGame.
 import { getNextActor } from './_botHelpers.js'
 
 // Reads the seats of a game. seatOverrides is a Map<string userId, { stand_in?, leave_after_hand? }>
@@ -84,6 +85,33 @@ export function reassignAdminStatement(DB, gameId) {
        SELECT gp.user_id FROM game_players gp
        JOIN users u ON u.id = gp.user_id
        WHERE gp.game_id = ?1 AND u.is_bot = 0 AND gp.stand_in IS NULL))`
+  ).bind(gameId)
+}
+
+// Put first in a batch that changes the seats of a waiting game. Unless the game
+// is still waiting, it sets the NOT NULL status to NULL, so the batch fails and
+// D1 rolls it back. Check isWaiting after such a failure to tell a conflict apart.
+export function stillWaitingGuard(DB, gameId) {
+  return DB.prepare(
+    "UPDATE games SET status = CASE WHEN status = 'waiting' THEN status ELSE NULL END WHERE id = ?"
+  ).bind(gameId)
+}
+
+export async function isWaiting(DB, gameId) {
+  const row = await DB.prepare('SELECT status FROM games WHERE id = ?').bind(gameId).first()
+  return !!row && row.status === 'waiting'
+}
+
+// Ends the game if no seated playing human remains. Push it after the seat
+// writes in the batch: it decides from the rows as they are then, so two
+// humans leaving at once cannot both miss that the game is empty.
+export function endIfNoPlayingHumanStatement(DB, gameId) {
+  return DB.prepare(
+    `UPDATE games SET status = 'complete', updated_at = datetime('now')
+     WHERE id = ?1 AND NOT EXISTS (
+       SELECT 1 FROM game_players gp
+       JOIN users u ON u.id = gp.user_id
+       WHERE gp.game_id = ?1 AND u.is_bot = 0 AND gp.stand_in IS NULL)`
   ).bind(gameId)
 }
 

@@ -1,11 +1,12 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   createTestDb, createHuman, seedGame, seedHumanGame, callHandler, count, readState,
-  failFirstBatch, pauseAfterStateRead, pauseAfterSeatsRead,
+  failStartBatch, pauseAfterStateRead, pauseAfterSeatsRead, LOAD_SEATS_READ,
 } from './helpers.js'
 import { onRequestPost as fillWithBots } from '../../functions/api/games/[id]/fill-with-bots.js'
 import { onRequestPost as joinPost } from '../../functions/api/games/[id]/join.js'
 import { onRequestPost as leavePost } from '../../functions/api/games/[id]/leave.js'
+import { onRequestPost as endPost } from '../../functions/api/games/[id]/end.js'
 import { onRequest as lobby } from '../../functions/api/games/index.js'
 
 // While allPass.on is true, every bot passes instead of picking or blitzing.
@@ -115,7 +116,7 @@ describe('a failed start changes nothing', () => {
     const { gameId, humans } = await waitingGame(2)
     const seatsBefore = await seatList(gameId)
 
-    const res = await fill(failFirstBatch(DB), gameId, humans[0].cookie)
+    const res = await fill(failStartBatch(DB), gameId, humans[0].cookie)
     expect(res.status).toBe(500)
     expect(await seatList(gameId)).toEqual(seatsBefore)
     expect(await status(gameId)).toBe('waiting')
@@ -134,7 +135,7 @@ describe('a failed start changes nothing', () => {
     const seatsBefore = await seatList(gameId)
     const joiner = await createHuman(DB)
 
-    const res = await join(failFirstBatch(DB), gameId, joiner.cookie)
+    const res = await join(failStartBatch(DB), gameId, joiner.cookie)
     expect(res.status).toBe(500)
     expect(await seatList(gameId)).toEqual(seatsBefore)
     expect(await status(gameId)).toBe('waiting')
@@ -153,7 +154,7 @@ describe('a failed start changes nothing', () => {
     const before = await readState(DB, gameId)
     const seatsBefore = await seatList(gameId)
 
-    const res = await fill(failFirstBatch(DB), gameId, humans[0].cookie)
+    const res = await fill(failStartBatch(DB), gameId, humans[0].cookie)
     expect(res.status).toBe(500)
     expect(await readState(DB, gameId)).toEqual(before)
     expect(await seatList(gameId)).toEqual(seatsBefore)
@@ -309,9 +310,79 @@ describe('test-mode create', () => {
   })
 
   test('a failed start leaves only the admin seated in the waiting game', async () => {
-    const { res, admin, gameId } = await createTestGame(failFirstBatch(DB))
+    const { res, admin, gameId } = await createTestGame(failStartBatch(DB))
     expect(res.status).toBe(500)
     expect(await seatList(gameId)).toEqual([[0, admin.userId]])
     expect(await status(gameId)).toBe('waiting')
+  })
+})
+
+describe('seat changes that race a start or an end', () => {
+  function leave(db, gameId, cookie) {
+    return callHandler(leavePost, db, gameId, { cookie })
+  }
+
+  test('a leave that loses to a start gets a conflict and the game keeps five seats', async () => {
+    const { gameId, humans } = await waitingGame(3)
+
+    const paused = pauseAfterSeatsRead(DB, LOAD_SEATS_READ)
+    const pendingLeave = leave(paused.DB, gameId, humans[1].cookie)
+    await paused.reached
+    const started = await fill(DB, gameId, humans[0].cookie)
+    expect(started.status).toBe(200)
+    paused.release()
+    const res = await pendingLeave
+
+    expect(res.status).toBe(409)
+    expect((await res.json()).error).toBe(CONFLICT)
+    expect(await status(gameId)).toBe('active')
+    expect(await seatList(gameId)).toHaveLength(5)
+    expect(await handPlayerCount(gameId, 1)).toBe(5)
+  })
+
+  test('a join that loses to End game gets a conflict and is not seated', async () => {
+    const { gameId, humans } = await waitingGame(2)
+    const joiner = await createHuman(DB)
+
+    const paused = pauseAfterSeatsRead(DB)
+    const pendingJoin = join(paused.DB, gameId, joiner.cookie)
+    await paused.reached
+    const ended = await callHandler(endPost, DB, gameId, { cookie: humans[0].cookie })
+    expect(ended.status).toBe(200)
+    paused.release()
+    const res = await pendingJoin
+
+    expect(res.status).toBe(409)
+    expect((await res.json()).error).toBe(CONFLICT)
+    expect(await status(gameId)).toBe('complete')
+    expect(await seatList(gameId)).toHaveLength(2)
+  })
+
+  test('the last two humans leaving at once both succeed and the game ends', async () => {
+    const { gameId, humans } = await waitingGame(2)
+
+    const paused = pauseAfterSeatsRead(DB, LOAD_SEATS_READ)
+    const pendingSecond = leave(paused.DB, gameId, humans[1].cookie)
+    await paused.reached
+    const first = await leave(DB, gameId, humans[0].cookie)
+    paused.release()
+    const second = await pendingSecond
+
+    expect(first.status).toBe(200)
+    expect((await first.json()).ended).toBe(false)
+    expect(second.status).toBe(200)
+    expect((await second.json()).ended).toBe(true)
+    expect(await seatList(gameId)).toEqual([])
+    expect(await status(gameId)).toBe('complete')
+  })
+
+  test('the last human leaving alone still ends the game', async () => {
+    const { gameId, humans } = await waitingGame(1)
+
+    const res = await leave(DB, gameId, humans[0].cookie)
+
+    expect(res.status).toBe(200)
+    expect((await res.json()).ended).toBe(true)
+    expect(await status(gameId)).toBe('complete')
   })
 })

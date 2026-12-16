@@ -266,9 +266,14 @@ export function pauseAfterStateRead(DB) {
   return { DB: wrapped, reached, release }
 }
 
-// Wraps DB so that the first read of a game's seat list (join and fill read it
-// with all()) runs, then waits, like pauseAfterStateRead.
-export function pauseAfterSeatsRead(DB) {
+// join and fill read the seat list with this query.
+export const SEATS_READ = /^\s*SELECT seat, user_id FROM game_players WHERE game_id = \? ORDER BY seat/i
+// loadSeats (used by leave) reads the seats with this query.
+export const LOAD_SEATS_READ = /^\s*SELECT gp\.user_id, gp\.seat, gp\.stand_in/i
+
+// Wraps DB so that the first all() read whose SQL matches `pattern` runs, then
+// waits, like pauseAfterStateRead.
+export function pauseAfterSeatsRead(DB, pattern = SEATS_READ) {
   let signalReached
   let release
   const reached = new Promise(resolve => { signalReached = resolve })
@@ -284,7 +289,7 @@ export function pauseAfterSeatsRead(DB) {
       }
       return sql => {
         const statement = target.prepare(sql)
-        const isSeatsRead = !paused && /^\s*SELECT seat, user_id FROM game_players WHERE game_id = \? ORDER BY seat/i.test(sql)
+        const isSeatsRead = !paused && pattern.test(sql)
         if (!isSeatsRead) return statement
         paused = true
         return {
@@ -337,16 +342,32 @@ export function conflictOnEveryStateRead(DB) {
   })
 }
 
-// Wraps DB so that the first batch gets one more statement at its end, an
-// INSERT that breaks a NOT NULL constraint. D1 then rolls the whole batch back,
-// just as for any real failure. Later batches run unchanged.
-export function failFirstBatch(DB) {
+// Wraps DB so that the first batch that starts a game (the one that inserts
+// into hands) gets one more statement at its end, an INSERT that breaks a NOT
+// NULL constraint. D1 then rolls the whole batch back, just as for any real
+// failure. Every other batch runs unchanged.
+export function failStartBatch(DB) {
+  const handInserts = new WeakSet()
   let failed = false
   return new Proxy(DB, {
     get(target, prop) {
+      if (prop === 'prepare') {
+        return sql => {
+          const statement = target.prepare(sql)
+          if (!/^\s*INSERT INTO hands\b/i.test(sql)) return statement
+          return {
+            bind: (...args) => {
+              const bound = statement.bind(...args)
+              handInserts.add(bound)
+              return bound
+            },
+          }
+        }
+      }
       if (prop === 'batch') {
         return statements => {
-          if (failed) return target.batch(statements)
+          const startsGame = statements.some(st => handInserts.has(st))
+          if (failed || !startsGame) return target.batch(statements)
           failed = true
           const breaksNotNull = target.prepare('INSERT INTO games (name, created_by) VALUES (NULL, 1)')
           return target.batch([...statements, breaksNotNull])

@@ -1,7 +1,7 @@
 import { json, err, requireUser, AuthError } from '../../_helpers.js'
 import { startGame } from '../../_startGame.js'
 import { ConflictError } from '../../_gameWrites.js'
-import { seatsChanged } from '../../_seats.js'
+import { seatsChanged, stillWaitingGuard, isWaiting } from '../../_seats.js'
 
 export async function onRequestPost({ request, env, params }) {
   try {
@@ -40,14 +40,17 @@ export async function onRequestPost({ request, env, params }) {
       return json({ joined: true, started: true })
     }
 
+    // The guard rolls the join back if the game started or ended since it was read.
     try {
       await env.DB.batch([
+        stillWaitingGuard(env.DB, gameId),
         env.DB.prepare(
           "INSERT INTO game_players (game_id, user_id, seat, last_seen_at) VALUES (?, ?, ?, datetime('now'))"
         ).bind(gameId, user.user_id, seat),
         env.DB.prepare("UPDATE games SET updated_at = datetime('now') WHERE id = ?").bind(gameId),
       ])
     } catch (e) {
+      if (!(await isWaiting(env.DB, gameId))) throw new ConflictError()
       if (await seatsChanged(env.DB, gameId, players)) throw new ConflictError()
       throw e
     }

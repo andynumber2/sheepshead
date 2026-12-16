@@ -1,14 +1,16 @@
 import { dealForGame } from './_deal.js'
 import { processBotTurns } from './_botHelpers.js'
 import { loadGameState, commitGame, ConflictError } from './_gameWrites.js'
-import { seatsChanged } from './_seats.js'
+import { seatsChanged, isWaiting } from './_seats.js'
 
 // Starts a game whose five seats are all filled, or resumes one that paused
 // after a hand because a human left. A game with no game_state row gets hand 1
 // at dealer seat 0. A game whose state has phase 'paused' gets the next hand,
 // the next dealer, and the doubled multiplier it paused with.
 // newSeats ([{ userId, seat, isBot, botType }]) are the seats that complete the
-// game. They are inserted in the start batch, so the game is either full and
+// game. isBot and botType must match the user's users.is_bot and users.bot_type:
+// the bots that run during the start read them from here, not from the database.
+// They are inserted in the start batch, so the game is either full and
 // started or unchanged. Throws ConflictError if the seats or the game changed
 // under the request.
 // Returns the state that was stored (bots have already played their turns).
@@ -82,8 +84,7 @@ export async function startGame(DB, gameId, game, newSeats = []) {
     }
   } catch (e) {
     if (e instanceof ConflictError) throw e
-    const current = await DB.prepare('SELECT status FROM games WHERE id = ?').bind(gameId).first()
-    if (!current || current.status !== 'waiting') throw new ConflictError()
+    if (!(await isWaiting(DB, gameId))) throw new ConflictError()
     if (await seatsChanged(DB, gameId, storedSeats)) throw new ConflictError()
     throw e
   }

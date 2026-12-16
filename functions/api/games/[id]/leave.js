@@ -1,5 +1,8 @@
 import { err, requireUser, AuthError, json } from '../../_helpers.js'
-import { loadSeats, isPlayingHuman, reassignAdminStatement, endGameStatement } from '../../_seats.js'
+import {
+  loadSeats, reassignAdminStatement, stillWaitingGuard, isWaiting, endIfNoPlayingHumanStatement,
+} from '../../_seats.js'
+import { ConflictError } from '../../_gameWrites.js'
 
 export async function onRequestPost({ request, env, params }) {
   try {
@@ -19,19 +22,29 @@ export async function onRequestPost({ request, env, params }) {
 
     const seats = await loadSeats(env.DB, gameId)
     const remaining = seats.filter(s => s.user_id !== String(userId))
-    const ended = !remaining.some(isPlayingHuman)
 
-    const statements = [
-      env.DB.prepare('DELETE FROM game_players WHERE game_id = ? AND user_id = ?').bind(gameId, userId),
-      reassignAdminStatement(env.DB, gameId),
-    ]
-    if (ended) statements.push(endGameStatement(env.DB, gameId))
-    await env.DB.batch(statements)
+    // The guard rolls the leave back if the game started or ended since the
+    // read above. Whether the game ends is decided in the batch, not from that read.
+    let results
+    try {
+      results = await env.DB.batch([
+        stillWaitingGuard(env.DB, gameId),
+        env.DB.prepare('DELETE FROM game_players WHERE game_id = ? AND user_id = ?').bind(gameId, userId),
+        reassignAdminStatement(env.DB, gameId),
+        endIfNoPlayingHumanStatement(env.DB, gameId),
+      ])
+    } catch (e) {
+      if (!(await isWaiting(env.DB, gameId))) throw new ConflictError()
+      throw e
+    }
+    const ended = results[3].meta.changes > 0
 
     if (ended) return json({ left: true, ended: true })
     return json({ left: true, ended: false, player_count: remaining.length })
   } catch (e) {
     if (e instanceof AuthError) return err(e.message, 401)
+    if (e instanceof ConflictError) return err(e.message, 409)
+    console.error(e)
     return err(e.message, 500)
   }
 }
