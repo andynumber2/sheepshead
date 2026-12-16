@@ -898,6 +898,10 @@ export function getPlayerView(state, userId) {
     }
   }
 
+  // A potential blitz names cards in a player's hand, so each player sees only their own.
+  // Declared blitzes (view.blitzes) are public.
+  view.potentialBlitzes = (view.potentialBlitzes ?? []).filter(b => b.userId === userId)
+
   // Hide partner identity from bystanders when:
   // 1. The ace hasn't been played yet (partnerRevealed is false), OR
   // 2. The "identify partner" game option is disabled (reveal_partner is false)
