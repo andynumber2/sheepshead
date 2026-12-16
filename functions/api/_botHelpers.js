@@ -73,7 +73,13 @@ export async function finishHand(DB, gameId, state, statements, seatOverrides = 
 // leaving, removing them and pausing (or ending) the game. Pushes writes onto
 // `statements`; returns the state to store. `prevState.log` must already hold
 // the hand's closing lines. `extraLog` lines are appended after it.
-export async function dealNextHand(DB, gameId, prevState, { multiplier, extraLog = [] }, statements, seatOverrides = new Map()) {
+// `dealerSeat` is the next hand's dealer: the next seat unless the same dealer
+// deals again (a misdeal). A pause keeps it as `nextDealerSeat` for the resume.
+export async function dealNextHand(
+  DB, gameId, prevState,
+  { multiplier, extraLog = [], dealerSeat = (prevState.dealerSeat + 1) % 5 },
+  statements, seatOverrides = new Map()
+) {
   const seats = await loadSeats(DB, gameId, seatOverrides)
   const departing = seats.filter(seat => seat.leave_after_hand || seat.stand_in !== null)
 
@@ -96,7 +102,7 @@ export async function dealNextHand(DB, gameId, prevState, { multiplier, extraLog
       statements.push(endGameStatement(DB, gameId))
     }
     const { rewindHistory: _dropped, ...rest } = prevState
-    return { ...rest, phase: 'paused', log: [...prevState.log, ...extraLog] }
+    return { ...rest, phase: 'paused', nextDealerSeat: dealerSeat, log: [...prevState.log, ...extraLog] }
   }
 
   const playerIds = seats.map(seat => seat.user_id)
@@ -105,7 +111,7 @@ export async function dealNextHand(DB, gameId, prevState, { multiplier, extraLog
   const gameRow = await DB.prepare('SELECT settings_json FROM games WHERE id = ?').bind(gameId).first()
   const settings = JSON.parse(gameRow.settings_json)
   const nextState = dealForGame(
-    playerIds, (prevState.dealerSeat + 1) % 5, nextHandNumber, multiplier, settings,
+    playerIds, dealerSeat, nextHandNumber, multiplier, settings,
     { log: [...prevState.log, ...extraLog], lastTrick: prevState.lastTrick }
   )
 

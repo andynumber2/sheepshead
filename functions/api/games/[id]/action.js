@@ -12,6 +12,7 @@ import { loadGameState, actionInsert, commitGame, ConflictError } from '../../_g
 
 const MAX_TRIES = 3
 const CONFLICT_MESSAGE = 'The game changed. Please try again.'
+const NOTHING_TO_REWIND = 'There is nothing to rewind during a misdeal.'
 
 // Requests that must never be replayed against newer state.
 const NEVER_RETRY = new Set(['rewind_play', 'rewind_trick'])
@@ -42,6 +43,12 @@ async function standInSeat(DB, gameId, state, statements, userId, kind, logLine)
   return { state: { ...state, log: [...state.log, logLine] }, gameEnded, overrides }
 }
 
+// True while `handNumber` is the active game's hand and it is stopped on a misdeal.
+function isRedealPending(game, loaded, handNumber) {
+  if (game.status !== 'active' || !loaded) return false
+  return loaded.state.phase === 'misdeal' && loaded.state.handNumber === handNumber
+}
+
 function turnKey(state) {
   return JSON.stringify([
     state.phase,
@@ -62,6 +69,9 @@ export async function onRequestPost({ request, env, params }) {
     let body
     try { body = await request.json() } catch { return err('Invalid JSON.') }
     const { type, payload, act_as: actAsRaw } = body ?? {}
+    if (type === 'redeal' && !Number.isInteger(payload?.hand_number)) {
+      return err('hand_number must be an integer.')
+    }
 
     // What the first attempt saw; retries are judged against it.
     const firstRead = { taken: false, turn: null, handNumber: null }
@@ -93,6 +103,11 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
 
   const game = await DB.prepare('SELECT * FROM games WHERE id = ?').bind(gameId).first()
   if (!game) return err('Game not found.', 404)
+  if (type === 'redeal' && !isRedealPending(game, loaded, payload.hand_number)) {
+    // Someone already dealt again, or the game ended or paused: every press
+    // after the first lands here, including one from a player the first removed.
+    return json({ ok: true })
+  }
   if (game.status !== 'active') return err('Game is not active.')
 
   const settings = JSON.parse(game.settings_json)
@@ -249,9 +264,32 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       // No-op — kept for backward compatibility
       break
 
+    case 'redeal': {
+      const seats = await loadSeats(DB, gameId)
+      const caller = seats.find(seat => seat.user_id === String(user.user_id))
+      if (!caller || !isPlayingHuman(caller)) return err('Only a seated player can do this.', 403)
+      const msLeft = state.misdeal.redealAt - Date.now()
+      if (msLeft > 0) return err(`You can deal again in ${Math.ceil(msLeft / 1000)} seconds.`)
+
+      // The same dealer deals again at the same stakes. No hand_actions row:
+      // replay does not know a redeal type, and the hand has nothing to replay.
+      statements.push(
+        DB.prepare("UPDATE hands SET variant = 'misdeal', completed_at = datetime('now') WHERE game_id = ? AND hand_number = ?")
+          .bind(gameId, state.handNumber),
+      )
+      const closed = { ...state, log: [...state.log, `--- Hand ${state.handNumber} complete ---`] }
+      state = await dealNextHand(
+        DB, gameId, closed,
+        { multiplier: state.doublerMultiplier, dealerSeat: state.dealerSeat },
+        statements
+      )
+      break
+    }
+
     case 'rewind_play': {
       if (!settings.is_test_mode) return err('rewind_play is only allowed in test mode games.', 403)
       if (!user.is_admin)         return err('Only admins can use rewind_play.', 403)
+      if (state.phase === 'misdeal') return err(NOTHING_TO_REWIND)
 
       const { results: rows } = await DB.prepare(
         'SELECT id, type, user_id, payload_json FROM hand_actions WHERE game_id = ? AND hand_number = ? ORDER BY seq ASC'
@@ -269,6 +307,7 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
     case 'rewind_trick': {
       if (!settings.is_test_mode) return err('rewind_trick is only allowed in test mode games.', 403)
       if (!user.is_admin)         return err('Only admins can use rewind_trick.', 403)
+      if (state.phase === 'misdeal') return err(NOTHING_TO_REWIND)
 
       const { results: rows } = await DB.prepare(
         'SELECT id, type, user_id, payload_json FROM hand_actions WHERE game_id = ? AND hand_number = ? ORDER BY seq ASC'
