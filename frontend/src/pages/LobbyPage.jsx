@@ -10,7 +10,7 @@ export default function LobbyPage({ user, onNavigate, onLogout }) {
   const [loading, setLoading]   = useState(true)
   const [showCreate, setShowCreate] = useState(false)
   const [gameName, setGameName] = useState(`${user.username}'s game`)
-  const [gameOptions, setGameOptions] = useState({ no_pick_variant: 'doublers', reveal_partner: false, double_on_bump: true, johnny_blitz: false })
+  const [gameOptions, setGameOptions] = useState({ no_pick_variant: 'doublers', reveal_partner: false, double_on_bump: true, johnny_blitz: false, misdeal: true, brent_rule: true })
   const [showOptions, setShowOptions] = useState(false)
   const [testMode, setTestMode] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -77,6 +77,8 @@ export default function LobbyPage({ user, onNavigate, onLogout }) {
           reveal_partner:  gameOptions.reveal_partner,
           double_on_bump:  gameOptions.double_on_bump,
           johnny_blitz:    gameOptions.johnny_blitz,
+          misdeal:         gameOptions.misdeal,
+          brent_rule:      gameOptions.brent_rule,
         }
       )
       onNavigate(`/game/${game.id}`)

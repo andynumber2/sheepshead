@@ -30,16 +30,16 @@
 .recap-meta-cell.picker .v { color: #d97706; }
 .recap-meta-cell.partner .v { color: #15803d; }
 
-.recap-blind {
+.recap-blind, .recap-misdeal-hand {
   background: #161b22; border-radius: 8px; padding: 14px 16px;
   margin-bottom: 16px; display: flex; align-items: center; gap: 24px;
 }
-.recap-blind .group { display: flex; flex-direction: column; gap: 8px; }
+.recap-blind .group, .recap-misdeal-hand .group { display: flex; flex-direction: column; gap: 8px; }
 .recap-blind .group.right { margin-left: auto; align-items: flex-end; }
-.recap-blind .label {
+.recap-blind .label, .recap-misdeal-hand .label {
   color: #8b949e; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
 }
-.recap-blind .cards { display: flex; gap: 8px; }
+.recap-blind .cards, .recap-misdeal-hand .cards { display: flex; gap: 8px; }
 .recap-card-static {
   width: 48px; height: 66px; border-radius: 5px; background: #fff;
   color: #111; font-size: 16px; font-weight: 700;

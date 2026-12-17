@@ -1,6 +1,7 @@
 import { json, err, requireUser, AuthError } from '../_helpers.js'
 import { startGame } from '../_startGame.js'
 import { sweepStaleGames } from '../_seats.js'
+import { readSettings } from '../../../shared/gameSettings.js'
 
 export async function onRequest({ request, env }) {
   try {
@@ -35,8 +36,7 @@ async function listGames({ request, env }) {
   `).bind(user.user_id).all()
 
   return json(results.map(g => {
-    const rawSettings = JSON.parse(g.settings_json)
-    const settings = { ...rawSettings, johnny_blitz: !!rawSettings.johnny_blitz }
+    const settings = readSettings(JSON.parse(g.settings_json))
     return {
       id:                   g.id,
       name:                 g.name,
@@ -89,6 +89,8 @@ async function createGame({ request, env }) {
   const revealPartner   = typeof bodySettings.reveal_partner === 'boolean' ? bodySettings.reveal_partner : false
   const doubleOnBump    = typeof bodySettings.double_on_bump  === 'boolean' ? bodySettings.double_on_bump  : true
   const johnnyBlitz     = typeof bodySettings.johnny_blitz    === 'boolean' ? bodySettings.johnny_blitz    : false
+  const misdeal         = typeof bodySettings.misdeal         === 'boolean' ? bodySettings.misdeal         : true
+  const brentRule       = typeof bodySettings.brent_rule      === 'boolean' ? bodySettings.brent_rule      : true
   const testMode        = !!(bodySettings.is_test_mode && user.is_admin)
 
   if (testMode) {
@@ -98,7 +100,7 @@ async function createGame({ request, env }) {
     if (existingTest) return err('A test mode game is already active. Only one test game can exist at a time.', 409)
   }
 
-  const settings = { no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: testMode, reveal_partner: revealPartner, double_on_bump: doubleOnBump, johnny_blitz: johnnyBlitz }
+  const settings = { no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: testMode, reveal_partner: revealPartner, double_on_bump: doubleOnBump, johnny_blitz: johnnyBlitz, misdeal, brent_rule: brentRule }
 
   const result = await env.DB.prepare(
     'INSERT INTO games (name, settings_json, created_by, admin_user_id) VALUES (?, ?, ?, ?)'
@@ -118,15 +120,12 @@ async function createGame({ request, env }) {
     ).all()
     if (bots.length < 4) return err('Not enough test bot accounts found. Run migrations to seed test bots.', 500)
 
-    const botStmts = bots.map((bot, i) =>
-      env.DB.prepare('INSERT INTO game_players (game_id, user_id, seat) VALUES (?, ?, ?)')
-        .bind(gameId, bot.id, i + 1)
-    )
-    await env.DB.batch(botStmts)
+    const botSeats = bots.map((bot, i) => ({ userId: bot.id, seat: i + 1, isBot: true, botType: 'test' }))
 
-    // All 5 seats filled: start the game immediately
+    // startGame seats the bots in the same write that starts the game, so a
+    // failed start leaves the admin alone in the waiting game.
     const newGame = await env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(gameId).first()
-    await startGame(env.DB, gameId, newGame)
+    await startGame(env.DB, gameId, newGame, botSeats)
 
     return json({ id: gameId, name, settings, started: true }, 201)
   }

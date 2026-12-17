@@ -16,6 +16,7 @@ export function variantLabel(v) {
   if (v === 'normal') return 'Normal'
   if (v === 'leaster') return 'Leaster'
   if (v === 'schwanzer') return 'Schwanzer'
+  if (v === 'misdeal') return 'Misdeal'
   return v
 }
 

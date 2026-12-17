@@ -8,7 +8,7 @@ function fmt(id) { return id.replace(/([AKQJ]|10)([CDHS])/, '$1$2') }
  * `dealt` = array of card ids the player held at deal.
  * `playedCardIds` = Set of card ids that have been played (dimmed).
  * `nowCardId` = the card this player just played (if active).
- * `roles` = {isPicker, isPartner, isActive}
+ * `roles` = {isPicker, isPartner, isDefender, isActive}; no role label when none is set
  */
 export default function ReplaySeat({ player, dealt, playedCardIds, nowCardId, roles = {} }) {
   const cls = [
@@ -18,12 +18,15 @@ export default function ReplaySeat({ player, dealt, playedCardIds, nowCardId, ro
     roles.isActive && 'is-active',
   ].filter(Boolean).join(' ')
 
-  const roleLabel = roles.isPicker ? 'picker' : roles.isPartner ? 'partner' : 'defender'
+  let roleLabel = null
+  if (roles.isPicker) roleLabel = 'picker'
+  else if (roles.isPartner) roleLabel = 'partner'
+  else if (roles.isDefender) roleLabel = 'defender'
 
   return (
     <div className={cls}>
       <div className="seat-name">
-        {player.username} <span className="role">{roleLabel}</span>
+        {player.username} {roleLabel && <span className="role">{roleLabel}</span>}
       </div>
       <div className="hand">
         {dealt.map(id => {

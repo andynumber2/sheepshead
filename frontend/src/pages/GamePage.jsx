@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { getLegalCards } from '@shared/gameEngine.js'
 import { computeBotSuggestion } from '@shared/botSuggestion.js'
+import { readSettings } from '@shared/gameSettings.js'
 import { api } from '../lib/api.js'
 import { useGameState } from '../hooks/useGameState.js'
 import PlayerSeat from '../components/PlayerSeat.jsx'
@@ -11,6 +12,7 @@ import GameControls from '../components/GameControls.jsx'
 import ScoreBoard from '../components/ScoreBoard.jsx'
 import GameOptionsPanel from '../components/GameOptionsPanel.jsx'
 import SettingsSummary from '../components/SettingsSummary.jsx'
+import MisdealPanel from '../components/MisdealPanel.jsx'
 import { resolveLogNames } from '../lib/logNames.js'
 
 const SUIT_SYMBOLS = { C: '♣', D: '♦', H: '♥', S: '♠' }
@@ -58,11 +60,11 @@ export default function GamePage({ gameId, user, onNavigate }) {
   const [error, setError]                   = useState(null)
   const { game: gameData, error: hookError, refresh } = useGameState(gameId, api.games.get)
   const [actionLoading, setActionLoading]   = useState(false)
+  const [redealError, setRedealError]       = useState(null)   // { handNumber, message } of a failed redeal
   const [leaving, setLeaving]               = useState(false)
-  const [currentVariant, setCurrentVariant] = useState(null)
-  const [revealPartner, setRevealPartner]   = useState(null)
-  const [dobEnabled, setDobEnabled]         = useState(null)
-  const [johnnyEnabled, setJohnnyEnabled]   = useState(null)
+  // Game settings as this page knows them: seeded once from the game, then
+  // replaced by each settings PATCH response. Null until the game loads.
+  const [localSettings, setLocalSettings]   = useState(null)
   const [showOptions, setShowOptions]       = useState(false)
   const [showBotSuggestion, setShowBotSuggestion] = useState(() => {
     try {
@@ -93,13 +95,10 @@ export default function GamePage({ gameId, user, onNavigate }) {
 
   const myUserId = String(user.id)
 
-  // ── Seed variant/reveal/DOB defaults once from game settings ────────────────
+  // ── Seed game settings once from the game ───────────────────────────────────
   useEffect(() => {
     if (!gameData) return
-    setCurrentVariant(prev => prev ?? gameData.settings?.no_pick_variant)
-    setRevealPartner(prev => prev ?? gameData.settings?.reveal_partner)
-    setDobEnabled(prev => prev ?? gameData.settings?.double_on_bump)
-    setJohnnyEnabled(prev => prev ?? gameData.settings?.johnny_blitz)
+    setLocalSettings(prev => prev ?? readSettings(gameData.settings))
   }, [gameData])
 
   // ── Mirror hook errors into local error state ────────────────────────────────
@@ -262,12 +261,28 @@ export default function GamePage({ gameId, user, onNavigate }) {
     }
   }
 
+  // A conflict or a too-early rejection means the table moved on or the wait
+  // is not over; the refresh shows the truth, so those need no message. Any
+  // other failure shows the server's message in the misdeal panel, tied to the
+  // hand so a new hand never shows it.
+  async function handleRedeal(handNumber) {
+    setActionLoading(true)
+    setRedealError(null)
+    try {
+      await api.games.action(gameId, 'redeal', { hand_number: handNumber }, null)
+    } catch (err) {
+      const tooEarly = err.message?.startsWith('You can deal again in')
+      if (err.status !== 409 && !tooEarly) setRedealError({ handNumber, message: err.message })
+    }
+    try {
+      await refresh()
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
   function handleSettingsUpdate(result) {
-    const s = result.settings ?? {}
-    if (s.no_pick_variant !== undefined) setCurrentVariant(s.no_pick_variant)
-    if (s.reveal_partner  !== undefined) setRevealPartner(s.reveal_partner)
-    if (s.double_on_bump  !== undefined) setDobEnabled(s.double_on_bump)
-    if (s.johnny_blitz    !== undefined) setJohnnyEnabled(s.johnny_blitz)
+    setLocalSettings(prev => readSettings({ ...prev, ...result.settings }))
   }
 
   async function handleFillWithBots() {
@@ -376,16 +391,10 @@ export default function GamePage({ gameId, user, onNavigate }) {
     admin_user_id: adminUserId,
     settings: {
       is_test_mode:    isTestMode,
-      no_pick_variant: noPickVariant,
     } = {},
   } = gameData
 
-  const currentSettings = {
-    no_pick_variant: currentVariant ?? noPickVariant,
-    reveal_partner:  revealPartner  ?? gameData.settings?.reveal_partner  ?? false,
-    double_on_bump:  dobEnabled     ?? gameData.settings?.double_on_bump  ?? true,
-    johnny_blitz:    johnnyEnabled  ?? gameData.settings?.johnny_blitz    ?? false,
-  }
+  const currentSettings = localSettings ?? readSettings(gameData.settings)
 
   // ── Game ended ──────────────────────────────────────────────────────────────
   if (status === 'complete') {
@@ -605,9 +614,30 @@ export default function GamePage({ gameId, user, onNavigate }) {
 
   const suggestedActionForPanel = botSuggestion?.actionLabel ?? null
 
-  return (
-    <div className="game-table">
+  // During a misdeal one panel takes the place of the seats, trick area, and
+  // action panel. Only a seated human whose seat no bot is playing may redeal.
+  const isMisdeal = state.phase === 'misdeal'
+  const canRedeal = !!myPlayer && !myPlayer.stand_in
+  let tableClass = 'game-table'
+  if (isMisdeal) tableClass += ' game-table-misdeal'
+  let redealMessage = null
+  if (redealError?.handNumber === state.handNumber) redealMessage = redealError.message
 
+  return (
+    <div className={tableClass}>
+
+      {isMisdeal && (
+        <MisdealPanel
+          state={state}
+          players={players}
+          canRedeal={canRedeal}
+          onRedeal={() => handleRedeal(state.handNumber)}
+          busy={actionLoading}
+          error={redealMessage}
+        />
+      )}
+
+      {!isMisdeal && <>
       {/* ── 5 seats ── */}
       <div className="seat-top-left">
         <PlayerSeat player={seats.topLeft}  {...seatProps(seats.topLeft)} />
@@ -628,6 +658,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
         seats={seats}
         blind={state.phase === 'picking' ? (state.blind ?? []) : []}
       />
+      </>}
 
       {/* ── Right panel: last trick + game options + leave game ── */}
       <div className="last-trick-area">
@@ -697,7 +728,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
       </div>
 
       {/* ── Your seat + hand (cards inside the seat box, playable on your turn) ── */}
-      <div className="seat-bottom" style={{ textAlign: 'center' }}>
+      {!isMisdeal && <div className="seat-bottom" style={{ textAlign: 'center' }}>
         <PlayerSeat
           player={seats.bottom}
           {...seatProps(seats.bottom)}
@@ -709,10 +740,10 @@ export default function GamePage({ gameId, user, onNavigate }) {
             ? (card) => { if (legalIds.includes(card.id)) handleAction('play_card', { cardId: card.id }, isActingForBot ? turnUserId : null) }
             : undefined}
         />
-      </div>
+      </div>}
 
       {/* ── Action panel (hidden on your real playing turn — cards in seat instead) ── */}
-      {!viewerIsStandIn && !(isMyPlayingTurn && !isActingForBot) && (
+      {!isMisdeal && !viewerIsStandIn && !(isMyPlayingTurn && !isActingForBot) && (
         <div className={`action-panel${isPickerOverlay ? ' action-panel-bury-overlay' : ''}`}>
           <ActionPanel
             state={state}

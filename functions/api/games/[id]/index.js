@@ -1,5 +1,6 @@
 import { json, err, requireUser, getDayScoreRange, getScoreTimezone, AuthError } from '../../_helpers.js'
 import { getPlayerView } from '../../../../shared/gameEngine.js'
+import { readSettings } from '../../../../shared/gameSettings.js'
 import { touchPresenceStatement, replaceableFromRows, sweepStaleGames } from '../../_seats.js'
 
 export async function onRequestGet({ request, env, params }) {
@@ -18,15 +19,7 @@ export async function onRequestGet({ request, env, params }) {
       game.status = 'complete'
     }
 
-    const rawSettings = JSON.parse(game.settings_json)
-    // Normalize booleans: json_set may store 1/0 (SQLite integers) instead of true/false
-    const settings = {
-      ...rawSettings,
-      is_test_mode:   !!rawSettings.is_test_mode,
-      reveal_partner: !!rawSettings.reveal_partner,
-      double_on_bump: !!rawSettings.double_on_bump,
-      johnny_blitz:   !!rawSettings.johnny_blitz,
-    }
+    const settings = readSettings(JSON.parse(game.settings_json))
 
     // A finished game lists everyone who played it, including people who left.
     const playerSet = game.status === 'complete'
@@ -113,6 +106,12 @@ export async function onRequestGet({ request, env, params }) {
         const userId = String(user.user_id)
         const isTestModeAdmin = settings.is_test_mode && user.is_admin
         stateView = isTestModeAdmin ? state : getPlayerView(state, userId)
+        // Clients get a countdown, not the server clock time.
+        if (stateView.misdeal) {
+          const { redealAt, ...misdeal } = stateView.misdeal
+          const secondsLeft = Math.max(0, Math.ceil((redealAt - Date.now()) / 1000))
+          stateView = { ...stateView, misdeal: { ...misdeal, secondsLeft } }
+        }
       }
     }
 

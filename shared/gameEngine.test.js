@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { pickThreshold, PICK_THRESHOLD_BASE, PICK_THRESHOLD_DISCOUNT, decidePick, decideBury, decideCall, decidePlay } from './botStrategy.js'
 import {
   isTrump, trumpRank, suitRank, effectiveSuit, cardPoints,
@@ -8,7 +8,7 @@ import {
   callAceUnder, crack, recrack,
   playCard, computeScores, resolveLeaster,
   setupLeaster, awardLeasterBlind, getPlayerView,
-  getLegalCards, beats, playerMarker,
+  getLegalCards, beats, playerMarker, findMisdeal,
 } from './gameEngine.js'
 import {
   countTrumpPlayed, trumpRemainingElsewhere,
@@ -20,6 +20,7 @@ import {
   pickBySchmearPriority,
   resolveView,
 } from './botInference.js'
+import { rigDeals, MISDEAL_DEAL, PLAIN_DEAL } from '../tests/functions/riggedDeals.js'
 
 const c = (rank, suit) => ({ id: `${rank}${suit}`, rank, suit })
 
@@ -1332,6 +1333,105 @@ describe('computeScores', () => {
       expect(computeScores(baseState(tricks)))
         .toEqual({ p1: -4, p2: -2, p3: 2, p4: 2, p5: 2 })
     })
+
+    describe('Brent rule option', () => {
+      const sum = (scores) => Object.values(scores).reduce((a, b) => a + b, 0)
+      const BRENT_LINE = 'Brent rule: only the picker pays.'
+      const oneTrickTaken = () => {
+        const tricks = trickless()
+        tricks[0] = makeTrick('p2', [])
+        return tricks
+      }
+
+      it('off: the partner pays a normal losing share at x3', () => {
+        const scores = computeScores(baseState(trickless(), { brent_rule: false }))
+        expect(scores).toEqual({ p1: -6, p2: -3, p3: 3, p4: 3, p5: 3 })
+        expect(sum(scores)).toBe(0)
+      })
+
+      it('off: a x2 blitz doubles the normal losing shares', () => {
+        const scores = computeScores(baseState(trickless(), {
+          brent_rule: false,
+          blitzes: [{ userId: 'p1', type: 'black' }],
+        }))
+        expect(scores).toEqual({ p1: -12, p2: -6, p3: 6, p4: 6, p5: 6 })
+        expect(sum(scores)).toBe(0)
+      })
+
+      it('on: only the picker pays', () => {
+        const scores = computeScores(baseState(trickless(), { brent_rule: true }))
+        expect(scores).toEqual({ p1: -9, p2: 0, p3: 3, p4: 3, p5: 3 })
+        expect(sum(scores)).toBe(0)
+      })
+
+      it('missing setting counts as on', () => {
+        const state = baseState(trickless())
+        expect('brent_rule' in state).toBe(false)
+        const scores = computeScores(state)
+        expect(scores).toEqual({ p1: -9, p2: 0, p3: 3, p4: 3, p5: 3 })
+        expect(sum(scores)).toBe(0)
+      })
+
+      it('going alone with no tricks scores the same on and off', () => {
+        const alone = { goingAlone: true, partner: null }
+        const on = computeScores(baseState(trickless(), { ...alone, brent_rule: true }))
+        const off = computeScores(baseState(trickless(), { ...alone, brent_rule: false }))
+        expect(on).toEqual({ p1: -12, p2: 3, p3: 3, p4: 3, p5: 3 })
+        expect(off).toEqual(on)
+        expect(sum(on)).toBe(0)
+      })
+
+      it('a losing team that took one trick scores the same on and off', () => {
+        const on = computeScores(baseState(oneTrickTaken(), { brent_rule: true }))
+        const off = computeScores(baseState(oneTrickTaken(), { brent_rule: false }))
+        expect(on).toEqual({ p1: -4, p2: -2, p3: 2, p4: 2, p5: 2 })
+        expect(off).toEqual(on)
+        expect(sum(on)).toBe(0)
+      })
+
+      it('logs the Brent line when the Brent scoring was used', () => {
+        const state = baseState(trickless(), { brent_rule: true })
+        computeScores(state)
+        expect(state.log).toContain(BRENT_LINE)
+      })
+
+      it('logs the Brent line when the setting is missing and Brent scoring was used', () => {
+        const state = baseState(trickless())
+        computeScores(state)
+        expect(state.log).toContain(BRENT_LINE)
+      })
+
+      it('does not log the Brent line when the option is off', () => {
+        const state = baseState(trickless(), { brent_rule: false })
+        computeScores(state)
+        expect(state.log).not.toContain(BRENT_LINE)
+      })
+
+      it('does not log the Brent line when the picker went alone', () => {
+        const state = baseState(trickless(), { goingAlone: true, partner: null, brent_rule: true })
+        computeScores(state)
+        expect(state.log).not.toContain(BRENT_LINE)
+      })
+
+      it('does not log the Brent line when the picker team took a trick', () => {
+        const state = baseState(oneTrickTaken(), { brent_rule: true })
+        computeScores(state)
+        expect(state.log).not.toContain(BRENT_LINE)
+      })
+
+      it('does not log the Brent line in a leaster', () => {
+        const state = {
+          isLeaster: true,
+          brent_rule: true,
+          log: [],
+          hands: { p1: [], p2: [], p3: [], p4: [], p5: [] },
+          tricks: trickless(),
+        }
+        resolveLeaster(state)
+        expect(state.log.length).toBeGreaterThan(0)
+        expect(state.log).not.toContain(BRENT_LINE)
+      })
+    })
   })
 })
 
@@ -1618,6 +1718,61 @@ describe('getPlayerView', () => {
     expect(view.hands.p1.every(card => card.hidden !== true)).toBe(true)
     expect(view.hands.p2.every(card => card.hidden === true)).toBe(true)
     expect(view.hands.p3.every(card => card.hidden === true)).toBe(true)
+  })
+
+  describe('leaster blind', () => {
+    const blindIds = ['QS', 'JH']
+    function makeLeasterState() {
+      return {
+        ...makeViewState(),
+        picker: null,
+        partner: null,
+        isLeaster: true,
+        buried: [],
+        leasterBlind: [c('Q','S'), c('J','H')],
+      }
+    }
+
+    it('is hidden from every player while the leaster is in progress', () => {
+      for (const uid of ['p1', 'p2', 'p3', 'p4', 'p5']) {
+        const view = getPlayerView(makeLeasterState(), uid)
+        expect(view.leasterBlind).toEqual([
+          { id: 'HIDDEN', hidden: true },
+          { id: 'HIDDEN', hidden: true },
+        ])
+        const json = JSON.stringify(view)
+        for (const id of blindIds) expect(json).not.toContain(`"${id}"`)
+      }
+    })
+
+    it('copes with a state that has no leasterBlind', () => {
+      const view = getPlayerView(makeViewState(), 'p1')
+      expect(view.leasterBlind).toBeUndefined()
+    })
+
+    it('still gives the last trick winner the blind points after the last trick', () => {
+      const trick = (winner) => ({
+        leader: 'p1',
+        winner,
+        plays: ['p1', 'p2', 'p3', 'p4', 'p5'].map(userId => ({ userId, card: c('7','C') })),
+      })
+      const state = {
+        ...makeLeasterState(),
+        tricks: [trick('p1'), trick('p1'), trick('p1'), trick('p1'), trick('p1'), trick('p3')],
+      }
+      const awarded = awardLeasterBlind(state)
+      const view = getPlayerView(awarded, 'p4')
+      const blindPlays = view.tricks[5].plays.slice(5)
+      expect(blindPlays.map(p => p.card.id)).toEqual(blindIds)
+      expect(blindPlays.every(p => p.userId === 'p3')).toBe(true)
+
+      // Every trick card is a 0-point 7, so p3's total is the blind: Q (3) + J (2).
+      const pointsWon = awarded.tricks
+        .filter(t => t.winner === 'p3')
+        .flatMap(t => t.plays)
+        .reduce((sum, p) => sum + cardPoints(p.card), 0)
+      expect(pointsWon).toBe(5)
+    })
   })
 
   it('picker can see buried cards; opponents see hidden placeholders', () => {
@@ -3660,5 +3815,93 @@ describe('getLegalCards', () => {
     state.hands.p5 = [c('8','S')]
     expect(getLegalCards(state, 'p5').map(x => x.id)).toEqual(['8S'])
     expect(() => playCard(state, 'p5', 'UNDER_CARD')).toThrow('Under card can only be played')
+  })
+})
+
+describe('misdeal', () => {
+  const ids = ['p1', 'p2', 'p3', 'p4', 'p5']
+  const card = id => ({ id, rank: id.slice(0, -1), suit: id.slice(-1) })
+  const handOf = cardIds => cardIds.map(card)
+  const misdealHand = ['7C', '8C', '9C', '7S', '8H', '9H']
+
+  let spy = null
+  afterEach(() => {
+    if (spy) spy.mockRestore()
+    spy = null
+  })
+
+  function handsWith(p3Hand) {
+    return {
+      p1: handOf(['QC', 'QS', 'QH', 'QD', 'JC', 'JS']),
+      p2: handOf(['JH', 'JD', 'AD', '10D', 'KD', '9D']),
+      p3: handOf(p3Hand),
+      p4: handOf(['AC', '10C', 'KC', 'AS', '10S', 'KS']),
+      p5: handOf(['AH', '10H', 'KH', '9S', '7H', '8D']),
+    }
+  }
+
+  it('finds a player whose six cards are all 7s, 8s, and 9s of fail suits', () => {
+    expect(findMisdeal(ids, handsWith(misdealHand))).toBe('p3')
+  })
+
+  it.each(['10C', '7D', 'KH', 'JC', 'AS'])('is not a misdeal when the hand holds %s', swapIn => {
+    const hand = [...misdealHand.slice(0, 5), swapIn]
+    expect(findMisdeal(ids, handsWith(hand))).toBeNull()
+  })
+
+  it('deals into the misdeal phase when the option is on and a hand qualifies', () => {
+    spy = rigDeals(MISDEAL_DEAL)
+    const state = dealHand(ids, 0, 1, 1, { misdeal: true })
+    expect(state.phase).toBe('misdeal')
+    expect(state.misdeal).toEqual({ userId: 'p2' })
+    expect(state.hands.p2.map(c => c.id)).toEqual(MISDEAL_DEAL.hands[1])
+    expect(state.blind.map(c => c.id)).toEqual(MISDEAL_DEAL.blind)
+  })
+
+  it('deals into picking when the option is off, even for a misdealt hand', () => {
+    spy = rigDeals(MISDEAL_DEAL)
+    const state = dealHand(ids, 0, 1, 1)
+    expect(state.phase).toBe('picking')
+    expect(state.misdeal).toBeNull()
+  })
+
+  it('deals into picking when the option is on and no hand qualifies', () => {
+    spy = rigDeals(PLAIN_DEAL)
+    const state = dealHand(ids, 0, 1, 1, { misdeal: true })
+    expect(state.phase).toBe('picking')
+    expect(state.misdeal).toBeNull()
+  })
+
+  it('rejects picking, passing, and playing during a misdeal', () => {
+    spy = rigDeals(MISDEAL_DEAL)
+    const state = dealHand(ids, 0, 1, 1, { misdeal: true })
+    const first = state.pickOrder[0]
+    expect(() => pick(state, first)).toThrow(/phase/)
+    expect(() => pass(state, first)).toThrow(/phase/)
+    expect(() => playCard(state, first, state.hands[first][0].id)).toThrow(/phase/)
+  })
+
+  it('shows every hand and the blind to each player and to a spectator', () => {
+    spy = rigDeals(MISDEAL_DEAL)
+    const state = dealHand(ids, 0, 1, 1, { misdeal: true })
+    for (const viewer of [...ids, 'spectator']) {
+      const view = getPlayerView(state, viewer)
+      const shown = Object.values(view.hands).flat()
+      expect(shown).toHaveLength(30)
+      expect(shown.every(c => !c.hidden)).toBe(true)
+      expect(view.hands).toEqual(state.hands)
+      expect(view.blind.map(c => c.id)).toEqual(MISDEAL_DEAL.blind)
+    }
+  })
+
+  it('still hides other hands and the blind during picking', () => {
+    spy = rigDeals(PLAIN_DEAL)
+    const state = dealHand(ids, 0, 1, 1, { misdeal: true })
+    const view = getPlayerView(state, 'p1')
+    expect(view.hands.p1).toEqual(state.hands.p1)
+    for (const other of ['p2', 'p3', 'p4', 'p5']) {
+      expect(view.hands[other].every(c => c.hidden)).toBe(true)
+    }
+    expect(view.blind.every(c => c.hidden)).toBe(true)
   })
 })

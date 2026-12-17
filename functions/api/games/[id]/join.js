@@ -1,5 +1,7 @@
 import { json, err, requireUser, AuthError } from '../../_helpers.js'
 import { startGame } from '../../_startGame.js'
+import { ConflictError } from '../../_gameWrites.js'
+import { seatsChanged, stillWaitingGuard, isWaiting } from '../../_seats.js'
 
 export async function onRequestPost({ request, env, params }) {
   try {
@@ -30,22 +32,34 @@ export async function onRequestPost({ request, env, params }) {
     let seat = 0
     while (takenSeats.has(seat)) seat++
 
-    await env.DB.prepare(
-      "INSERT INTO game_players (game_id, user_id, seat, last_seen_at) VALUES (?, ?, ?, datetime('now'))"
-    ).bind(gameId, user.user_id, seat).run()
-
     const newCount = players.length + 1
 
-    await env.DB.prepare("UPDATE games SET updated_at = datetime('now') WHERE id = ?").bind(gameId).run()
-
+    // The last seat is inserted by startGame in the same write that starts the game.
     if (newCount === 5) {
-      await startGame(env.DB, gameId, game)
+      await startGame(env.DB, gameId, game, [{ userId: user.user_id, seat, isBot: false, botType: null }])
       return json({ joined: true, started: true })
+    }
+
+    // The guard rolls the join back if the game started or ended since it was read.
+    try {
+      await env.DB.batch([
+        stillWaitingGuard(env.DB, gameId),
+        env.DB.prepare(
+          "INSERT INTO game_players (game_id, user_id, seat, last_seen_at) VALUES (?, ?, ?, datetime('now'))"
+        ).bind(gameId, user.user_id, seat),
+        env.DB.prepare("UPDATE games SET updated_at = datetime('now') WHERE id = ?").bind(gameId),
+      ])
+    } catch (e) {
+      if (!(await isWaiting(env.DB, gameId))) throw new ConflictError()
+      if (await seatsChanged(env.DB, gameId, players)) throw new ConflictError()
+      throw e
     }
 
     return json({ joined: true, started: false, player_count: newCount })
   } catch (e) {
     if (e instanceof AuthError) return err(e.message, 401)
+    if (e instanceof ConflictError) return err(e.message, 409)
+    console.error(e)
     return err(e.message, 500)
   }
 }

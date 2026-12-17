@@ -1,5 +1,6 @@
 import { json, err, requireUser, AuthError } from '../../_helpers.js'
 import { startGame } from '../../_startGame.js'
+import { ConflictError } from '../../_gameWrites.js'
 import { getAvailablePlayBots } from '../../_botHelpers.js'
 
 export async function onRequestPost({ request, env, params }) {
@@ -25,24 +26,22 @@ export async function onRequestPost({ request, env, params }) {
 
     const bots = await getAvailablePlayBots(env.DB, emptyCount)
     const takenSeats = new Set(currentPlayers.map(p => p.seat))
-    const insertStmts = []
+    const newSeats = []
     let seatCursor = 0
     for (const bot of bots) {
       while (takenSeats.has(seatCursor)) seatCursor++
-      insertStmts.push(
-        env.DB.prepare('INSERT INTO game_players (game_id, user_id, seat) VALUES (?, ?, ?)')
-          .bind(gameId, bot.id, seatCursor)
-      )
+      newSeats.push({ userId: bot.id, seat: seatCursor, isBot: true, botType: 'play' })
       takenSeats.add(seatCursor)
       seatCursor++
     }
-    await env.DB.batch(insertStmts)
 
-    await startGame(env.DB, gameId, game)
+    // startGame inserts the bots in the same write that starts the game.
+    await startGame(env.DB, gameId, game, newSeats)
 
     return json({ ok: true, started: true })
   } catch (e) {
     if (e instanceof AuthError) return err(e.message, 401)
+    if (e instanceof ConflictError) return err(e.message, 409)
     console.error(e)
     return err(e.message, 500)
   }

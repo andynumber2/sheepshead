@@ -98,7 +98,22 @@ export function detectBlitzes(playerIds, hands, { johnnyBlitz = false } = {}) {
 // playerIds: array of 5 user IDs in seat order [seat0, seat1, seat2, seat3, seat4]
 // dealerSeat: 0-4
 // doublerMultiplier: current multiplier (passed in, not modified here)
-export function dealHand(playerIds, dealerSeat, handNumber, doublerMultiplier, { johnnyBlitz = false } = {}) {
+// A misdeal is a dealt hand of only 7s, 8s, and 9s of fail suits: no face, no
+// ace, no trump. Only nine such cards exist, so at most one player can hold
+// six. Returns that player's id, or null. The blind does not count.
+const MISDEAL_RANKS = ['7', '8', '9']
+const FAIL_SUITS = ['C', 'S', 'H']
+
+export function findMisdeal(playerIds, hands) {
+  const misdealt = playerIds.find(pid =>
+    hands[pid].every(card => MISDEAL_RANKS.includes(card.rank) && FAIL_SUITS.includes(card.suit))
+  )
+  return misdealt ?? null
+}
+
+// With the misdeal option on, a misdealt hand starts in the 'misdeal' phase:
+// nobody may act, and every card is shown until the hand is dealt again.
+export function dealHand(playerIds, dealerSeat, handNumber, doublerMultiplier, { johnnyBlitz = false, misdeal = false } = {}) {
   const deck = shuffle(createDeck())
   const hands = {}
   const blind = deck.slice(0, 2)
@@ -116,8 +131,17 @@ export function dealHand(playerIds, dealerSeat, handNumber, doublerMultiplier, {
 
   const potentialBlitzes = detectBlitzes(playerIds, hands, { johnnyBlitz })
 
+  let phase = 'picking'
+  let misdealInfo = null
+  const misdealtId = misdeal ? findMisdeal(playerIds, hands) : null
+  if (misdealtId !== null) {
+    phase = 'misdeal'
+    misdealInfo = { userId: misdealtId }
+  }
+
   return {
-    phase: 'picking',          // picking | burying | calling | playing | scoring | complete
+    phase,                     // misdeal | picking | burying | calling | playing | scoring | complete
+    misdeal: misdealInfo,      // { userId } of the misdealt player in the misdeal phase, else null
     handNumber,
     dealerSeat,
     doublerMultiplier,
@@ -768,6 +792,11 @@ export function computeScores(state) {
   const dobMultiplier = (!pickerWon && state.double_on_bump) ? 2 : 1
   const multiplier = baseMultiplier * doublerMultiplier * (state.handCrackMultiplier ?? 1) * blitzMultiplier * dobMultiplier
 
+  // Brent rule (game option, on unless explicitly off): when the picker has a partner
+  // and the picker team takes no tricks, only the picker pays.
+  const brentRuleOn = state.brent_rule ?? true
+  const brentRuleApplies = Boolean(brentRuleOn) && !pickerWon && !goingAlone && Boolean(partner) && pickerTeamTricks === 0
+
   const scores = {}
   for (const uid of Object.keys(state.hands)) scores[uid] = 0
 
@@ -789,8 +818,8 @@ export function computeScores(state) {
     if (goingAlone) {
       scores[picker] = -opponents.length * multiplier
       for (const opp of opponents) scores[opp] = 1 * multiplier
-    } else if (partner && pickerTeamTricks === 0) {
-      // Trickless: only the picker pays, covering the partner's share too
+    } else if (brentRuleApplies) {
+      // Brent rule: only the picker pays, covering the partner's share too
       scores[picker] = -opponents.length * multiplier
       for (const opp of opponents) scores[opp] = 1 * multiplier
     } else {
@@ -819,6 +848,7 @@ export function computeScores(state) {
   if (partner) scoreLine += `, ${playerMarker(partner)}: ${fmt(scores[partner])}`
   scoreLine += `. Rest ${pickerWon ? 'lost' : 'earned'} ${Math.abs(scores[opponents[0]])}.`
   state.log.push(scoreLine)
+  if (brentRuleApplies) state.log.push('Brent rule: only the picker pays.')
 
   return scores
 }
@@ -907,8 +937,10 @@ export function resolveSchwanzer(state) {
 export function getPlayerView(state, userId) {
   const view = deepClone(state)
 
+  // During a misdeal every hand is shown to everyone. The blind is hidden only
+  // in picking, so it shows here too.
   for (const uid of Object.keys(view.hands)) {
-    if (uid !== userId) {
+    if (uid !== userId && view.phase !== 'misdeal') {
       // Replace each card with its count (hide card identities)
       view.hands[uid] = view.hands[uid].map(() => ({ id: 'HIDDEN', hidden: true }))
     }
@@ -929,6 +961,11 @@ export function getPlayerView(state, userId) {
   // Hide blind during picking phase
   if (view.phase === 'picking') {
     view.blind = view.blind.map(() => ({ id: 'HIDDEN', hidden: true }))
+  }
+
+  // The leaster blind stays face-down until awardLeasterBlind adds it to the last trick.
+  if (view.leasterBlind) {
+    view.leasterBlind = view.leasterBlind.map(() => ({ id: 'HIDDEN', hidden: true }))
   }
 
   // Picker can see blind during picking (they just picked it up — this is after picking)

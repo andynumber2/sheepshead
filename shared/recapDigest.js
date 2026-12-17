@@ -96,16 +96,28 @@ export function buildHandDigest(actions, players, scoreEventsByUser, storedVaria
     completedAt: null,
     players,
     dealt,
-    blind: variant === 'normal' ? initialBlind : null,
+    blind: BLIND_VARIANTS.has(variant) ? initialBlind : null,
     picker: finalState.picker ? { userId: finalState.picker } : null,
     partner: finalState.partner
       ? { userId: finalState.partner, revealedOnTrick: partnerRevealedOnTrick }
       : null,
     calledCard,
+    misdeal: misdealOf(variant, dealPayload),
     pickerBuried: variant === 'normal' ? pickerBuried : null,
     tricks,
     scores,
   }
+}
+
+// Variants whose recap shows the blind: a normal hand (picked up) and a
+// misdeal (set aside before the hand was dealt again).
+const BLIND_VARIANTS = new Set(['normal', 'misdeal'])
+
+// A misdealt hand's only action is the deal, whose payload names the player
+// with no face, no ace, no trump.
+function misdealOf(variant, dealPayload) {
+  if (variant !== 'misdeal') return null
+  return { userId: dealPayload.misdeal.userId }
 }
 
 function detectVariant(actions, finalState) {

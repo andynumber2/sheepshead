@@ -8,6 +8,8 @@ import { getNextActor, applyBotDecision } from '../../functions/api/_botHelpers.
 import { getPlayerView } from '../../shared/gameEngine.js'
 import { loadSeats } from '../../functions/api/_seats.js'
 
+export { rigDeals, MISDEAL_DEAL, PLAIN_DEAL } from './riggedDeals.js'
+
 // Splits a migration file into single statements. Comment lines are dropped
 // first so that a semicolon inside a comment cannot split a statement.
 function splitStatements(sql) {
@@ -38,7 +40,7 @@ export async function createTestDb() {
 let userCounter = 0
 
 export async function cookieFor(DB, userId) {
-  const token = `test-session-${userId}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+  const token = `test-session-${userId}-${Date.now()}-${crypto.randomUUID()}`
   const expires = new Date(Date.now() + 3600 * 1000).toISOString()
   await DB.prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)')
     .bind(token, userId, expires).run()
@@ -47,7 +49,7 @@ export async function cookieFor(DB, userId) {
 
 async function createPlayBotUser(DB) {
   userCounter++
-  const name = `tester-${userCounter}-${Math.random().toString(16).slice(2, 8)}`
+  const name = `tester-${userCounter}-${crypto.randomUUID().slice(0, 8)}`
   const result = await DB.prepare(
     "INSERT INTO users (username, password_hash, salt, is_bot, bot_type) VALUES (?, 'x', ?, 1, 'play')"
   ).bind(name, `test-salt-${name}`).run()
@@ -60,9 +62,11 @@ async function createPlayBotUser(DB) {
 // move is a bot_play (or earlier if a no-pick variant redeals).
 export async function seedGame(DB, { noPickVariant = 'leasters' } = {}) {
   const userId = await createPlayBotUser(DB)
+  // misdeal is off so a random deal never becomes a misdeal redeal, which
+  // happens about once in 2,150 deals and would make tests flaky.
   const settings = {
     no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: false,
-    reveal_partner: false, double_on_bump: true,
+    reveal_partner: false, double_on_bump: true, misdeal: false,
   }
   const game = await DB.prepare(
     "INSERT INTO games (name, settings_json, created_by, admin_user_id) VALUES ('test game', ?, ?, ?)"
@@ -86,7 +90,7 @@ export async function seedGame(DB, { noPickVariant = 'leasters' } = {}) {
 // Creates a human (is_bot 0) user with a session.
 export async function createHuman(DB) {
   userCounter++
-  const name = `human-${userCounter}-${Math.random().toString(16).slice(2, 8)}`
+  const name = `human-${userCounter}-${crypto.randomUUID().slice(0, 8)}`
   const result = await DB.prepare(
     "INSERT INTO users (username, password_hash, salt, is_bot) VALUES (?, 'x', ?, 0)"
   ).bind(name, `test-salt-${name}`).run()
@@ -99,9 +103,11 @@ export async function createHuman(DB) {
 export async function seedHumanGame(DB, { humans = 2, noPickVariant = 'leasters', settings: settingsOverride = {} } = {}) {
   const people = []
   for (let i = 0; i < humans; i++) people.push(await createHuman(DB))
+  // misdeal is off by default for the same reason as in seedGame; a test
+  // that needs it passes settings: { misdeal: true }.
   const settings = {
     no_pick_variant: noPickVariant, doubler_multiplier: 1, is_test_mode: false,
-    reveal_partner: false, double_on_bump: true,
+    reveal_partner: false, double_on_bump: true, misdeal: false,
     ...settingsOverride,
   }
   const game = await DB.prepare(
@@ -199,6 +205,52 @@ export function pauseAfterStateRead(DB) {
   return { DB: wrapped, reached, release }
 }
 
+// join and fill read the seat list with this query.
+export const SEATS_READ = /^\s*SELECT seat, user_id FROM game_players WHERE game_id = \? ORDER BY seat/i
+// loadSeats (used by leave) reads the seats with this query.
+export const LOAD_SEATS_READ = /^\s*SELECT gp\.user_id, gp\.seat, gp\.stand_in/i
+
+// Wraps DB so that the first all() read whose SQL matches `pattern` runs, then
+// waits, like pauseAfterStateRead.
+export function pauseAfterSeatsRead(DB, pattern = SEATS_READ) {
+  let signalReached
+  let release
+  const reached = new Promise(resolve => { signalReached = resolve })
+  const released = new Promise(resolve => { release = resolve })
+  let paused = false
+
+  const wrapped = new Proxy(DB, {
+    get(target, prop) {
+      if (prop !== 'prepare') {
+        const value = target[prop]
+        if (typeof value === 'function') return value.bind(target)
+        return value
+      }
+      return sql => {
+        const statement = target.prepare(sql)
+        const isSeatsRead = !paused && pattern.test(sql)
+        if (!isSeatsRead) return statement
+        paused = true
+        return {
+          bind: (...args) => {
+            const bound = statement.bind(...args)
+            return {
+              all: async () => {
+                const rows = await bound.all()
+                signalReached()
+                await released
+                return rows
+              },
+            }
+          },
+        }
+      }
+    },
+  })
+
+  return { DB: wrapped, reached, release }
+}
+
 // Wraps DB so that after every game_state SELECT a different writer "wins":
 // the version is bumped, so the reading request's commit always conflicts.
 export function conflictOnEveryStateRead(DB) {
@@ -225,6 +277,44 @@ export function conflictOnEveryStateRead(DB) {
           },
         }
       }
+    },
+  })
+}
+
+// Wraps DB so that the first batch that starts a game (the one that inserts
+// into hands) gets one more statement at its end, an INSERT that breaks a NOT
+// NULL constraint. D1 then rolls the whole batch back, just as for any real
+// failure. Every other batch runs unchanged.
+export function failStartBatch(DB) {
+  const handInserts = new WeakSet()
+  let failed = false
+  return new Proxy(DB, {
+    get(target, prop) {
+      if (prop === 'prepare') {
+        return sql => {
+          const statement = target.prepare(sql)
+          if (!/^\s*INSERT INTO hands\b/i.test(sql)) return statement
+          return {
+            bind: (...args) => {
+              const bound = statement.bind(...args)
+              handInserts.add(bound)
+              return bound
+            },
+          }
+        }
+      }
+      if (prop === 'batch') {
+        return statements => {
+          const startsGame = statements.some(st => handInserts.has(st))
+          if (failed || !startsGame) return target.batch(statements)
+          failed = true
+          const breaksNotNull = target.prepare('INSERT INTO games (name, created_by) VALUES (NULL, 1)')
+          return target.batch([...statements, breaksNotNull])
+        }
+      }
+      const value = target[prop]
+      if (typeof value === 'function') return value.bind(target)
+      return value
     },
   })
 }
