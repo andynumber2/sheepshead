@@ -76,7 +76,7 @@ describe('RecapPage misdeal hand', () => {
   test('shows who misdealt, every dealt hand, and the blind, and nothing about play', async () => {
     api.recap.getDigest.mockResolvedValue(misdealDigest)
     const { container } = render(<RecapPage gameId={7} handNumber={2} onNavigate={() => {}} />)
-    expect(await screen.findByText('Sam had no face, no ace, no trump. The hand was dealt again.')).toBeTruthy()
+    expect(await screen.findByText('Sam had no face, no ace, no trump, no points. The hand was dealt again.')).toBeTruthy()
     expect(screen.getByText('Misdeal')).toBeTruthy()
     for (const p of fivePlayers) {
       const label = screen.getByText(p.username)

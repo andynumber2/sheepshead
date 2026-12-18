@@ -52,7 +52,7 @@ function MisdealBody({ digest }) {
   const misdealtName = digest.players.find(p => p.userId === digest.misdeal.userId)?.username ?? digest.misdeal.userId
   return (
     <>
-      <p className="recap-misdeal-note">{misdealtName} had no face, no ace, no trump. The hand was dealt again.</p>
+      <p className="recap-misdeal-note">{misdealtName} had no face, no ace, no trump, no points. The hand was dealt again.</p>
       {digest.players.map(p => (
         <div key={p.userId} className="recap-misdeal-hand">
           <div className="group">

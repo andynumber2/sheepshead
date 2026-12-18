@@ -18,7 +18,7 @@ const base = { no_pick_variant: 'doublers', reveal_partner: false, double_on_bum
 // What create mode reports for `base`: the two newer options default to on.
 const sent = { ...base, misdeal: true, brent_rule: true }
 
-const MISDEAL_LABEL = 'Misdeal: no face, no ace, no trump'
+const MISDEAL_LABEL = 'Misdeal: no face, no ace, no trump, no points'
 const BRENT_LABEL = 'Brent rule'
 
 describe('GameOptionsPanel: misdeal and brent_rule', () => {

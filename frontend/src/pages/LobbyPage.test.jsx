@@ -121,7 +121,7 @@ describe('LobbyPage: misdeal and Brent rule options', () => {
   test('create sends them off when unchecked', async () => {
     await openCreateForm()
     await act(async () => { fireEvent.click(screen.getByText(/Options/)) })
-    fireEvent.click(screen.getByLabelText('Misdeal: no face, no ace, no trump'))
+    fireEvent.click(screen.getByLabelText('Misdeal: no face, no ace, no trump, no points'))
     fireEvent.click(screen.getByLabelText('Brent rule'))
     await act(async () => { fireEvent.click(screen.getByText('Done')) })
     const sent = await submitCreate()

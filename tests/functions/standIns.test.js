@@ -93,6 +93,8 @@ describe('leave now', () => {
     const hand = await DB.prepare('SELECT completed_at FROM hands WHERE game_id = ? AND hand_number = 1').bind(gameId).first()
     expect(hand.completed_at).toBeNull()
     expect(await count(DB, 'SELECT COUNT(*) AS n FROM score_events WHERE game_id = ?', gameId)).toBe(0)
+    const { state } = await readState(DB, gameId)
+    expect(state.log.at(-1)).toMatch(/left\. No players remain, so the game is over and this hand doesn't count\.$/)
   })
 
   test('admin leaving now hands the role over immediately', async () => {

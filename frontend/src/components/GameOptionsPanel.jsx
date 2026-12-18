@@ -10,7 +10,7 @@ const FORM_KEYS = ['no_pick_variant', 'reveal_partner', 'double_on_bump', 'johnn
 const CHECKBOX_OPTIONS = [
   { key: 'double_on_bump', label: 'Double on the Bump?', readOnlyLabel: 'Double on bump' },
   { key: 'johnny_blitz',   label: 'Johnny Blitzing' },
-  { key: 'misdeal',        label: 'Misdeal: no face, no ace, no trump' },
+  { key: 'misdeal',        label: 'Misdeal: no face, no ace, no trump, no points' },
   { key: 'brent_rule',     label: 'Brent rule' },
 ]
 

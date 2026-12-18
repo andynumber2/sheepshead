@@ -15,7 +15,7 @@ Games never end, and one person leaving breaks the game for everyone.
 ### Leaving
 
 - **Leave after this hand.** A toggle. The player finishes the current hand and is removed when it ends. They can turn it off any time before then. Play History shows "Andy will leave the game after this hand." and, if they change their mind, "Andy will stay in the game."
-- **Leave now.** Asks for confirmation. A bot plays the rest of the hand in the leaver's seat. **The leaver still gets that hand's score**, so leaving can't be used to dodge a losing hand.
+- **Leave now.** Asks for confirmation. A bot plays the rest of the hand in the leaver's seat. **The leaver still gets that hand's score**, so leaving can't be used to dodge a losing hand. The exception: if the leaver is the last human playing, the game ends at once and the unfinished hand doesn't count. The confirmation and the Play History line say so.
 - **Replace with bot.** If a player's tab has been gone for 2 minutes (closed, asleep, or offline), or it's their turn and they haven't acted for 60 seconds (Boot Idler, #116), the others see a "Replace Andy with bot" button. Anyone at the table can press it, and a bot plays the rest of the hand for them.
 - **Take my seat back.** A replaced player who returns before the hand ends can press "Take my seat back" and finish the hand themselves. The game then carries on without pausing. This keeps Boot Idler fair to someone who stepped away briefly.
 

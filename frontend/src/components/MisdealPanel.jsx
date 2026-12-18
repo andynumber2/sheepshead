@@ -63,7 +63,7 @@ export default function MisdealPanel({ state, players, canRedeal, onRedeal, busy
 
   return (
     <div className="misdeal-panel">
-      <h3>Misdeal: {misdealtName} has no face, no ace, no trump</h3>
+      <h3>Misdeal: {misdealtName} has no face, no ace, no trump, no points</h3>
       {seated.map(p => {
         const uid = String(p.user_id)
         const isMisdealt = uid === misdealtId

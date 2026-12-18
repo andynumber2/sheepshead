@@ -114,7 +114,7 @@ export function buildHandDigest(actions, players, scoreEventsByUser, storedVaria
 const BLIND_VARIANTS = new Set(['normal', 'misdeal'])
 
 // A misdealt hand's only action is the deal, whose payload names the player
-// with no face, no ace, no trump.
+// with no face, no ace, no trump, no points.
 function misdealOf(variant, dealPayload) {
   if (variant !== 'misdeal') return null
   return { userId: dealPayload.misdeal.userId }
