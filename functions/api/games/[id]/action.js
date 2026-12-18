@@ -26,7 +26,8 @@ const SEAT_ACTIONS = new Set(['leave_after_hand', 'leave_now', 'replace_with_bot
 // mean no move was made between them.
 // Hands a seat to a stand-in bot: seat write, log line, admin handoff, and ending the game
 // when no playing human remains. Pushes onto statements; returns the new state, whether the
-// game ended, and the seat overrides the bot run must see.
+// game ended, and the seat overrides the bot run must see. logLine takes whether the game
+// ended, since a bot only finishes the hand when the game goes on.
 async function standInSeat(DB, gameId, state, statements, userId, kind, logLine) {
   const overrides = new Map([[userId, { stand_in: kind, leave_after_hand: false }]])
   statements.push(
@@ -40,7 +41,7 @@ async function standInSeat(DB, gameId, state, statements, userId, kind, logLine)
     statements.push(endGameStatement(DB, gameId))
     gameEnded = true
   }
-  return { state: { ...state, log: [...state.log, logLine] }, gameEnded, overrides }
+  return { state: { ...state, log: [...state.log, logLine(gameEnded)] }, gameEnded, overrides }
 }
 
 // True while `handNumber` is the active game's hand and it is stopped on a misdeal.
@@ -363,7 +364,10 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       const seats = await loadSeats(DB, gameId)
       const caller = seats.find(seat => seat.user_id === callerId)
       if (!caller || !isPlayingHuman(caller)) return err('Only a seated player can do this.', 403)
-      ;({ state, gameEnded, overrides: seatOverridesForBots } = await standInSeat(DB, gameId, state, statements, callerId, 'left', `${playerMarker(callerId)} left. A bot will finish the hand.`))
+      ;({ state, gameEnded, overrides: seatOverridesForBots } = await standInSeat(DB, gameId, state, statements, callerId, 'left', ended => {
+        if (ended) return `${playerMarker(callerId)} left. No players remain, so the game is over and this hand doesn't count.`
+        return `${playerMarker(callerId)} left. A bot will finish the hand.`
+      }))
       break
     }
 
@@ -376,7 +380,7 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       if (targetId === callerId) return err('You cannot replace yourself.', 400)
       const replaceable = await replaceableUserIds(DB, gameId, state)
       if (!replaceable.has(targetId)) return err('That player cannot be replaced right now.', 400)
-      ;({ state, gameEnded, overrides: seatOverridesForBots } = await standInSeat(DB, gameId, state, statements, targetId, 'replaced', `${playerMarker(targetId)} was replaced by a bot.`))
+      ;({ state, gameEnded, overrides: seatOverridesForBots } = await standInSeat(DB, gameId, state, statements, targetId, 'replaced', () => `${playerMarker(targetId)} was replaced by a bot.`))
       break
     }
 

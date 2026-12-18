@@ -79,6 +79,28 @@ describe('GamePage: the under card is the picker\'s only card left', () => {
     await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
     expect(api.games.action).toHaveBeenCalledWith(7, 'play_card', { cardId: 'UNDER_CARD' }, null)
   })
+
+  test('a second click while the first play is being sent is ignored', async () => {
+    let finish
+    api.games.action.mockReturnValue(new Promise(resolve => { finish = resolve }))
+    renderPage()
+    await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
+    await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
+    expect(api.games.action).toHaveBeenCalledTimes(1)
+    await act(async () => { finish({}) })
+  })
+
+  test('a rejected play refreshes instead of throwing', async () => {
+    const refresh = vi.fn().mockResolvedValue()
+    useGameState.mockReturnValue({ game: stuckGame(), error: null, refresh })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    api.games.action.mockRejectedValue(new Error('Not your turn.'))
+    renderPage()
+    await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
+    expect(refresh).toHaveBeenCalled()
+    expect(console.warn).toHaveBeenCalledWith('Action play_card rejected: Not your turn.')
+    console.warn.mockRestore()
+  })
 })
 
 // ── Leave, replace, admin, and end controls ───────────────────────────────────
@@ -122,6 +144,14 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     expect(window.confirm).toHaveBeenCalledWith('Leave now? A bot will finish this hand for you, and its result counts toward your score.')
     expect(api.games.action).toHaveBeenCalledWith(7, 'leave_now', {}, null)
     expect(nav).toHaveBeenCalledWith('/lobby')
+  })
+
+  test('Leave now says the game ends when no other human is playing', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderAs(gameWith({}, { 1: { is_bot: true }, 2: { is_bot: true }, 3: { is_bot: true }, 4: { stand_in: 'left' } }))
+    await act(async () => { fireEvent.click(screen.getByText('Leave now')) })
+    expect(window.confirm).toHaveBeenCalledWith("Leave now? You're the last player, so the game will end and this hand won't count.")
+    expect(api.games.action).not.toHaveBeenCalled()
   })
 
   test('the leave after this hand toggle sends the new value', async () => {
@@ -320,7 +350,7 @@ describe('GamePage: misdeal', () => {
 
   test('shows the panel in place of the table, and keeps the controls and log', () => {
     const { container } = renderAs(misdealGame(10))
-    expect(screen.getByRole('heading', { name: 'Misdeal: Player 3 has no face, no ace, no trump' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Misdeal: Player 3 has no face, no ace, no trump, no points' })).toBeTruthy()
     expect(container.querySelector('.action-panel')).toBeNull()
     expect(container.querySelector('.trick-area')).toBeNull()
     expect(container.querySelector('.player-seat')).toBeNull()

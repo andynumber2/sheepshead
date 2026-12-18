@@ -60,6 +60,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
   const [error, setError]                   = useState(null)
   const { game: gameData, error: hookError, refresh } = useGameState(gameId, api.games.get)
   const [actionLoading, setActionLoading]   = useState(false)
+  const actionInFlightRef                   = useRef(false)
   const [redealError, setRedealError]       = useState(null)   // { handNumber, message } of a failed redeal
   const [leaving, setLeaving]               = useState(false)
   // Game settings as this page knows them: seeded once from the game, then
@@ -148,7 +149,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
     autoPlayRef.current.key = key
     autoPlayRef.current.timer = setTimeout(() => {
       autoPlayRef.current.timer = null
-      handleAction('play_card', { cardId }, isActingForBot ? turnUserId : null)
+      fireAction('play_card', { cardId }, isActingForBot ? turnUserId : null)
     }, 500)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameData, myUserId, user.is_admin])
@@ -251,14 +252,34 @@ export default function GamePage({ gameId, user, onNavigate }) {
     }
   }, [])
 
+  // One action at a time: a second click while one is in flight is ignored.
+  // A ref, not actionLoading, because two clicks can land before React
+  // re-renders. The guard stays up through the refresh, so a click can't act on
+  // a hand the server has already moved past. A rejected action still
+  // refreshes, then rethrows so the action panel can show the message.
   async function handleAction(type, payload, actAs = null) {
+    if (actionInFlightRef.current) return
+    actionInFlightRef.current = true
     setActionLoading(true)
+    let failure = null
     try {
       await api.games.action(gameId, type, payload, actAs)
+    } catch (e) {
+      failure = e
+    }
+    try {
       await refresh()
     } finally {
+      actionInFlightRef.current = false
       setActionLoading(false)
     }
+    if (failure) throw failure
+  }
+
+  // For callers with no place to show an error (card clicks, timers, crack and
+  // rewind buttons): the refresh in handleAction already shows the current state.
+  function fireAction(type, payload, actAs = null) {
+    handleAction(type, payload, actAs).catch(e => console.warn(`Action ${type} rejected: ${e.message}`))
   }
 
   // A conflict or a too-early rejection means the table moved on or the wait
@@ -307,8 +328,15 @@ export default function GamePage({ gameId, user, onNavigate }) {
     await runControl(() => api.games.action(gameId, type, payload, null))
   }
 
+  // The server decides whether the game ends (another human may leave while the
+  // dialog is open); this only picks the text that matches the seats right now.
   async function handleLeaveNow() {
-    if (!window.confirm('Leave now? A bot will finish this hand for you, and its result counts toward your score.')) return
+    const otherHumanPlaying = (gameData?.players ?? []).some(p =>
+      String(p.user_id) !== myUserId && !p.is_bot && p.stand_in == null
+    )
+    let message = 'Leave now? A bot will finish this hand for you, and its result counts toward your score.'
+    if (!otherHumanPlaying) message = "Leave now? You're the last player, so the game will end and this hand won't count."
+    if (!window.confirm(message)) return
     setLeaving(true)
     try {
       await api.games.action(gameId, 'leave_now', {}, null)
@@ -556,10 +584,10 @@ export default function GamePage({ gameId, user, onNavigate }) {
     const seatPassedAtPicking = state.pickOrder.slice(0, state.pickIndex).includes(uid)
     const actAs = uid !== viewerId ? uid : null
     const onCrack   = crackWindowOpen && isSeatOpponent && state.crackState === null && !seatPassedAtPicking
-      ? () => handleAction('crack', {}, actAs)
+      ? () => fireAction('crack', {}, actAs)
       : undefined
     const onRecrack = crackWindowOpen && !isSeatOpponent && state.crackState === 'cracked'
-      ? () => handleAction('recrack', {}, actAs)
+      ? () => fireAction('recrack', {}, actAs)
       : undefined
 
     const blitz = (state.blitzes ?? []).find(b => b.userId === uid)
@@ -582,7 +610,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
       onCardClick:   seatIsActingTarget
         ? (card) => {
             if (seatLegalIds.includes(card.id)) {
-              handleAction('play_card', { cardId: card.id }, uid)
+              fireAction('play_card', { cardId: card.id }, uid)
             }
           }
         : undefined,
@@ -737,7 +765,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
           playableIds={isMyPlayingTurn ? legalIds : undefined}
           suggestedIds={suggestedIdsForHand}
           onCardClick={isMyPlayingTurn
-            ? (card) => { if (legalIds.includes(card.id)) handleAction('play_card', { cardId: card.id }, isActingForBot ? turnUserId : null) }
+            ? (card) => { if (legalIds.includes(card.id)) fireAction('play_card', { cardId: card.id }, isActingForBot ? turnUserId : null) }
             : undefined}
         />
       </div>}
@@ -769,7 +797,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
         }}>
           <button
             className="secondary"
-            onClick={() => handleAction('rewind_play', {})}
+            onClick={() => fireAction('rewind_play', {})}
             disabled={!canRewindPlay || actionLoading}
             style={{ fontSize: '0.8rem' }}
           >
@@ -777,7 +805,7 @@ export default function GamePage({ gameId, user, onNavigate }) {
           </button>
           <button
             className="secondary"
-            onClick={() => handleAction('rewind_trick', {})}
+            onClick={() => fireAction('rewind_trick', {})}
             disabled={!canRewindTrick || actionLoading}
             style={{ fontSize: '0.8rem' }}
           >

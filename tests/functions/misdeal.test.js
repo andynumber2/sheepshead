@@ -45,7 +45,7 @@ describe('misdeal on the first deal', () => {
     expect(state.misdeal.userId).toBe(misdealt)
     expect(state.misdeal.redealAt).toBeGreaterThanOrEqual(before + MISDEAL_WAIT_MS)
     expect(state.misdeal.redealAt).toBeLessThanOrEqual(after + MISDEAL_WAIT_MS)
-    expect(state.log).toContain(`Misdeal: ${playerMarker(misdealt)} has no face, no ace, no trump.`)
+    expect(state.log).toContain(`Misdeal: ${playerMarker(misdealt)} has no face, no ace, no trump, no points.`)
     expect(getNextActor(state)).toBeNull()
 
     const { results } = await DB.prepare('SELECT type FROM hand_actions WHERE game_id = ?').bind(gameId).all()
@@ -117,7 +117,7 @@ describe('misdeal on a later deal', () => {
     expect(next.misdeal.userId).toBe(misdealt)
     expect(next.misdeal.redealAt).toBeGreaterThanOrEqual(before + MISDEAL_WAIT_MS)
     expect(next.log.slice(0, prevState.log.length)).toEqual(prevState.log)
-    expect(next.log.at(-1)).toBe(`Misdeal: ${playerMarker(misdealt)} has no face, no ace, no trump.`)
+    expect(next.log.at(-1)).toBe(`Misdeal: ${playerMarker(misdealt)} has no face, no ace, no trump, no points.`)
   })
 })
 

@@ -47,7 +47,7 @@ describe('MisdealPanel', () => {
 
   test('the heading and the highlighted row name the misdealt player', () => {
     renderPanel()
-    expect(screen.getByRole('heading', { name: 'Misdeal: Sam has no face, no ace, no trump' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Misdeal: Sam has no face, no ace, no trump, no points' })).toBeTruthy()
     const marked = screen.getByText('Misdealt').closest('.misdeal-row')
     expect(marked.classList.contains('misdeal-row-misdealt')).toBe(true)
     expect(marked.textContent).toContain('Sam')

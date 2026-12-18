@@ -23,7 +23,7 @@ export function dealForGame(playerIds, dealerSeat, handNumber, multiplier, rawSe
 
   if (state.misdeal) {
     state.misdeal.redealAt = now + MISDEAL_WAIT_MS
-    state.log.push(`Misdeal: ${playerMarker(state.misdeal.userId)} has no face, no ace, no trump.`)
+    state.log.push(`Misdeal: ${playerMarker(state.misdeal.userId)} has no face, no ace, no trump, no points.`)
   }
   return state
 }

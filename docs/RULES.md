@@ -118,7 +118,7 @@ The final multiplier is: `base × doubler × crack × blitz`.
 
 ## Misdeal
 
-**Misdeal: no face, no ace, no trump** is a game option, on by default. A player whose six dealt cards are all 7s, 8s, or 9s of Clubs, Spades, or Hearts has been misdealt. The blind does not count. Only nine such cards exist, so at most one player can be misdealt, which happens in about 1 in 2,150 deals. The check runs on every deal.
+**Misdeal: no face, no ace, no trump, no points** is a game option, on by default. A player whose six dealt cards are all 7s, 8s, or 9s of Clubs, Spades, or Hearts has been misdealt. The blind does not count. Only nine such cards exist, so at most one player can be misdealt, which happens in about 1 in 2,150 deals. The check runs on every deal.
 
 When a hand is misdealt, picking does not start. Every player's hand and the blind are shown face up to the whole table, and the log names the misdealt player. After a 10-second wait, any seated human may deal again. The same dealer deals the new hand, nobody scores, and the doubler multiplier carries over unchanged.
 
