@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
-  createTestDb, createHuman, seedHumanGame, callHandler, post, count, driveUntil, pauseAfterStateRead,
+  createTestDb, createHuman, seedHumanGame, callHandler, getGame, post, count, driveUntil, pauseAfterStateRead,
 } from './helpers.js'
 import { playerMarker, pass } from '../../shared/gameEngine.js'
 import { getNextActor } from '../../functions/api/_botHelpers.js'
@@ -166,6 +166,16 @@ describe('leaving after this hand', () => {
     const { state } = await readState(gameId)
     expect(state.phase).toBe('paused')
     expect(await count(DB, 'SELECT COUNT(*) AS n FROM score_events WHERE game_id = ? AND user_id = ? AND hand_number = 1', gameId, humans[1].userId)).toBe(1)
+  })
+
+  test('the game reports its last completed hand, to seated players and to the one who left', async () => {
+    const { gameId, humans } = await seedHumanGame(DB)
+    const lastHand = async human => (await getGame(DB, gameId, human.cookie)).last_hand_number
+    expect(await lastHand(humans[0])).toBeNull()
+    await setLeave(gameId, humans[1], true)
+    await driveUntil(DB, gameId, humans, async () => (await handsDone(gameId)) >= 1)
+    expect(await lastHand(humans[0])).toBe(1)
+    expect(await lastHand(humans[1])).toBe(1)
   })
 
   test('the admin set to leave hands the role to the other human at hand end', async () => {

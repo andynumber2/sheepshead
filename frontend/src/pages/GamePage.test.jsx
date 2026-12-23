@@ -2,7 +2,7 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 
 vi.mock('../lib/api.js', () => ({
-  api: { games: { get: vi.fn(), action: vi.fn(), end: vi.fn(), makeAdmin: vi.fn(), leave: vi.fn(), updateSettings: vi.fn() } },
+  api: { games: { get: vi.fn(), action: vi.fn(), end: vi.fn(), makeAdmin: vi.fn(), leave: vi.fn(), updateSettings: vi.fn() }, recap: { getDigest: vi.fn() } },
 }))
 vi.mock('../hooks/useGameState.js', () => ({ useGameState: vi.fn() }))
 
@@ -285,6 +285,129 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     renderAs(gameWith({}, { 5: { stand_in: 'replaced' } }))
     expect(screen.getByAltText('Under card')).toBeTruthy()
     expect(screen.getByText('Take my seat back')).toBeTruthy()
+  })
+})
+
+// ── Recap of the hand that just ended ─────────────────────────────────────────
+describe('GamePage: recap after someone leaves', () => {
+  const nav = vi.fn()
+  const page = () => <GamePage gameId="7" user={{ id: 5, username: 'Player 5' }} onNavigate={nav} />
+  const show = (game) => useGameState.mockReturnValue({ game, error: null, refresh: vi.fn().mockResolvedValue() })
+  const seated = (patch = {}, myPatch = {}) => {
+    const g = stuckGame()
+    g.state = { ...g.state, currentTrick: [] }
+    g.players = g.players.map(p => {
+      const base = { stand_in: null, leave_after_hand: false, is_bot: false, score: 0, ...p }
+      if (p.user_id === 5) return { ...base, ...myPatch }
+      return base
+    })
+    return { ...g, last_hand_number: null, ...patch }
+  }
+  const withoutMe = (patch) => {
+    const g = seated(patch)
+    return { ...g, players: g.players.filter(p => p.user_id !== 5) }
+  }
+  const digest = {
+    gameId: 7, handNumber: 3, variant: 'normal', callMode: 'ace', completedAt: null,
+    players: [1, 2, 3, 4, 5].map(id => ({ userId: String(id), username: `Player ${id}`, seat: id - 1, isBot: false })),
+    dealt: {}, blind: ['AC', '7D'], picker: { userId: '1' }, partner: null, calledCard: null, pickerBuried: ['10H', 'KS'],
+    tricks: [{ trickNumber: 1, leaderUserId: '1', winnerUserId: '1', cardPoints: 11, plays: [{ userId: '1', card: 'AS', seq: 5 }] }],
+    scores: [{ userId: '1', cardPoints: 70, scoreDelta: 2 }],
+  }
+  const settle = () => act(async () => {})
+
+  beforeEach(() => {
+    nav.mockReset()
+    api.recap.getDigest.mockReset().mockResolvedValue(digest)
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  async function leaveAfterHand(next, myPatch = { leave_after_hand: true }) {
+    show(seated({}, myPatch))
+    const view = render(page())
+    show(next)
+    view.rerender(page())
+    await settle()
+    return view
+  }
+
+  test('a player who leaves after the hand sees the recap until they go to the lobby', async () => {
+    await leaveAfterHand(withoutMe({ status: 'waiting', state: null, last_hand_number: 3 }))
+    expect(screen.getByText('You left the game')).toBeTruthy()
+    expect(screen.getByText('Hand 3 Recap')).toBeTruthy()
+    expect(api.recap.getDigest).toHaveBeenCalledWith(7, 3)
+    expect(nav).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Back to lobby'))
+    expect(nav).toHaveBeenCalledWith('/lobby')
+  })
+
+  test('the recap stays on their last hand when the game moves on or ends', async () => {
+    const view = await leaveAfterHand(withoutMe({ status: 'waiting', state: null, last_hand_number: 3 }))
+    show(withoutMe({ last_hand_number: 4 }))
+    view.rerender(page())
+    await settle()
+    const ended = seated({ status: 'complete', state: null, last_hand_number: 4 }, { seat: null })
+    show(ended)
+    view.rerender(page())
+    await settle()
+    expect(screen.getByText('You left the game')).toBeTruthy()
+    expect(screen.queryByText('Game Over')).toBeNull()
+    expect(api.recap.getDigest).toHaveBeenCalledTimes(1)
+  })
+
+  test('the recap still shows when the seat was refilled before the next poll', async () => {
+    await leaveAfterHand(withoutMe({ last_hand_number: 3 }))
+    expect(screen.getByText('You left the game')).toBeTruthy()
+    expect(screen.getByText('Hand 3 Recap')).toBeTruthy()
+  })
+
+  test('a replaced player whose seat opens sees the recap with their own heading', async () => {
+    await leaveAfterHand(withoutMe({ status: 'waiting', state: null, last_hand_number: 3 }), { stand_in: 'replaced' })
+    expect(screen.getByText('A bot took your seat')).toBeTruthy()
+    expect(screen.getByText('Hand 3 Recap')).toBeTruthy()
+  })
+
+  test('a player who chose Leave now and is watching still goes to the lobby', async () => {
+    await leaveAfterHand(withoutMe({ status: 'waiting', state: null, last_hand_number: 3 }), { stand_in: 'left' })
+    expect(nav).toHaveBeenCalledWith('/lobby')
+    expect(screen.queryByText('You left the game')).toBeNull()
+  })
+
+  test('opening a paused game without a seat still goes to the lobby', () => {
+    show(withoutMe({ status: 'waiting', state: null, last_hand_number: 3 }))
+    render(page())
+    expect(nav).toHaveBeenCalledWith('/lobby')
+  })
+
+  test('players who stay see the recap on the waiting screen', async () => {
+    show(seated({ status: 'waiting', state: null, last_hand_number: 3 }))
+    render(page())
+    await settle()
+    expect(screen.getByText(/Waiting for players/)).toBeTruthy()
+    expect(screen.getByText('Hand 3 Recap')).toBeTruthy()
+  })
+
+  test('a new game waiting for players has no recap', async () => {
+    show(seated({ status: 'waiting', state: null }))
+    render(page())
+    await settle()
+    expect(api.recap.getDigest).not.toHaveBeenCalled()
+  })
+
+  test('the last human to leave sees Game Over with the recap', async () => {
+    await leaveAfterHand(seated({ status: 'complete', state: null, last_hand_number: 3 }, { seat: null }))
+    expect(screen.getByText('Game Over')).toBeTruthy()
+    expect(screen.getByText('Hand 3 Recap')).toBeTruthy()
+  })
+
+  test('a recap card opens the replay in a new tab', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    show(seated({ status: 'waiting', state: null, last_hand_number: 3 }))
+    render(page())
+    await settle()
+    fireEvent.click(screen.getByText('AS'))
+    expect(open).toHaveBeenCalledWith('#/recap/7/3/replay?seq=5', '_blank', 'noopener')
+    expect(nav).not.toHaveBeenCalled()
   })
 })
 

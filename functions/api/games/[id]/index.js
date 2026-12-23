@@ -9,7 +9,10 @@ export async function onRequestGet({ request, env, params }) {
     const gameId = params.id
 
     const game = await env.DB.prepare(
-      "SELECT *, updated_at < datetime('now', '-2 hours') AS is_stale FROM games WHERE id = ?"
+      `SELECT *, updated_at < datetime('now', '-2 hours') AS is_stale,
+              (SELECT MAX(hand_number) FROM hands
+                WHERE game_id = games.id AND completed_at IS NOT NULL) AS last_hand_number
+       FROM games WHERE id = ?`
     ).bind(gameId).first()
     if (!game) return err('Game not found.', 404)
 
@@ -121,6 +124,7 @@ export async function onRequestGet({ request, env, params }) {
       status:         game.status,
       is_admin:       game.admin_user_id === user.user_id,
       admin_user_id:  adminUserId,
+      last_hand_number: game.last_hand_number,   // last completed hand, null before one
       settings,
       players:        playersWithScores,
       state:          stateView,

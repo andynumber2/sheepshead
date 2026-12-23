@@ -6,6 +6,7 @@
   font-family: ui-sans-serif, system-ui, sans-serif;
   max-width: 900px;
   margin: 0 auto;
+  overflow-x: auto;
 }
 
 .recap-header h1 { font-size: 22px; margin: 0 0 4px 0; }
