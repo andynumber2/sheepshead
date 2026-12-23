@@ -13,6 +13,7 @@ import ScoreBoard from '../components/ScoreBoard.jsx'
 import GameOptionsPanel from '../components/GameOptionsPanel.jsx'
 import SettingsSummary from '../components/SettingsSummary.jsx'
 import MisdealPanel from '../components/MisdealPanel.jsx'
+import HandRecap from '../components/recap/HandRecap.jsx'
 import { resolveLogNames } from '../lib/logNames.js'
 
 const SUIT_SYMBOLS = { C: '♣', D: '♦', H: '♥', S: '♠' }
@@ -55,6 +56,20 @@ function getLegalCardIds(state, userId) {
   return getLegalCards(state, userId).map(c => c.id)
 }
 
+// ── Recap of the last completed hand ──────────────────────────────────────────
+// The replay opens in a new tab, like the Play History links, so the viewer
+// keeps this screen.
+function LastHandRecap({ gameId, handNumber }) {
+  if (!handNumber) return null
+  return (
+    <HandRecap
+      gameId={gameId}
+      handNumber={handNumber}
+      onNavigate={path => window.open(`#${path}`, '_blank', 'noopener')}
+    />
+  )
+}
+
 // ── Main GamePage ─────────────────────────────────────────────────────────────
 export default function GamePage({ gameId, user, onNavigate }) {
   const [error, setError]                   = useState(null)
@@ -63,6 +78,9 @@ export default function GamePage({ gameId, user, onNavigate }) {
   const actionInFlightRef                   = useRef(false)
   const [redealError, setRedealError]       = useState(null)   // { handNumber, message } of a failed redeal
   const [leaving, setLeaving]               = useState(false)
+  // Set when this viewer's seat is removed after a hand: { gameId, handNumber, replaced }
+  const [departure, setDeparture]           = useState(null)
+  const lastSeatRef                         = useRef(null)   // { gameId, standIn } from the last poll that seated them
   // Game settings as this page knows them: seeded once from the game, then
   // replaced by each settings PATCH response. Null until the game loads.
   const [localSettings, setLocalSettings]   = useState(null)
@@ -391,14 +409,33 @@ export default function GamePage({ gameId, user, onNavigate }) {
     }
   }, [showBotSuggestion, memoState, memoIsTestMode, user.id, user.is_admin])
 
-  // The waiting screen is only for seated players; everyone else goes to the
-  // lobby, which has Join.
-  const unseatedOnWaiting = !!gameData
-    && gameData.status === 'waiting'
-    && !gameData.players.some(p => String(p.user_id) === myUserId)
+  // A viewer whose seat was removed after a hand stays here with that hand's
+  // recap, whatever the game does next. Anyone else without a seat goes from the
+  // waiting screen to the lobby, which has Join. The last human out gets Game Over.
+  const hasDeparted = !!departure && departure.gameId === gameData?.id
   useEffect(() => {
-    if (unseatedOnWaiting) onNavigate('/lobby')
-  }, [unseatedOnWaiting])
+    if (!gameData) return
+    const me = gameData.players.find(p => String(p.user_id) === myUserId && p.seat != null)
+    if (me) {
+      lastSeatRef.current = { gameId: gameData.id, standIn: me.stand_in }
+      setDeparture(null)
+      return
+    }
+    if (hasDeparted || gameData.status === 'complete') return
+
+    const lastSeat = lastSeatRef.current
+    lastSeatRef.current = null
+    const wasRemoved = lastSeat?.gameId === gameData.id && lastSeat.standIn !== 'left'
+    if (wasRemoved && gameData.last_hand_number) {
+      setDeparture({
+        gameId: gameData.id,
+        handNumber: gameData.last_hand_number,
+        replaced: lastSeat.standIn === 'replaced',
+      })
+      return
+    }
+    if (gameData.status === 'waiting') onNavigate('/lobby')
+  }, [gameData])
 
   // ── Loading / error ─────────────────────────────────────────────────────────
   if (error) return (
@@ -424,82 +461,103 @@ export default function GamePage({ gameId, user, onNavigate }) {
 
   const currentSettings = localSettings ?? readSettings(gameData.settings)
 
+  // ── Seat removed after a hand ───────────────────────────────────────────────
+  if (hasDeparted) {
+    let heading = 'You left the game'
+    if (departure.replaced) heading = 'A bot took your seat'
+    return (
+      <div style={{ padding: 32, color: '#fff' }}>
+        <div style={{ textAlign: 'center', marginBottom: 24 }}>
+          <h2>{heading}</h2>
+          <button onClick={() => onNavigate('/lobby')}>Back to lobby</button>
+        </div>
+        <LastHandRecap gameId={departure.gameId} handNumber={departure.handNumber} />
+      </div>
+    )
+  }
+
   // ── Game ended ──────────────────────────────────────────────────────────────
   if (status === 'complete') {
     return (
-      <div style={{ padding: 32, color: '#fff', maxWidth: 500, margin: '40px auto', textAlign: 'center' }}>
-        <h2>Game Over</h2>
-        <p>This game has ended.</p>
-        <ScoreBoard players={players} />
-        <button style={{ marginTop: 16 }} onClick={() => onNavigate('/lobby')}>Back to lobby</button>
-      </div>
+      <>
+        <div style={{ padding: 32, color: '#fff', maxWidth: 500, margin: '40px auto', textAlign: 'center' }}>
+          <h2>Game Over</h2>
+          <p>This game has ended.</p>
+          <ScoreBoard players={players} />
+          <button style={{ marginTop: 16 }} onClick={() => onNavigate('/lobby')}>Back to lobby</button>
+        </div>
+        <LastHandRecap gameId={gameData.id} handNumber={gameData.last_hand_number} />
+      </>
     )
   }
 
   // ── Waiting for players ─────────────────────────────────────────────────────
   if (status === 'waiting') {
-    if (unseatedOnWaiting) return null
+    if (!players.some(p => String(p.user_id) === myUserId)) return null
     const amIn = true
     return (
-      <div style={{ padding: 32, color: '#fff', maxWidth: 500, margin: '0 auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h2 style={{ margin: 0 }}>{gameData.name}</h2>
-          {amIn && (
-            <button className="outline contrast" onClick={handleLeave}
-              aria-busy={leaving} disabled={leaving} style={{ fontSize: '0.85rem' }}>
-              Leave game
-            </button>
-          )}
-        </div>
+      <>
+        <div style={{ padding: 32, color: '#fff', maxWidth: 500, margin: '0 auto' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <h2 style={{ margin: 0 }}>{gameData.name}</h2>
+            {amIn && (
+              <button className="outline contrast" onClick={handleLeave}
+                aria-busy={leaving} disabled={leaving} style={{ fontSize: '0.85rem' }}>
+                Leave game
+              </button>
+            )}
+          </div>
 
-        <div style={{ marginTop: 8 }}>
-          <div style={{ fontSize: '0.72rem', color: '#888', marginBottom: 3 }}>Game options</div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <SettingsSummary
-              settings={currentSettings}
-              style={{ color: '#ccc', fontSize: '0.85rem' }}
-            />
-            <button className="outline" style={{ fontSize: '0.8rem', padding: '2px 10px' }}
-              onClick={() => setShowOptions(true)}>
-              ⚙ Options
+          <div style={{ marginTop: 8 }}>
+            <div style={{ fontSize: '0.72rem', color: '#888', marginBottom: 3 }}>Game options</div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <SettingsSummary
+                settings={currentSettings}
+                style={{ color: '#ccc', fontSize: '0.85rem' }}
+              />
+              <button className="outline" style={{ fontSize: '0.8rem', padding: '2px 10px' }}
+                onClick={() => setShowOptions(true)}>
+                ⚙ Options
+              </button>
+            </div>
+          </div>
+          <GameOptionsPanel
+            mode="update"
+            gameId={gameId}
+            open={showOptions}
+            values={currentSettings}
+            onUpdated={handleSettingsUpdate}
+            onClose={() => setShowOptions(false)}
+            role={isGameAdmin ? 'admin' : 'player'}
+            botSuggestionEnabled={showBotSuggestion}
+            onBotSuggestionChange={handleBotSuggestionChange}
+          />
+
+          <p style={{ marginTop: 16 }}>Waiting for players… ({players.length}/5)</p>
+          <ul>{players.map(p => (
+            <li key={p.user_id}>
+              {p.username}
+              {String(p.user_id) === String(adminUserId) && (
+                <span className="badge badge-game-admin" aria-label="Game admin" style={{ marginLeft: 6 }} />
+              )}
+            </li>
+          ))}</ul>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            {isGameAdmin && !isTestMode && players.length < 5 && (
+              <button className="secondary" onClick={handleFillWithBots}>
+                Fill with Bots
+              </button>
+            )}
+            {isGameAdmin && (
+              <button className="outline contrast" onClick={handleEndGame}>End game</button>
+            )}
+            <button className="outline" onClick={() => onNavigate('/lobby')}>
+              Back to lobby
             </button>
           </div>
         </div>
-        <GameOptionsPanel
-          mode="update"
-          gameId={gameId}
-          open={showOptions}
-          values={currentSettings}
-          onUpdated={handleSettingsUpdate}
-          onClose={() => setShowOptions(false)}
-          role={isGameAdmin ? 'admin' : 'player'}
-          botSuggestionEnabled={showBotSuggestion}
-          onBotSuggestionChange={handleBotSuggestionChange}
-        />
-
-        <p style={{ marginTop: 16 }}>Waiting for players… ({players.length}/5)</p>
-        <ul>{players.map(p => (
-          <li key={p.user_id}>
-            {p.username}
-            {String(p.user_id) === String(adminUserId) && (
-              <span className="badge badge-game-admin" aria-label="Game admin" style={{ marginLeft: 6 }} />
-            )}
-          </li>
-        ))}</ul>
-        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-          {isGameAdmin && !isTestMode && players.length < 5 && (
-            <button className="secondary" onClick={handleFillWithBots}>
-              Fill with Bots
-            </button>
-          )}
-          {isGameAdmin && (
-            <button className="outline contrast" onClick={handleEndGame}>End game</button>
-          )}
-          <button className="outline" onClick={() => onNavigate('/lobby')}>
-            Back to lobby
-          </button>
-        </div>
-      </div>
+        <LastHandRecap gameId={gameData.id} handNumber={gameData.last_hand_number} />
+      </>
     )
   }
 
