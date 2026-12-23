@@ -843,14 +843,26 @@ export function computeScores(state) {
     `${pickerWon ? 'Picker wins' : 'Opponents win'}. Multiplier: ×${multiplier}${multiplierParts ? ` (${multiplierParts})` : ''}.`
   )
 
-  const fmt = (n) => (n >= 0 ? '+' : '') + n
-  let scoreLine = `${playerMarker(picker)}: ${fmt(scores[picker])}`
-  if (partner) scoreLine += `, ${playerMarker(partner)}: ${fmt(scores[partner])}`
-  scoreLine += `. Rest ${pickerWon ? 'lost' : 'earned'} ${Math.abs(scores[opponents[0]])}.`
-  state.log.push(scoreLine)
+  const named = [picker]
+  if (partner) named.push(partner)
+  state.log.push(formatScoreLine(scores, named))
   if (brentRuleApplies) state.log.push('Brent rule: only the picker pays.')
 
   return scores
+}
+
+// The log line every hand result ends with: the named players' scores, then the
+// one score everyone else shares.
+function formatScoreLine(scores, named) {
+  const parts = named.map(uid => {
+    let sign = ''
+    if (scores[uid] >= 0) sign = '+'
+    return `${playerMarker(uid)}: ${sign}${scores[uid]}`
+  })
+  const restScore = scores[Object.keys(scores).find(uid => !named.includes(uid))]
+  let verb = 'earned'
+  if (restScore < 0) verb = 'lost'
+  return `${parts.join(', ')}. Rest ${verb} ${Math.abs(restScore)}.`
 }
 
 // ─── Leaster ─────────────────────────────────────────────────────────────────
@@ -889,6 +901,7 @@ export function resolveLeaster(state) {
   state.log.push(
     `Leaster! ${playerMarker(winner)} wins with ${pointsByPlayer[winner]} points in ${tricksByPlayer[winner]} tricks.`
   )
+  state.log.push(formatScoreLine(scores, [winner]))
 
   return { winner, scores }
 }
@@ -929,6 +942,7 @@ export function resolveSchwanzer(state) {
     .map(uid => `${playerMarker(uid)}: ${pointsByPlayer[uid]}pts`)
     .join(', ')
   state.log.push(`Schwanzer! Points — ${breakdown}. ${playerMarker(loser)} had the most and loses.`)
+  state.log.push(formatScoreLine(scores, [loser]))
 
   return { loser, scores }
 }
