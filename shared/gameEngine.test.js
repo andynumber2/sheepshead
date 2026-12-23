@@ -221,9 +221,23 @@ describe('resolveSchwanzer', () => {
     }
     const state = makeState(hands, ['p1','p2','p3','p4','p5'])
     resolveSchwanzer(state)
-    expect(state.log.length).toBe(1)
+    expect(state.log.length).toBe(2)
     expect(state.log[0]).toContain('p1')
     expect(state.log[0]).toContain('loses')
+  })
+
+  it('logs the score each player lost or earned', () => {
+    const noPoints = [c('7','S'), c('8','S'), c('9','S'), c('A','S'), c('10','S'), c('K','S')]
+    const hands = {
+      p1: noPoints,
+      p2: noPoints,
+      p3: [c('Q','C'), c('7','C'), c('8','C'), c('9','C'), c('A','C'), c('10','C')],  // 3 pts, loses
+      p4: noPoints,
+      p5: noPoints,
+    }
+    const state = makeState(hands, ['p1','p2','p3','p4','p5'])
+    resolveSchwanzer(state)
+    expect(state.log[1]).toBe('{{player:p3}}: -4. Rest earned 1.')
   })
 
   it('wraps every player id in markers', () => {
@@ -1515,10 +1529,11 @@ describe('resolveLeaster', () => {
       makeTrick('p3', ['7','7','7','7','7']),
     ]
     const state = leasterState(tricks)
-    resolveLeaster(state)
-    expect(state.log.length).toBe(1)
+    const { winner } = resolveLeaster(state)
+    expect(state.log.length).toBe(2)
     expect(state.log[0]).toContain('Leaster')
     expect(state.log[0]).toMatch(/^Leaster! \{\{player:p\d\}\} wins with \d+ points in \d+ tricks\.$/)
+    expect(state.log[1]).toBe(`${playerMarker(winner)}: +4. Rest lost 1.`)
   })
 })
 
