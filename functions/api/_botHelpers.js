@@ -18,6 +18,7 @@ import {
 } from '../../shared/botStrategy.js'
 
 import { actionInsert } from './_gameWrites.js'
+import { notTestGameSql } from './_helpers.js'
 
 // ─── finishHand ───────────────────────────────────────────────────────────────
 // Called when the hand reaches scoring phase. Pushes the score events and the
@@ -41,15 +42,15 @@ export async function finishHand(DB, gameId, state, statements, seatOverrides = 
     ).bind(Number(userId), gameId, state.handNumber, delta)
   )
 
-  // Upsert user_scores (increment lifetime totals)
+  // Upsert user_scores (increment lifetime totals). Test games add nothing here.
   const upsertStmts = Object.entries(scores).map(([userId, delta]) =>
     DB.prepare(`
       INSERT INTO user_scores (user_id, lifetime_score, updated_at)
-      VALUES (?, ?, datetime('now'))
+      SELECT ?1, ?2, datetime('now') WHERE ${notTestGameSql('?3')}
       ON CONFLICT(user_id) DO UPDATE SET
         lifetime_score = lifetime_score + excluded.lifetime_score,
         updated_at = datetime('now')
-    `).bind(Number(userId), delta)
+    `).bind(Number(userId), delta, gameId)
   )
 
   // Complete the current hands row
