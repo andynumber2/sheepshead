@@ -1,4 +1,4 @@
-import { json, err, getUser, getDayScoreRange, getScoreTimezone } from '../_helpers.js'
+import { json, err, getUser, getDayScoreRange, getScoreTimezone, notTestGameSql } from '../_helpers.js'
 
 export async function onRequestGet({ request, env }) {
   const user = await getUser(request, env.DB)
@@ -12,7 +12,9 @@ export async function onRequestGet({ request, env }) {
   ).bind(user.user_id).first()
 
   const todayRow = await env.DB.prepare(
-    'SELECT COALESCE(SUM(delta), 0) as total FROM score_events WHERE user_id = ? AND recorded_at >= ? AND recorded_at < ?'
+    `SELECT COALESCE(SUM(delta), 0) as total FROM score_events
+     WHERE user_id = ? AND recorded_at >= ? AND recorded_at < ?
+       AND ${notTestGameSql('score_events.game_id')}`
   ).bind(user.user_id, dayStart, dayEnd).first()
 
   return json({

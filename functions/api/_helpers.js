@@ -100,7 +100,8 @@ export function sessionCookie(token, expire = false) {
 }
 
 /**
- * Returns [startISO, endISO] as UTC ISO strings bounding "today" in the given timezone.
+ * Returns [start, end] in UTC bounding "today" in the given timezone. Both use the format
+ * of SQLite's datetime('now'), because recorded_at is compared with them as text.
  * Uses Intl for DST-correct boundary calculation.
  *
  * @param {string} timezone  IANA timezone name, e.g. 'America/Chicago'
@@ -112,7 +113,18 @@ export function getDayScoreRange(timezone) {
   const [y, m, d] = today.split('-').map(Number)
   const start = _localMidnightUTC(y, m, d,     timezone)
   const end   = _localMidnightUTC(y, m, d + 1, timezone)
-  return [start.toISOString(), end.toISOString()]
+  return [_sqliteDatetime(start), _sqliteDatetime(end)]
+}
+
+function _sqliteDatetime(date) {
+  return date.toISOString().slice(0, 19).replace('T', ' ')
+}
+
+// SQL condition that is true unless the game is a test game. Test games keep their
+// own scores, but those must not reach day or lifetime scores. `gameId` is a column
+// name or a placeholder, never a value.
+export function notTestGameSql(gameId) {
+  return `(SELECT json_extract(settings_json, '$.is_test_mode') FROM games WHERE id = ${gameId}) IS NOT 1`
 }
 
 function _localMidnightUTC(y, m, d, timezone) {

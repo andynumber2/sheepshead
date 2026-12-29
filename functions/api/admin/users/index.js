@@ -1,4 +1,4 @@
-import { json, err, requireAdmin, getDayScoreRange, getScoreTimezone, AuthError } from '../../_helpers.js'
+import { json, err, requireAdmin, getDayScoreRange, getScoreTimezone, notTestGameSql, AuthError } from '../../_helpers.js'
 
 export async function onRequestGet({ request, env }) {
   try {
@@ -13,6 +13,7 @@ export async function onRequestGet({ request, env }) {
          COALESCE((
            SELECT SUM(se.delta) FROM score_events se
            WHERE se.user_id = u.id AND se.recorded_at >= ? AND se.recorded_at < ?
+             AND ${notTestGameSql('se.game_id')}
          ), 0) AS day_score
        FROM users u
        LEFT JOIN user_scores us ON us.user_id = u.id

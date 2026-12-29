@@ -1,4 +1,4 @@
-import { json, err, requireUser, getDayScoreRange, getScoreTimezone, AuthError } from '../../_helpers.js'
+import { json, err, requireUser, getDayScoreRange, getScoreTimezone, notTestGameSql, AuthError } from '../../_helpers.js'
 import { getPlayerView } from '../../../../shared/gameEngine.js'
 import { readSettings } from '../../../../shared/gameSettings.js'
 import { touchPresenceStatement, replaceableFromRows, sweepStaleGames } from '../../_seats.js'
@@ -56,7 +56,8 @@ export async function onRequestGet({ request, env, params }) {
       SELECT
         user_id,
         COALESCE(SUM(CASE WHEN game_id = ?1 THEN delta ELSE 0 END), 0) AS game_score,
-        COALESCE(SUM(CASE WHEN recorded_at >= ?2 AND recorded_at < ?3 THEN delta ELSE 0 END), 0) AS day_score
+        COALESCE(SUM(CASE WHEN recorded_at >= ?2 AND recorded_at < ?3
+          AND ${notTestGameSql('score_events.game_id')} THEN delta ELSE 0 END), 0) AS day_score
       FROM score_events
       WHERE user_id IN (${playerSet})
       GROUP BY user_id
