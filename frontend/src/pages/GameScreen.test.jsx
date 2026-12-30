@@ -16,7 +16,10 @@ import { FakeGame, PICK_DEAL, UNDER_DEAL } from '../game/testGames.js'
 let game
 let user
 const nav = vi.fn()
-const wait = ms => act(() => vi.advanceTimersByTimeAsync(ms))
+// In small steps, so the page reacts between timers as it would in a browser.
+async function wait(ms) {
+  for (let left = ms; left > 0; left -= 100) await act(() => vi.advanceTimersByTimeAsync(Math.min(100, left)))
+}
 const poll = () => wait(2000)
 const status = () => screen.getByRole('status').textContent.replace(/\uFE0E/g, '')
 const button = name => screen.getByRole('button', { name })
@@ -352,6 +355,39 @@ describe('when something goes wrong', () => {
     expect(seat('Emma')).toBeInTheDocument()
     await poll()
     expect(status()).toBe('Your lead')
+  })
+
+  test("a bot's card that fails to send is asked for again, so the game never stalls", async () => {
+    await open(calledClubs({ players: { 1: { is_bot: 1, bot_type: 'play' } } }).act('play_card', 1, { cardId: 'AD' }))
+    api.games.action.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await wait(700)
+    expect(sent('bot_play')).toHaveLength(1)
+    expect(game.actor).toBe('2')
+    await wait(3000)
+    expect(sent('bot_play')).toHaveLength(2)
+    expect(game.actor).toBe('3')
+  })
+
+  test('tapping the last card before it plays itself sends it once, with no error', async () => {
+    const g = calledClubs()
+    await open(g.stepUntil(x => x.state.tricks.length === 5 && x.actor === '1' && x.state.currentTrick.length < 4))
+    await wait(100)
+    const last = document.querySelector('.hand button')
+    await press(last)
+    await press(document.querySelector('.hand button'))
+    await wait(1000)
+    expect(sent('play_card')).toHaveLength(1)
+    expect(status()).not.toMatch(/Not your turn/)
+  })
+
+  test('the last card is sent again if the first try fails', async () => {
+    const g = calledClubs()
+    await open(g.stepUntil(x => x.state.tricks.length === 5 && x.actor === '1'))
+    api.games.action.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await wait(500)
+    expect(sent('play_card')).toHaveLength(1)
+    await wait(3000)
+    expect(sent('play_card').length).toBeGreaterThan(1)
   })
 
   test('a game that does not exist says so', async () => {

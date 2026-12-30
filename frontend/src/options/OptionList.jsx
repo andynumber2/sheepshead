@@ -2,7 +2,7 @@ import { useState } from 'react'
 import './options.css'
 import Button from '../ui/Button.jsx'
 import { words } from '../lib/wording.js'
-import { OPTIONS, optionValues, optionValueLabel } from './optionInfo.js'
+import { OPTIONS, DEFAULT_SETTINGS, changedFromDefaults, optionValues, optionValueLabel } from './optionInfo.js'
 
 // All six options with their values, to read at a glance during a game. The
 // game admin taps one to change it; nothing is sent until Done.
@@ -50,7 +50,14 @@ export default function OptionList({ settings, canEdit, onSave }) {
           <Button kind="primary" onClick={save} busy={saving}>{words.done}</Button>
         </div>
       )}
-      {changed.length === 0 && <p className="soft small option-note">{canEdit ? words.optionsApplyNext : words.optionsAdminOnly}</p>}
+      {changed.length === 0 && (
+        <div className="option-note">
+          <p className="soft small">{canEdit ? words.optionsApplyNext : words.optionsAdminOnly}</p>
+          {canEdit && changedFromDefaults(saved).length > 0 && (
+            <button type="button" className="link-button small" onClick={() => setEdits(DEFAULT_SETTINGS)}>{words.resetDefaults}</button>
+          )}
+        </div>
+      )}
     </section>
   )
 }

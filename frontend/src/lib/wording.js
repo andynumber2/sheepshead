@@ -316,7 +316,7 @@ export const words = {
   houseRules: 'House rules',
   changed: n => `${n} changed`,
   resetDefaults: 'Reset to defaults',
-  readRule: name => `Read about ${name}`,         // NEW (screen readers only)
+  readRule: name => `Learn more about ${name}`,         // NEW (screen readers only)
   learnMore: 'Learn more',                        // NEW
   yes: 'Yes',
   no: 'No',

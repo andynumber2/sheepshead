@@ -162,7 +162,7 @@ describe('creating a game', () => {
     choose('When everyone passes', 'Schwanzers')
     expect(screen.getByText('No cards are played. The hand with the most Schwanzer points loses.')).toBeInTheDocument()
     await click('Reset to defaults')
-    await click('Read about Brent rule')
+    await click('Learn more about Brent rule')
     expect(screen.getByRole('dialog', { name: 'Rules' })).toBeInTheDocument()
     await click('Back')
     await submit()

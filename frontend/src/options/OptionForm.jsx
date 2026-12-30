@@ -32,10 +32,7 @@ function OptionField({ option, value, onChange, onReadRule }) {
   return (
     <fieldset className="option">
       <legend>{option.name}</legend>
-      <p className="soft small">
-        {option.describe(value)}{' '}
-        <button type="button" className="link-button" aria-label={words.readRule(option.name)} onClick={() => onReadRule(option.ruleId)}>{words.learnMore}</button>
-      </p>
+      <p className="soft small">{option.describe(value)}</p>
       <div className="option-choices">
         {option.values.map(v => (
           <label key={String(v.value)} className="choice">
@@ -43,6 +40,7 @@ function OptionField({ option, value, onChange, onReadRule }) {
             <span>{v.label}</span>
           </label>
         ))}
+        <button type="button" className="link-button small" aria-label={words.readRule(option.name)} onClick={() => onReadRule(option.ruleId)}>{words.learnMore}</button>
       </div>
     </fieldset>
   )

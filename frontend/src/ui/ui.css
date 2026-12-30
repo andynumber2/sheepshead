@@ -64,7 +64,8 @@ button.card[aria-disabled=true] { cursor: default; }
 }
 .tile.is-red { color: var(--suit-red); }
 .tile.is-winning { box-shadow: 0 0 0 3px var(--attention); }
-.tile.is-faded { opacity: .45; }
+.tile.is-faded { background: var(--card-played); text-decoration: line-through; }
+.tile.is-faded.is-red { color: var(--suit-red-played); }
 .tile-back { background: var(--bot); }
 .tiles { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 

@@ -20,8 +20,9 @@
 .recap-table .led .tile { outline: 2px dashed var(--ink); outline-offset: 3px; }
 .recap-table .is-winning { outline: none; }
 .recap-scores { width: 100%; max-width: 460px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.recap-scores th, .recap-scores td { padding: 4px 0; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; }
-.recap-scores tbody th, .recap-scores caption { text-align: left; overflow-wrap: anywhere; }
+.recap-scores th, .recap-scores td { padding: 4px 0 4px var(--space-3); border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; }
+.recap-scores tbody th, .recap-scores caption { padding-left: 0; text-align: left; overflow-wrap: anywhere; }
+.recap-scores td { white-space: nowrap; }
 .recap-scores caption { font-size: var(--text-l); font-weight: 700; }
 .recap .schwanzer { max-width: 460px; }
 
@@ -36,5 +37,5 @@
 @media (min-width: 800px) {
   .replay { grid-template-columns: minmax(0, 1fr) 320px; }
   .replay-main { grid-column: 1; }
-  .replay-hands { grid-column: 2; grid-row: 1 / 3; }
+  .replay-hands { grid-column: 2; grid-row: 1 / 3; align-content: start; }
 }

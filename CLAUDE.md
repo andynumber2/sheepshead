@@ -17,6 +17,13 @@ npm install
 # Run full dev environment (Vite on :3000, Wrangler on :8788)
 npm run dev
 
+# Run the unit tests (server, shared rules, and frontend)
+npm test
+
+# Run the browser tests: every screen at eight sizes, on a throwaway local database.
+# Needs once: npx playwright install chromium webkit
+npm run test:e2e
+
 # Build frontend only
 npm run build
 
@@ -62,6 +69,9 @@ Cascade handles `game_players`, `game_state`, `hands`, `hand_actions`, `hand_pla
 ## Architecture
 
 - **`frontend/`** — React 18 SPA built with Vite. Dev server runs on port 3000 and proxies `/api/*` to the Wrangler local server on port 8788.
+  - `src/game/` holds what a game screen does (turn, timers, trick hold, results) without layout. `src/table/` draws the table from values it is given. The screens hold no game rules: those come from `shared/` or the server.
+  - All wording is in `src/lib/wording.js` and all design values are in `src/styles/tokens.css`. Do not reword without asking.
+- **`e2e/`** — Playwright browser tests. `e2e/support/fakeGame.js` runs the real engine in memory, so a test can open any point in a hand.
 - **`functions/api/`** — Cloudflare Pages Functions. Each file under `functions/` maps directly to an API route (e.g. `functions/api/hello.js` → `/api/hello`). The `context` object provides access to the D1 database via `context.env.DB`.
 - **`migrations/`** — SQL migration files applied via Wrangler to the D1 database named `sheepshead-db`.
 - **`wrangler.toml`** — Cloudflare config: D1 binding (`DB`), Pages build output dir (`frontend/dist`).
@@ -81,7 +91,7 @@ Eventually, there will be a mobile app created which will be able to connect alo
 
 ## RULES Sync
 
-`docs/RULES.md` contains a plain-English description of the game rules. **Whenever you change game rules in `shared/gameEngine.js`, also update `docs/RULES.md` to match.**
+`docs/RULES.md` contains a plain-English description of the game rules. **Whenever you change game rules in `shared/gameEngine.js`, also update `docs/RULES.md` and the app's rules page (`frontend/src/rules/rulesText.js`) to match.**
 
 ## BOTS Sync
 `docs/BOTS.md` contains a plain-English description of the bot's strategy. **Whenever you change bot strategy in `shared/botStrategy.js` or `shared/botInference.js`, also update `docs/BOTS.md` to match.** When you are asked to work on bot strategy, read `docs/BOTS.md` first for context. Always compare `docs/BOTS.md` to the code before working on strategy and make sure they are consistent with each other. If they are not, STOP, and let the user know there is an inconsistency so they can decide whether to fix it or not.

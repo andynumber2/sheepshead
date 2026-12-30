@@ -69,6 +69,16 @@ describe('OptionList', () => {
     expect(row('Misdeal')).toHaveTextContent('Off')
   })
 
+  test('the defaults can be put back, and are sent like any other change', async () => {
+    const onSave = vi.fn().mockResolvedValue()
+    render(<OptionList settings={{ ...DEFAULT_SETTINGS, johnny_blitz: true }} canEdit onSave={onSave} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }))
+    expect(row('Johnny Blitz')).toHaveTextContent('Off')
+    expect(onSave).not.toHaveBeenCalled()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Done' })) })
+    expect(onSave).toHaveBeenCalledWith({ johnny_blitz: false })
+  })
+
   test('other players see the values and no buttons', () => {
     render(<OptionList settings={DEFAULT_SETTINGS} canEdit={false} />)
     expect(screen.queryByRole('button')).toBeNull()

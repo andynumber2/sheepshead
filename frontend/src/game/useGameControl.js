@@ -77,10 +77,10 @@ export function useGameControl({ gameId, user, onNavigate }) {
   useEffect(() => {
     const state    = gameData?.state
     const isTestMode = gameData?.settings?.is_test_mode
-    if (paused) {
-      stopTimer(autoPlayRef)
-      return
-    }
+    // The game moved on, for example because the player tapped the card first.
+    const isStale = autoPlayRef.current.key !== lastCardKey(state, currentTurnPlayer(state))
+    if (paused || isStale) stopTimer(autoPlayRef)
+    if (paused) return
     if (!state || state.phase !== 'playing') return
 
     const turnUserId = currentTurnPlayer(state)
@@ -109,13 +109,14 @@ export function useGameControl({ gameId, user, onNavigate }) {
 
     // Schedule the play — but only once per (turn, trick-progress) pair so
     // repeated polling of an unchanged state doesn't keep resetting the timer.
-    const key = `${state.handNumber}:${turnUserId}:${state.currentTrick?.length ?? 0}`
+    const key = lastCardKey(state, turnUserId)
     if (autoPlayRef.current.key === key) return
     if (autoPlayRef.current.timer) clearTimeout(autoPlayRef.current.timer)
     autoPlayRef.current.key = key
     autoPlayRef.current.timer = setTimeout(() => {
       autoPlayRef.current.timer = null
       act('play_card', { cardId }, isActingForBot ? turnUserId : null)
+        .then(worked => { if (!worked) stopTimer(autoPlayRef) })   // try again on the next poll
     }, LAST_CARD_MS)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameData, myUserId, user.is_admin, paused])
@@ -160,7 +161,10 @@ export function useGameControl({ gameId, user, onNavigate }) {
         await api.games.action(gameId, 'bot_play', {})
         await refresh()
       } catch {
-        // State may have already advanced (e.g. another client acted); ignore.
+        // Another client may have acted first, or the request may have been
+        // lost. Either way, forget this try: the next poll shows the truth and
+        // asks again if the bot still has to play.
+        stopTimer(botPlayRef)
       }
     }, delay)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -319,6 +323,11 @@ export function useGameControl({ gameId, user, onNavigate }) {
     redealError, botSuggestion, showBotSuggestion, setShowBotSuggestion,
     act, redeal, control, fillWithBots, leaveNow, leaveGame, endGame, makeAdmin,
   }
+}
+
+function lastCardKey(state, turnUserId) {
+  if (!state) return null
+  return `${state.handNumber}:${turnUserId}:${state.currentTrick?.length ?? 0}`
 }
 
 function stopTimer(ref) {

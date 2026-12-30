@@ -16,6 +16,8 @@
   --card: #ffffff;
   --card-ink: #111111;
   --suit-red: #c4111c;
+  --card-played: #cfd6d3;  /* a card that is out of the hand, in the replay */
+  --suit-red-played: #a00c16;
 
   --bot: #56667a;
   --suggested: #8ecbff;
