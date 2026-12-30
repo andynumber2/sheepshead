@@ -6,7 +6,8 @@ import { shownCard, trickPoints } from './tableModel.js'
 // How long a finished trick stays on the table. A first guess, to be tuned once
 // it has been played live.
 export const TRICK_HOLD_MS = 1700
-const RETRY_MS = 1000
+const LOAD_MS = 5000     // the longest the table waits for a result
+const MAX_TRIES = 10     // then the result is given up; hand history still has it
 
 /**
  * Decides what the table shows and when, so a player can follow the game by
@@ -29,9 +30,12 @@ export function useTableFlow(game) {
   const [result, setResult] = useState(null)
 
   const live = useRef(null)          // the newest game response
-  const seen = useRef(null)          // { gameId, lastHand, handNumber, tricks }
+  const drawnHand = useRef(null)     // the hand number on the table
+  const tricks = useRef(0)           // how many of its tricks have been shown
+  const settled = useRef(0)          // the last hand whose end has been dealt with
+  const failures = useRef(0)         // tries that failed for the hand after it
+  const settling = useRef(false)
   const timer = useRef(null)
-  const ending = useRef(false)
   const resultOpen = useRef(false)
   const mounted = useRef(true)
 
@@ -48,41 +52,40 @@ export function useTableFlow(game) {
     timer.current = setTimeout(resolve, ms)
   })
 
-  const release = useCallback(() => {
-    ending.current = false
-    setFrozen(false)
-    setHold(null)
-    setShown(live.current)
-  }, [])
+  function draw(next) {
+    drawnHand.current = next.state?.handNumber ?? null
+    tricks.current = next.state?.tricks?.length ?? 0
+    setShown(next)
+  }
 
   useEffect(() => {
     if (!game) return
-    live.current = game
-    const before = seen.current
-    const now = {
-      gameId: game.id,
-      lastHand: game.last_hand_number ?? 0,
-      handNumber: game.state?.handNumber ?? null,
-      tricks: game.state?.tricks?.length ?? 0,
-    }
-    seen.current = now
+    const lastHand = game.last_hand_number ?? 0
 
     // The first look at a game is the starting point: whatever already happened
     // is not news.
-    if (!before || before.gameId !== game.id) {
-      setShown(game)
+    if (live.current?.id !== game.id) {
+      live.current = game
+      settled.current = lastHand
+      draw(game)
       return
     }
-    if (now.lastHand > before.lastHand) {
-      endHand(before.lastHand, now.lastHand)
+    // A slow answer can arrive after a newer one. Hands never un-finish.
+    if (lastHand < (live.current.last_hand_number ?? 0)) return
+
+    live.current = game
+    if (settling.current) return
+    if (lastHand > settled.current) {
+      settleHands()
       return
     }
-    if (ending.current) return
-    if (now.handNumber === before.handNumber && now.tricks > before.tricks) {
-      showTrick(game.state.lastTrick, game.state.tricks[now.tricks - 1].winner)
-      wait(TRICK_HOLD_MS).then(() => { if (mounted.current && !ending.current) setHold(null) })
+    const { state } = game
+    const count = state?.tricks?.length ?? 0
+    if (state && state.handNumber === drawnHand.current && count > tricks.current) {
+      showTrick(state.lastTrick, state.tricks[count - 1].winner)
+      wait(TRICK_HOLD_MS).then(() => { if (mounted.current && !settling.current) setHold(null) })
     }
-    setShown(game)
+    draw(game)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game])
 
@@ -90,31 +93,51 @@ export function useTableFlow(game) {
     setHold({ plays, winnerId, cardId: shownCard(plays.find(p => p.userId === winnerId)), points })
   }
 
-  // One or more hands ended since the last poll.
-  async function endHand(lastSeen, newest) {
-    ending.current = true
-    setFrozen(true)
+  // Deals with every hand that has ended since the last one it dealt with, and
+  // with any that end meanwhile. Hands are never skipped: a recap that cannot
+  // be loaded lets the table move on and is asked for again on a later poll.
+  async function settleHands() {
+    settling.current = true
     const gameId = live.current.id
-    let ended
-    try {
-      ended = await loadEnded(gameId, lastSeen, newest)
-    } catch {
-      await wait(RETRY_MS)
-      ended = await loadEnded(gameId, lastSeen, newest).catch(() => ({ digest: null, others: 0 }))
+    const isCurrent = () => mounted.current && live.current.id === gameId
+    while (isCurrent() && (live.current.last_hand_number ?? 0) > settled.current) {
+      const from = settled.current
+      const to = live.current.last_hand_number
+      const onTable = drawnHand.current !== null && drawnHand.current <= to
+      setFrozen(onTable)
+
+      let ended = null
+      try {
+        ended = await loadEnded(gameId, from, to)
+        failures.current = 0
+      } catch {
+        failures.current += 1
+        if (failures.current < MAX_TRIES) break
+        failures.current = 0
+      }
+      if (!isCurrent()) return
+      settled.current = to
+      const digest = ended?.digest
+      if (!digest) continue
+
+      // The final trick belongs on the table only if that hand is still there.
+      if (onTable && digest.handNumber === drawnHand.current && digest.tricks.length > 0 && !resultOpen.current) {
+        const final = finalTrick(digest, live.current.state)
+        setShown(open => withFinalTrick(open, digest, final))
+        showTrick(final.plays, final.winnerId, final.points)
+        await wait(TRICK_HOLD_MS)
+        if (!isCurrent()) return
+      }
+      resultOpen.current = true
+      setResult(open => ({ digest, missed: ended.others + (open ? open.missed + 1 : 0) }))
+      setHold(null)
+      draw(live.current)
     }
-    if (!mounted.current || seen.current.lastHand !== newest) return   // a later hand took over
-    const { digest, others } = ended
-    if (digest && digest.tricks.length > 0 && !resultOpen.current) {
-      const final = finalTrick(digest, live.current.state)
-      setShown(open => withFinalTrick(open, digest, final))
-      showTrick(final.plays, final.winnerId, final.points)
-      await wait(TRICK_HOLD_MS)
-      if (!mounted.current || seen.current.lastHand !== newest) return
-    }
-    release()
-    if (!digest) return
-    setResult(open => ({ digest, missed: others + (open ? open.missed + 1 : 0) }))
-    resultOpen.current = true
+    settling.current = false
+    if (!isCurrent()) return
+    setFrozen(false)
+    setHold(null)
+    draw(live.current)
   }
 
   const closeResult = useCallback(() => {
@@ -131,17 +154,24 @@ export function useTableFlow(game) {
   }
 }
 
+function withTimeout(promise, ms) {
+  let timer
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Timed out.')), ms) })
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer))
+}
+
 // The newest ended hand that has a result, and how many others had one.
 // Doublers and misdeals have none.
 async function loadEnded(gameId, lastSeen, newest) {
   if (newest - lastSeen === 1) {
-    const digest = await api.recap.getDigest(gameId, newest)
+    const digest = await withTimeout(api.recap.getDigest(gameId, newest), LOAD_MS)
     return { digest: digest.result ? digest : null, others: 0 }
   }
-  const { hands } = await api.recap.listHands(gameId)
+  const { hands } = await withTimeout(api.recap.listHands(gameId), LOAD_MS)
   const withResult = hands.filter(h => h.handNumber > lastSeen && h.handNumber <= newest && h.result)
   if (withResult.length === 0) return { digest: null, others: 0 }
-  return { digest: await api.recap.getDigest(gameId, withResult[0].handNumber), others: withResult.length - 1 }
+  const digest = await withTimeout(api.recap.getDigest(gameId, withResult[0].handNumber), LOAD_MS)
+  return { digest, others: withResult.length - 1 }
 }
 
 // The table as it stood when the last card fell: six tricks and no cards left.

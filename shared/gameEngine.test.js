@@ -3936,3 +3936,14 @@ describe('trickLeaderId: who is winning a trick in progress', () => {
     expect(trickLeaderId([under, play('p2', 'AH'), play('p3', '7C')], {})).toBe('p3')
   })
 })
+
+describe('callAceUnder: the log line', () => {
+  it('names the ace and says a card was placed under', () => {
+    const cards = ids => ids.split(' ').map(id => ({ id, rank: id.slice(0, -1), suit: id.slice(-1) }))
+    let state = dealHand(['1', '2', '3', '4', '5'], 4, 1, 1)
+    state.hands = { 1: cards('QC JD AD 10S KS 9D'), 2: cards('QS JC 9H 8H KC 7C'), 3: cards('QD 7D AC 9C KH 8S'), 4: cards('JS 8D AH 10C 9S 7H'), 5: cards('JH KD AS 10H 8C 7S') }
+    state.blind = cards('QH 10D')
+    state = callAceUnder(bury(pick(state, '1'), '1', ['10S', 'KS']), '1', 'C', '9D')
+    expect(state.log.at(-1)).toBe(`${playerMarker('1')} called AC and placed a card under.`)
+  })
+})

@@ -11,8 +11,8 @@ const plain = lines => lines.map(l => l.replace(/\uFE0E/g, ''))
 
 describe('this hand', () => {
   test('starts after the last finished hand and leaves out every card play', () => {
-    const log = ['{{player:2}} passed.', '--- Hand 1 complete ---', '{{player:1}} picked.', '{{player:1}} called AC Under and placed an under card.', '{{player:1}} played the under card.', '{{player:2}} played 10H.', '{{player:2}} won the trick.', '{{player:2}} cracked! Hand stakes ×2.']
-    expect(plain(thisHandLines({ log }, players))).toEqual(['Andy picked.', 'Andy called A♣ Under and placed an under card.', 'KD cracked! Hand stakes ×2.'])
+    const log = ['{{player:2}} passed.', '--- Hand 1 complete ---', '{{player:1}} picked.', '{{player:1}} called AC and placed a card under.', '{{player:1}} played the under card.', '{{player:2}} played 10H.', '{{player:2}} won the trick.', '{{player:2}} cracked! Hand stakes ×2.']
+    expect(plain(thisHandLines({ log }, players))).toEqual(['Andy picked.', 'Andy called A♣ and placed a card under.', 'KD cracked! Hand stakes ×2.'])
   })
 })
 

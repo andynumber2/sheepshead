@@ -1,7 +1,7 @@
 const BLITZ_LABELS = { black: 'Black', red: 'Red', johnny: 'Johnny' }
 const PLAIN = {
   pick: 'picked', pass: 'passed', call_ace: 'called ace', call_ten: 'called ten', call_king: 'called king',
-  call_ace_under: 'called Under', go_alone: 'is going alone', crack: 'cracked', recrack: 'recracked', bury: 'buried', play_card: 'played',
+  call_ace_under: 'called ace and placed a card under', go_alone: 'is going alone', crack: 'cracked', recrack: 'recracked', bury: 'buried', play_card: 'played',
 }
 
 // A few words for one step of a hand.

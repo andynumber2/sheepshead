@@ -21,7 +21,8 @@ function follow() {
   const hook = renderHook(props => useTableFlow(props.game), { initialProps: { game: game.response('1') } })
   return {
     get now() { return hook.result.current },
-    async poll() { hook.rerender({ game: game.response('1') }); await settle() },
+    async show(response) { hook.rerender({ game: response }); await settle() },
+    async poll() { await this.show(game.response('1')) },
   }
 }
 const untilTricks = n => game.stepUntil(g => g.state.tricks.length === n && g.state.phase === 'playing')
@@ -143,9 +144,85 @@ describe('the end of a hand', () => {
     const flow = follow()
     untilHand(2)
     await flow.poll()
-    await wait(TRICK_HOLD_MS)
+    // The table still shows hand 1, so hand 2's last trick is not put on it.
+    expect(flow.now.hold).toBeNull()
+    expect(flow.now.shown.state.handNumber).toBe(3)
     expect(flow.now.result.digest.handNumber).toBe(2)
     expect(flow.now.result.missed).toBe(1)
+  })
+
+  describe('a second hand that ends while the first result is still loading', () => {
+    async function endTwice(secondHand) {
+      start()
+      untilTricks(5)
+      const flow = follow()
+      untilHand(1)
+      const first = game.digest(1)
+      let answer
+      api.recap.getDigest.mockReturnValueOnce(new Promise(resolve => { answer = resolve }))
+      await flow.poll()
+      secondHand()
+      await flow.poll()
+      await act(async () => answer(first))
+      await wait(TRICK_HOLD_MS)
+      await flow.poll()
+      await wait(TRICK_HOLD_MS)
+      return flow
+    }
+
+    test('the first is counted', async () => {
+      const flow = await endTwice(() => untilHand(2))
+      expect(flow.now.result.digest.handNumber).toBe(2)
+      expect(flow.now.result.missed).toBe(1)
+    })
+
+    test('the first is shown when the second was a Doubler', async () => {
+      const flow = await endTwice(() => { for (let i = 0; i < 5; i++) game.act('pass', game.actor) })
+      expect(flow.now.result.digest.handNumber).toBe(1)
+      expect(flow.now.result.missed).toBe(0)
+    })
+  })
+
+  test('a result that could not be loaded appears once the connection is back', async () => {
+    start()
+    untilTricks(5)
+    const flow = follow()
+    untilHand(1)
+    api.recap.getDigest.mockRejectedValue(new TypeError('Failed to fetch'))
+    await flow.poll()
+    await wait(1500)
+    expect(flow.now.shown.state.handNumber).toBe(2)
+    expect(flow.now.paused).toBe(false)
+    api.recap.getDigest.mockImplementation(async (id, n) => game.digest(n))
+    await flow.poll()
+    expect(flow.now.result.digest.handNumber).toBe(1)
+  })
+
+  test('a recap request that never answers does not hold the table', async () => {
+    start()
+    untilTricks(5)
+    const flow = follow()
+    untilHand(1)
+    api.recap.getDigest.mockReturnValue(new Promise(() => {}))
+    await flow.poll()
+    for (let i = 0; i < 20; i++) await wait(1000)
+    expect(flow.now.shown.state.handNumber).toBe(2)
+    expect(flow.now.paused).toBe(false)
+  })
+
+  test('an old response that arrives late does not bring a closed result back', async () => {
+    start()
+    untilTricks(5)
+    const flow = follow()
+    const late = game.response('1')
+    untilHand(1)
+    await flow.poll()
+    await wait(TRICK_HOLD_MS)
+    act(() => flow.now.closeResult())
+    await flow.show(late)
+    expect(flow.now.shown.state.handNumber).toBe(2)
+    await flow.poll()
+    expect(flow.now.result).toBeNull()
   })
 
   test('a Doubler never opens the panel, and never closes one', async () => {

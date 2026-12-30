@@ -73,19 +73,37 @@ export default function ActiveGame({ control, user, onNavigate }) {
   const slots = useHandSlots(state, handId, handId ? handOf(handId) : [])
 
   const status = statusFor({
-    state, players, actorId, viewerId, hold, underSuit,
+    // Behind an open result the line still speaks to the player whose turn it is.
+    state, players, actorId: hold || flow.frozen ? null : viewer.actorId, viewerId, hold, underSuit,
     offline: control.offline, failure: control.failure,
   })
-  const coveredNow = covered && !hold && !status.error
+  const coveredNow = covered && !hold && !control.offline
+
+  let cover = null
+  if (result) {
+    const yourTurn = viewer.viewerId && !viewer.me.stand_in && turnUserId === viewer.viewerId
+    cover = (
+      <ResultPanel
+        result={result} viewerId={viewerId}
+        nextLabel={yourTurn ? words.nextHandYourTurn : words.nextHand}
+        onNext={flow.closeResult}
+        onSeeHand={() => overlays.open({ kind: 'recap', handNumber: result.digest.handNumber })}
+        onHistory={() => overlays.open({ kind: 'history' })}
+      />
+    )
+  }
 
   if (state.phase === 'misdeal') {
     return (
       <Frame bar={<Bar state={state} onMenu={() => overlays.open({ kind: 'menu' })} />} side={<Side {...{ game, control, viewer, isTestAdmin }} />} overlays={overlays}>
-        <MisdealTable
-          state={state} players={players} viewerId={viewerId}
-          canRedeal={!watching && !covered} onRedeal={() => control.redeal(state.handNumber)} busy={control.busy}
-          error={control.redealError?.handNumber === state.handNumber ? control.redealError.message : null}
-        />
+        {cover && <div className="misdeal"><div className="panel">{cover}</div></div>}
+        {!cover && (
+          <MisdealTable
+            state={state} players={players} viewerId={viewerId}
+            canRedeal={!watching && !covered} onRedeal={() => control.redeal(state.handNumber)} busy={control.busy}
+            error={control.redealError?.handNumber === state.handNumber ? control.redealError.message : null}
+          />
+        )}
       </Frame>
     )
   }
@@ -107,20 +125,6 @@ export default function ActiveGame({ control, user, onNavigate }) {
     }
   }
 
-  let cover = null
-  if (result) {
-    const yourTurn = viewer.viewerId && !viewer.me.stand_in && turnUserId === viewer.viewerId
-    cover = (
-      <ResultPanel
-        result={result} viewerId={viewerId}
-        nextLabel={yourTurn ? words.nextHandYourTurn : words.nextHand}
-        onNext={flow.closeResult}
-        onSeeHand={() => overlays.open({ kind: 'recap', handNumber: result.digest.handNumber })}
-        onHistory={() => overlays.open({ kind: 'history' })}
-      />
-    )
-  }
-
   return (
     <Frame
       bar={<Bar state={state} holding={!!hold} onMenu={() => overlays.open({ kind: 'menu' })} />}
@@ -131,7 +135,7 @@ export default function ActiveGame({ control, user, onNavigate }) {
         seats={seats} slots={state.phase === 'playing'} extras={extras} hands={hands} prompt={prompt} cover={cover}
         corner={lastTrick && <LastTrickButton trick={lastTrick} winnerName={lastTrick.winnerName} onOpen={() => overlays.open({ kind: 'trick' })} />}
       />
-      {coveredNow ? <StatusLine text={words.botPlaysForYou} urgent /> : <StatusLine {...status} />}
+      {coveredNow && !status.error ? <StatusLine text={words.botPlaysForYou} urgent /> : <StatusLine {...status} />}
       {watching && !isTestAdmin && (
         <div className="hand-note">
           <p>{words.watching}</p>

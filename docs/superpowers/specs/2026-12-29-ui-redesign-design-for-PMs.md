@@ -69,7 +69,7 @@ Includes your first round of edits. They all live in one place, so later edits a
 | Under call, choosing the card | "Place an under card for A♣ Under" and "Choose any card to place face-down as the under card. It has no power; it must be played when the called suit is led." |
 | Under call, confirming | "Confirm" and "Back" |
 | The under card in your hand and on the table | No text. It shows the back of a card. Screen readers say "Under card" |
-| Under call in the play history | "Andy called A♣ Under and placed an under card." Nothing is shown when the card is played |
+| Under call in the play history | "Andy called A♣ and placed a card under." Nothing is shown when the card is played |
 | Your turn, must follow | "Your turn: follow clubs" |
 | Your turn, nothing to follow | "Your turn: no clubs to follow" |
 | Someone else's turn | "Emma's turn" |

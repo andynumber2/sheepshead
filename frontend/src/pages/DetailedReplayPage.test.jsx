@@ -16,7 +16,7 @@ const players = [{ userId: '1', username: 'sam' }]
 
 describe('describePlay: everything else a hand can hold', () => {
   test.each([
-    ['call_ace_under', 'sam called Under'], ['go_alone', 'sam is going alone'], ['crack', 'sam cracked'], ['recrack', 'sam recracked'],
+    ['call_ace_under', 'sam called ace and placed a card under'], ['go_alone', 'sam is going alone'], ['crack', 'sam cracked'], ['recrack', 'sam recracked'],
   ])('%s', (type, text) => { expect(describePlay({ type, user_id: 1 }, players)).toBe(text) })
   test.each([['setup_leaster', 'everyone passed'], ['schwanzer_score', 'everyone passed']])('%s', (type, text) => {
     expect(describePlay({ type, user_id: null }, players)).toBe(text)

@@ -395,7 +395,7 @@ export function callAceUnder(state, userId, suit, underCardId) {
   newState.partner = findHolder(newState.hands, aceId, userId)
   newState.phase = 'playing'
   newState.currentLeader = newState.pickOrder[0]
-  newState.log.push(`${playerMarker(userId)} called A${suit} Under and placed an under card.`)
+  newState.log.push(`${playerMarker(userId)} called A${suit} and placed a card under.`)
   return newState
 }
 

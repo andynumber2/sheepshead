@@ -219,6 +219,25 @@ describe('the end of a hand', () => {
     expect(sent('bot_play').length).toBeGreaterThan(0)
   })
 
+  test('is shown before a misdeal, when the next hand is one', async () => {
+    await open(calledClubs().stepUntil(g => g.state.tricks.length === 5))
+    game.nextDeal = { blind: '10D KD', hands: ['QC QS QH QD JC JS', '7C 8C 9C 7S 8S 9S', 'JH JD AD 9D 8D 7D', 'AC 10C KC AS 10S KS', 'AH 10H KH 9H 8H 7H'] }
+    game.stepUntil(g => g.lastHand === 1)
+    await poll()
+    await wait(1700)
+    expect(screen.getByRole('heading', { name: / won with / })).toBeInTheDocument()
+    await press(/^Next hand/)
+    expect(screen.getByRole('heading', { name: /^Misdeal: Emma/ })).toBeInTheDocument()
+    expect(button('Deal again')).toBeEnabled()
+  })
+
+  test('while it is open on your turn, the status line speaks to you', async () => {
+    await finishHand()
+    while (game.actor !== '1') game.act('pass', game.actor)
+    await poll()
+    expect(status()).toBe('Pick or pass?')
+  })
+
   test('the whole hand opens over the table', async () => {
     await finishHand()
     await press('See the whole hand')
@@ -291,6 +310,14 @@ describe('someone is missing', () => {
     expect(screen.getByRole('img', { name: 'Ace of diamonds' })).toBeInTheDocument()
     await press('Take my seat back')
     expect(sent('take_seat_back')).toHaveLength(1)
+  })
+
+  test('taking the seat back stays possible after it failed once', async () => {
+    await open(calledClubs({ players: { 0: { stand_in: 'replaced' } } }))
+    api.games.action.mockRejectedValueOnce(new Error('The game changed. Please try again.'))
+    await press('Take my seat back')
+    expect(status()).toBe('The game changed. Please try again.')
+    expect(button('Take my seat back')).toBeEnabled()
   })
 
   test('an absent player is marked Away, with the Replace button at their seat', async () => {
