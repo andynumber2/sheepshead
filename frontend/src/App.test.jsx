@@ -30,6 +30,7 @@ vi.mock('./pages/GamePage.jsx', () => ({ default: () => <div>game page</div> }))
 vi.mock('./pages/AccountManagementPage.jsx', () => ({ default: () => <div /> }))
 vi.mock('./pages/AdminPanelPage.jsx', () => ({ default: () => <div /> }))
 vi.mock('./pages/RecapPage.jsx', () => ({ default: () => <div>recap page</div> }))
+vi.mock('./pages/RulesPage.jsx', () => ({ default: ({ ruleId }) => <div>rules page {ruleId}</div> }))
 vi.mock('./pages/DetailedReplayPage.jsx', () => ({
   default: ({ startSeq }) => <div>replay page seq={startSeq}</div>,
 }))
@@ -104,5 +105,14 @@ describe('App recap auth', () => {
     fireEvent.click(await screen.findByText('do login'))
     await waitFor(() => expect(screen.getByText('lobby page')).toBeInTheDocument())
     expect(window.location.hash).toBe('#/lobby')
+  })
+})
+
+describe('App rules page', () => {
+  test.each([['#/rules', 'rules page'], ['#/rules/brent-rule', 'rules page brent-rule']])('%s opens the rules', async (hash, text) => {
+    api.auth.me.mockReset().mockResolvedValue({ id: 1, username: 'a' })
+    window.location.hash = hash
+    renderApp()
+    expect(await screen.findByText(text)).toBeInTheDocument()
   })
 })

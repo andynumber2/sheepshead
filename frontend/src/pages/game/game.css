@@ -16,7 +16,5 @@
 .hands-list > li.is-turn { background: var(--attention); color: var(--on-attention); }
 .hands-list .tiles { gap: 3px; }
 
-.game-page { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: var(--space-4); padding: var(--space-5); text-align: center; }
-
 .waiting { min-height: 100dvh; max-width: var(--page); margin: 0 auto; padding: var(--space-3) var(--space-4) var(--space-5); display: grid; align-content: start; gap: var(--space-4); }
 .waiting .table { height: clamp(280px, 48dvh, 440px); margin: 0; }
