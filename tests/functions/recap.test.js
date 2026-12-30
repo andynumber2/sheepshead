@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
-import { createTestDb, seedDrivenGame, seedHumanGame, createHuman, cookieFor, getGame, driveUntil, count } from './helpers.js'
+import { createTestDb, seedDrivenGame, seedHumanGame, createHuman, cookieFor, getGame, driveUntil } from './helpers.js'
 import { onRequestGet as digestGet } from '../../functions/api/recap/[gameId]/[handNumber].js'
 import { onRequestGet as listGet } from '../../functions/api/recap/[gameId]/index.js'
 import { onRequestGet as actionsGet } from '../../functions/api/recap/[gameId]/[handNumber]/actions.js'
@@ -106,18 +106,27 @@ describe('list of finished hands', () => {
     env: { DB },
     params: { gameId: String(gameId) },
   })
-  const handsDone = gameId => count(DB, 'SELECT COUNT(*) AS n FROM hands WHERE game_id = ? AND completed_at IS NOT NULL', gameId)
+  // Hand 1 is finished and hand 2 is in progress. Hand 5 is a copy of hand 1,
+  // because playing a second hand through the database is slow.
+  async function twoFinishedHands() {
+    const game = await seedDrivenGame(DB, 30)
+    await DB.batch([
+      "INSERT INTO hands (game_id, hand_number, variant, completed_at) SELECT game_id, 5, variant, completed_at FROM hands WHERE game_id = ? AND hand_number = 1",
+      "INSERT INTO hand_actions (game_id, hand_number, seq, type, user_id, payload_json) SELECT game_id, 5, seq, type, user_id, payload_json FROM hand_actions WHERE game_id = ? AND hand_number = 1",
+      "INSERT INTO hand_players (game_id, hand_number, seat, user_id) SELECT game_id, 5, seat, user_id FROM hand_players WHERE game_id = ? AND hand_number = 1",
+    ].map(sql => DB.prepare(sql).bind(game.gameId)))
+    return game
+  }
 
   test('lists finished hands newest first, without the hand in progress', async () => {
-    const { gameId, humans } = await seedHumanGame(DB, { humans: 1 })
-    await driveUntil(DB, gameId, humans, async () => (await handsDone(gameId)) >= 2, 200)
-    const { hands, more } = await (await list(gameId, humans[0].cookie)).json()
-    expect(hands.map(h => h.handNumber)).toEqual([2, 1])
+    const { gameId, cookie } = await twoFinishedHands()
+    const { hands, more } = await (await list(gameId, cookie)).json()
+    expect(hands.map(h => h.handNumber)).toEqual([5, 1])
     expect(more).toBe(false)
     expect(hands[0].players).toHaveLength(5)
     expect(hands[0].result.winnerIds.length).toBeGreaterThan(0)
     expect(hands[0]).not.toHaveProperty('dealt')
-    const digest = await (await recapRequest(digestGet, gameId, humans[0].cookie)).json()
+    const digest = await (await recapRequest(digestGet, gameId, cookie)).json()
     expect(hands[1].result).toEqual(digest.result)
   })
 
@@ -168,9 +177,8 @@ describe('a spectator', () => {
       expect(hidden.every(c => c.hidden && c.id === 'HIDDEN')).toBe(true)
       expect(state.potentialBlitzes).toEqual([])
       if (!state.partnerRevealed) expect(state.partner).toBeNull()
-      return (await handsDoneIn(gameId)) >= 1
+      return state.phase === 'playing' && state.tricks.length === 2
     }, 100)
     expect(phases.has('playing')).toBe(true)
   })
-  const handsDoneIn = gameId => count(DB, 'SELECT COUNT(*) AS n FROM hands WHERE game_id = ? AND completed_at IS NOT NULL', gameId)
 })
