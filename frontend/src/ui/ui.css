@@ -79,7 +79,7 @@ button.card[aria-disabled=true] { cursor: default; }
 
 /* Status line */
 .status { display: grid; place-items: center; height: 48px; padding: 0 var(--space-2); text-align: center; font-size: 17px; font-weight: 700; line-height: 1.15; }
-.status > span { max-width: 100%; max-height: 48px; padding: 4px var(--space-3); border-radius: var(--radius-s); overflow: hidden; }
+.status > span { max-width: 100%; max-height: 48px; padding: 4px var(--space-3); border-radius: var(--radius-s); overflow: hidden; overflow-wrap: anywhere; }
 .status.is-urgent > span { background: var(--attention); color: var(--on-attention); }
 .status.is-error > span { box-shadow: inset 0 0 0 2px var(--error-edge); }
 

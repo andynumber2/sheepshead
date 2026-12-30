@@ -4,14 +4,28 @@ import { readSettings } from '@shared/gameSettings.js'
 import { api } from '../lib/api.js'
 import { useGameState } from '../hooks/useGameState.js'
 import { currentTurnPlayer, legalCardIds } from './turns.js'
+import { useTableFlow } from './useTableFlow.js'
+
+const LAST_CARD_MS = 500
+const BOT_CARD_MS = 700
+const FIRST_LEAD_MS = 5000   // time to crack before a bot leads the first trick
+
+// Changes whenever the game moves on, so a message about one moment does not
+// outlive it.
+function momentOf(game) {
+  const state = game?.state
+  if (!state) return `${game?.status}`
+  return [state.handNumber, state.phase, currentTurnPlayer(state), state.tricks?.length, state.currentTrick?.length].join(':')
+}
 
 /**
  * Everything a game screen does that is not layout: polling, sending actions,
- * the last-card auto-play, the bot card timer, holding a finished trick, bot
- * suggestions, and noticing that this viewer's seat was removed.
+ * the last-card auto-play, the bot card timer, holding a finished trick and
+ * showing the result (useTableFlow), bot suggestions, and noticing that this
+ * viewer's seat was removed.
  */
 export function useGameControl({ gameId, user, onNavigate }) {
-  const [error, setError]                   = useState(null)
+  const [failure, setFailure]               = useState(null)   // { message, moment } of the last action that did not work
   const { game: gameData, error: hookError, refresh } = useGameState(gameId, api.games.get)
   const [actionLoading, setActionLoading]   = useState(false)
   const actionInFlightRef                   = useRef(false)
@@ -44,11 +58,8 @@ export function useGameControl({ gameId, user, onNavigate }) {
   // even though state polling produces a new state object every 2s.
   const autoPlayRef   = useRef({ key: null, timer: null })
   const botPlayRef    = useRef({ key: null, timer: null })
-  // Displayed trick — trails the server state by 1 s after each trick completes
-  // so the completed trick stays visible before clearing.
-  const [displayedTrick, setDisplayedTrick] = useState([])
-  const trickClearTimerRef = useRef(null)
-  const lastProcessedTrickCountRef = useRef(null)
+  const flow = useTableFlow(gameData)
+  const { paused } = flow
 
   const myUserId = String(user.id)
 
@@ -58,11 +69,6 @@ export function useGameControl({ gameId, user, onNavigate }) {
     setLocalSettings(prev => prev ?? readSettings(gameData.settings))
   }, [gameData])
 
-  // ── Mirror hook errors into local error state ────────────────────────────────
-  useEffect(() => {
-    if (hookError) setError(hookError.message)
-  }, [hookError])
-
   // ── Auto-play the last trick ────────────────────────────────────────────────
   // Once we're down to the final trick (every player has exactly 1 card left),
   // there are no more decisions to make, so the client auto-dispatches each
@@ -71,6 +77,10 @@ export function useGameControl({ gameId, user, onNavigate }) {
   useEffect(() => {
     const state    = gameData?.state
     const isTestMode = gameData?.settings?.is_test_mode
+    if (paused) {
+      stopTimer(autoPlayRef)
+      return
+    }
     if (!state || state.phase !== 'playing') return
 
     const turnUserId = currentTurnPlayer(state)
@@ -105,18 +115,13 @@ export function useGameControl({ gameId, user, onNavigate }) {
     autoPlayRef.current.key = key
     autoPlayRef.current.timer = setTimeout(() => {
       autoPlayRef.current.timer = null
-      send('play_card', { cardId }, isActingForBot ? turnUserId : null)
-    }, 500)
+      act('play_card', { cardId }, isActingForBot ? turnUserId : null)
+    }, LAST_CARD_MS)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameData, myUserId, user.is_admin])
+  }, [gameData, myUserId, user.is_admin, paused])
 
   // Cancel any pending auto-play timer on unmount.
-  useEffect(() => () => {
-    if (autoPlayRef.current.timer) {
-      clearTimeout(autoPlayRef.current.timer)
-      autoPlayRef.current.timer = null
-    }
-  }, [])
+  useEffect(() => () => stopTimer(autoPlayRef), [])
 
   // ── Play bot card trigger ───────────────────────────────────────────────────
   // When the current player is a play bot, wait 700 ms then fire a bot_play
@@ -125,11 +130,18 @@ export function useGameControl({ gameId, user, onNavigate }) {
   useEffect(() => {
     const state   = gameData?.state
     const players = gameData?.players
+    if (paused) {
+      stopTimer(botPlayRef)
+      return
+    }
     if (!state || state.phase !== 'playing') return
     if (gameData?.settings?.is_test_mode) return
 
     const turnUserId = currentTurnPlayer(state)
     if (!turnUserId) return
+
+    // Only the table's own players may ask for a bot's card, not a spectator.
+    if (!players?.some(p => String(p.user_id) === myUserId && p.seat != null)) return
 
     const currentPlayerData = players?.find(p => String(p.user_id) === turnUserId)
     if (currentPlayerData?.bot_type !== 'play' && !currentPlayerData?.stand_in) return
@@ -140,7 +152,8 @@ export function useGameControl({ gameId, user, onNavigate }) {
     botPlayRef.current.key = key
     const isLeadingTrick1 = (state.tricks?.length ?? 0) === 0
                          && (state.currentTrick?.length ?? 0) === 0
-    const delay = isLeadingTrick1 ? 5000 : 700
+    let delay = BOT_CARD_MS
+    if (isLeadingTrick1) delay = FIRST_LEAD_MS
     botPlayRef.current.timer = setTimeout(async () => {
       botPlayRef.current.timer = null
       try {
@@ -151,91 +164,36 @@ export function useGameControl({ gameId, user, onNavigate }) {
       }
     }, delay)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameData, gameId, refresh])
+  }, [gameData, gameId, myUserId, refresh, paused])
 
   // Cancel any pending bot-play timer on unmount.
-  useEffect(() => () => {
-    if (botPlayRef.current.timer) {
-      clearTimeout(botPlayRef.current.timer)
-      botPlayRef.current.timer = null
-    }
-  }, [])
-
-  // ── Trick clear delay ───────────────────────────────────────────────────────
-  // When a trick completes the server returns currentTrick: []. Keep the cards
-  // visible for 1 s before clearing, so players can see who played what.
-  useEffect(() => {
-    const trick      = gameData?.state?.currentTrick ?? []
-    const trickCount = gameData?.state?.tricks?.length ?? 0
-
-    if (trick.length > 0) {
-      // Cards are being played — update immediately and cancel any pending clear.
-      // Also sync the ref so a rewind-reduced trickCount is tracked; otherwise
-      // re-completing the same trick won't trigger the completion branch below.
-      if (trickClearTimerRef.current) {
-        clearTimeout(trickClearTimerRef.current)
-        trickClearTimerRef.current = null
-      }
-      lastProcessedTrickCountRef.current = trickCount
-      setDisplayedTrick(trick)
-    } else if (trickCount !== lastProcessedTrickCountRef.current) {
-      // A new trick just completed — guard by trickCount so repeated polls of
-      // the same state don't re-trigger.
-      lastProcessedTrickCountRef.current = trickCount
-      if (trickClearTimerRef.current) clearTimeout(trickClearTimerRef.current)
-
-      // Skip the delay on the last trick of the hand (phase has already moved on).
-      if (gameData?.state?.phase !== 'playing') {
-        setDisplayedTrick([])
-        return
-      }
-
-      // Show all 5 cards for 1 s then clear.
-      const lastTrick = gameData?.state?.lastTrick ?? []
-      if (lastTrick.length > 0) setDisplayedTrick(lastTrick)
-      trickClearTimerRef.current = setTimeout(() => {
-        trickClearTimerRef.current = null
-        setDisplayedTrick([])
-      }, 1000)
-    }
-  }, [gameData])
-
-  // Cancel pending trick clear on unmount.
-  useEffect(() => () => {
-    if (trickClearTimerRef.current) {
-      clearTimeout(trickClearTimerRef.current)
-      trickClearTimerRef.current = null
-    }
-  }, [])
+  useEffect(() => () => stopTimer(botPlayRef), [])
 
   // One action at a time: a second click while one is in flight is ignored.
   // A ref, not actionLoading, because two clicks can land before React
   // re-renders. The guard stays up through the refresh, so a click can't act on
   // a hand the server has already moved past. A rejected action still
-  // refreshes, then rethrows so the action panel can show the message.
+  // refreshes, and its message shows in the status line.
+  // Resolves to whether the action worked.
   async function act(type, payload, actAs = null) {
-    if (actionInFlightRef.current) return
+    if (actionInFlightRef.current) return false
     actionInFlightRef.current = true
     setActionLoading(true)
-    let failure = null
+    setFailure(null)
+    let message = null
     try {
       await api.games.action(gameId, type, payload, actAs)
     } catch (e) {
-      failure = e
+      message = e.message
     }
     try {
-      await refresh()
+      const latest = await refresh()
+      if (message) setFailure({ message, moment: momentOf(latest ?? gameData) })
     } finally {
       actionInFlightRef.current = false
       setActionLoading(false)
     }
-    if (failure) throw failure
-  }
-
-  // For callers with no place to show an error (card clicks, timers, crack and
-  // rewind buttons): the refresh in act already shows the current state.
-  function send(type, payload, actAs = null) {
-    act(type, payload, actAs).catch(e => console.warn(`Action ${type} rejected: ${e.message}`))
+    return !message
   }
 
   // A conflict or a too-early rejection means the table moved on or the wait
@@ -258,61 +216,46 @@ export function useGameControl({ gameId, user, onNavigate }) {
     }
   }
 
-  function applySettings(result) {
+  // Sends the changed options in one request. Rejects with the server's reason.
+  async function saveOptions(changed) {
+    const result = await api.games.updateSettings(gameId, { ...changed, log_change: true })
     setLocalSettings(prev => readSettings({ ...prev, ...result.settings }))
   }
 
-  async function fillWithBots() {
-    try {
-      await api.games.fillWithBots(gameId)
-      await refresh()
-    } catch (e) {
-      setError(e.message)
-    }
-  }
+  const fail = e => setFailure({ message: e.message, moment: momentOf(gameData) })
 
   async function runControl(fn) {
+    setActionLoading(true)
+    setFailure(null)
     try {
       await fn()
       await refresh()
     } catch (e) {
-      setError(e.message)
+      fail(e)
+    } finally {
+      setActionLoading(false)
     }
   }
 
-  async function control(type, payload) {
-    await runControl(() => api.games.action(gameId, type, payload, null))
-  }
+  const control = (type, payload) => runControl(() => api.games.action(gameId, type, payload, null))
+  const fillWithBots = () => runControl(() => api.games.fillWithBots(gameId))
+  const endGame = () => runControl(() => api.games.end(gameId))
+  const makeAdmin = userId => runControl(() => api.games.makeAdmin(gameId, userId))
 
-  async function leaveNow() {
+  // Leaves the page for the lobby once the server agrees.
+  async function leaveBy(request) {
     setLeaving(true)
+    setFailure(null)
     try {
-      await api.games.action(gameId, 'leave_now', {}, null)
+      await request()
       onNavigate('/lobby')
     } catch (e) {
-      setError(e.message)
+      fail(e)
       setLeaving(false)
     }
   }
-
-  async function endGame() {
-    await runControl(() => api.games.end(gameId))
-  }
-
-  async function makeAdmin(userId) {
-    await runControl(() => api.games.makeAdmin(gameId, userId))
-  }
-
-  async function leaveGame() {
-    setLeaving(true)
-    try {
-      await api.games.leave(gameId)
-      onNavigate('/lobby')
-    } catch (e) {
-      setError(e.message)
-      setLeaving(false)
-    }
-  }
+  const leaveNow = () => leaveBy(() => api.games.action(gameId, 'leave_now', {}, null))
+  const leaveGame = () => leaveBy(() => api.games.leave(gameId))
 
   // Must live above any early returns to preserve Rules of Hooks — hook count
   // must be identical across loading, waiting, and active renders.
@@ -335,8 +278,7 @@ export function useGameControl({ gameId, user, onNavigate }) {
   }, [showBotSuggestion, memoState, memoIsTestMode, user.id, user.is_admin])
 
   // A viewer whose seat was removed after a hand stays here with that hand's
-  // recap, whatever the game does next. Anyone else without a seat goes from the
-  // waiting screen to the lobby, which has Join. The last human out gets Game Over.
+  // recap, whatever the game does next. The last human out gets Game Over.
   const hasDeparted = !!departure && departure.gameId === gameData?.id
   useEffect(() => {
     if (!gameData) return
@@ -357,17 +299,29 @@ export function useGameControl({ gameId, user, onNavigate }) {
         handNumber: gameData.last_hand_number,
         replaced: lastSeat.standIn === 'replaced',
       })
-      return
     }
-    if (gameData.status === 'waiting') onNavigate('/lobby')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameData])
 
+  // No answer, or a broken one, is a lost connection. An answer that says no
+  // (such as an ended session) is shown in the server's words.
+  const offline = !!hookError && (!hookError.status || hookError.status >= 500)
+  const notFound = hookError?.status === 404
+  let message = null
+  if (failure?.moment === momentOf(gameData)) message = failure.message
+  if (hookError && !offline && !notFound) message = hookError.message
   return {
-    game: gameData, error, refresh,
-    settings: localSettings ?? readSettings(gameData?.settings), applySettings,
+    game: gameData, flow,
+    notFound, offline, failure: message, clearFailure: () => setFailure(null),
+    settings: localSettings ?? readSettings(gameData?.settings), saveOptions,
     busy: actionLoading, leaving,
     departure: hasDeparted ? departure : null,
-    displayedTrick, redealError, botSuggestion, showBotSuggestion, setShowBotSuggestion,
-    act, send, redeal, control, fillWithBots, leaveNow, leaveGame, endGame, makeAdmin,
+    redealError, botSuggestion, showBotSuggestion, setShowBotSuggestion,
+    act, redeal, control, fillWithBots, leaveNow, leaveGame, endGame, makeAdmin,
   }
+}
+
+function stopTimer(ref) {
+  clearTimeout(ref.current.timer)
+  ref.current = { key: null, timer: null }
 }

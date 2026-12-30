@@ -16,7 +16,7 @@ export async function expectNoOverflow(page) {
     for (const el of document.querySelectorAll('body *')) {
       const style = getComputedStyle(el)
       const box = el.getBoundingClientRect()
-      if (box.width === 0 || style.visibility === 'hidden' || el.closest('[data-may-truncate], .visually-hidden, svg')) continue
+      if (box.width === 0 || style.visibility === 'hidden' || style.clipPath !== 'none' || el.closest('[data-may-truncate], .visually-hidden, svg')) continue
       const text = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
       if (!text) continue
       if (el.scrollWidth > el.clientWidth + 1 && style.display !== 'inline') out.push(`"${el.textContent.trim().slice(0, 40)}" is ${el.scrollWidth - el.clientWidth}px too wide`)
@@ -25,7 +25,7 @@ export async function expectNoOverflow(page) {
     }
     return out
   })
-  expect(problems).toEqual([])
+  expect.soft(problems).toEqual([])
 }
 
 // Elements matching the selectors must not cover each other.
@@ -43,7 +43,7 @@ export async function expectNoOverlap(page, selectors) {
       if (w > 1 && h > 1) hits.push(`${a.name} covers ${b.name} by ${Math.round(w)}x${Math.round(h)}`)
     }
   }
-  expect(hits).toEqual([])
+  expect.soft(hits).toEqual([])
 }
 
 // Positions and sizes, rounded, for the "nothing moves" check.

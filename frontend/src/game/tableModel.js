@@ -3,6 +3,7 @@
 import { cardPoints, trickLeaderId } from '@shared/gameEngine.js'
 import { cardLabel, UNDER_CARD_ID } from '../lib/cards.js'
 import { words } from '../lib/wording.js'
+import { currentTurnPlayer } from './turns.js'
 
 const SEATS = 5
 
@@ -121,4 +122,23 @@ export function lastTrickOf(state, players) {
     points: trickPoints(trick.plays),
     plays: trick.plays.map(p => ({ userId: p.userId, name: nameOf(p.userId), cardId: shownCard(p) })),
   }
+}
+
+/**
+ * Who is looking, and what they may do.
+ *  viewerId - the seat they see as their own, or null for someone watching. A
+ *             player who chose Leave now watches; one a bot covers keeps their seat.
+ *  actorId  - the player this screen may act for now, or null. In a test game a
+ *             site admin acts for whoever has the turn.
+ */
+export function viewerOf(game, user) {
+  const myUserId = String(user.id)
+  const me = game.players.find(p => String(p.user_id) === myUserId && p.seat !== null && p.seat !== undefined) ?? null
+  const isTestAdmin = !!game.settings?.is_test_mode && !!user.is_admin
+  const viewerId = me && me.stand_in !== 'left' ? myUserId : null
+  const turnUserId = currentTurnPlayer(game.state)
+  let actorId = null
+  if (viewerId && !me.stand_in) actorId = myUserId
+  if (isTestAdmin && turnUserId) actorId = turnUserId
+  return { me, myUserId, viewerId, actorId, turnUserId, isTestAdmin, watching: viewerId === null, covered: me?.stand_in === 'replaced' }
 }

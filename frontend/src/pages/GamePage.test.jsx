@@ -1,8 +1,8 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act, within } from '@testing-library/react'
 
 vi.mock('../lib/api.js', () => ({
-  api: { games: { get: vi.fn(), action: vi.fn(), end: vi.fn(), makeAdmin: vi.fn(), leave: vi.fn(), updateSettings: vi.fn() }, recap: { getDigest: vi.fn() } },
+  api: { games: { get: vi.fn(), action: vi.fn(), end: vi.fn(), makeAdmin: vi.fn(), leave: vi.fn(), updateSettings: vi.fn() }, recap: { getDigest: vi.fn(), listHands: vi.fn() } },
 }))
 vi.mock('../hooks/useGameState.js', () => ({ useGameState: vi.fn() }))
 
@@ -10,6 +10,13 @@ import GamePage from './GamePage.jsx'
 import { api } from '../lib/api.js'
 import { useGameState } from '../hooks/useGameState.js'
 import { getPlayerView } from '@shared/gameEngine.js'
+
+const click = async (name, within_ = screen) => { await act(async () => { fireEvent.click(within_.getByRole('button', { name })) }) }
+// Playing a card takes two taps: one to lift it, one to play it.
+const playUnderCard = async () => { await click('Under card'); await click('Under card') }
+const openMenu = () => click('Menu')
+const openAdmin = async () => { await openMenu(); await click('Admin') }
+const optionValue = name => screen.getAllByText(name)[0].closest('.option-row').querySelector('b').textContent
 
 const c = (rank, suit) => ({ id: `${rank}${suit}`, rank, suit })
 
@@ -74,9 +81,9 @@ describe('GamePage: the under card is the picker\'s only card left', () => {
     expect(api.games.action).toHaveBeenCalledWith(7, 'play_card', { cardId: 'UNDER_CARD' }, null)
   })
 
-  test('clicking it plays it', async () => {
+  test('tapping it twice plays it', async () => {
     renderPage()
-    await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
+    await playUnderCard()
     expect(api.games.action).toHaveBeenCalledWith(7, 'play_card', { cardId: 'UNDER_CARD' }, null)
   })
 
@@ -84,22 +91,20 @@ describe('GamePage: the under card is the picker\'s only card left', () => {
     let finish
     api.games.action.mockReturnValue(new Promise(resolve => { finish = resolve }))
     renderPage()
-    await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
-    await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
+    await playUnderCard()
+    await playUnderCard()
     expect(api.games.action).toHaveBeenCalledTimes(1)
     await act(async () => { finish({}) })
   })
 
-  test('a rejected play refreshes instead of throwing', async () => {
+  test('a rejected play refreshes and shows the reason', async () => {
     const refresh = vi.fn().mockResolvedValue()
     useGameState.mockReturnValue({ game: stuckGame(), error: null, refresh })
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     api.games.action.mockRejectedValue(new Error('Not your turn.'))
     renderPage()
-    await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
+    await playUnderCard()
     expect(refresh).toHaveBeenCalled()
-    expect(console.warn).toHaveBeenCalledWith('Action play_card rejected: Not your turn.')
-    console.warn.mockRestore()
+    expect(screen.getByRole('status').textContent).toBe('Not your turn.')
   })
 })
 
@@ -129,60 +134,66 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
 
   test('shows the johnny setting from the game', () => {
     renderAs(gameWith({ settings: { is_test_mode: false, johnny_blitz: true } }))
-    expect(screen.getAllByText(/Johnny Blitzing: on/).length).toBeGreaterThan(0)
+    expect(optionValue('Johnny Blitz')).toBe('On')
   })
 
   test('shows the misdeal and Brent rule settings from the game', () => {
     renderAs(gameWith({ settings: { is_test_mode: false, misdeal: false } }))
-    expect(screen.getAllByText(/Misdeal: off · Brent rule: on/).length).toBeGreaterThan(0)
+    expect(optionValue('Misdeal')).toBe('Off')
+    expect(optionValue('Brent rule')).toBe('On')
   })
 
   test('Leave now asks with the exact copy and sends leave_now on yes', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderAs(gameWith())
-    await act(async () => { fireEvent.click(screen.getByText('Leave now')) })
-    expect(window.confirm).toHaveBeenCalledWith('Leave now? A bot will finish this hand for you, and its result counts toward your score.')
+    await openMenu()
+    await click('Leave now')
+    const question = screen.getByRole('alertdialog', { name: 'Leave now? A bot will finish this hand for you, and its result counts toward your score.' })
+    expect(api.games.action).not.toHaveBeenCalled()
+    await click('Leave now', within(question))
     expect(api.games.action).toHaveBeenCalledWith(7, 'leave_now', {}, null)
     expect(nav).toHaveBeenCalledWith('/lobby')
   })
 
   test('Leave now says the game ends when no other human is playing', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderAs(gameWith({}, { 1: { is_bot: true }, 2: { is_bot: true }, 3: { is_bot: true }, 4: { stand_in: 'left' } }))
-    await act(async () => { fireEvent.click(screen.getByText('Leave now')) })
-    expect(window.confirm).toHaveBeenCalledWith("Leave now? You're the last player, so the game will end and this hand won't count.")
+    await openMenu()
+    await click('Leave now')
+    const question = screen.getByRole('alertdialog', { name: "Leave now? You're the last player, so the game will end and this hand won't count." })
+    await click('Cancel', within(question))
     expect(api.games.action).not.toHaveBeenCalled()
   })
 
   test('the leave after this hand toggle sends the new value', async () => {
     renderAs(gameWith())
-    await act(async () => { fireEvent.click(screen.getByText('Leave after this hand')) })
+    await openMenu()
+    await click('Leave after this hand')
     expect(api.games.action).toHaveBeenCalledWith(7, 'leave_after_hand', { on: true }, null)
   })
 
   test('the toggle reads Stay after this hand when on', async () => {
     renderAs(gameWith({}, { 5: { leave_after_hand: true } }))
-    await act(async () => { fireEvent.click(screen.getByText('Stay after this hand')) })
+    await openMenu()
+    await click('Stay after this hand')
     expect(api.games.action).toHaveBeenCalledWith(7, 'leave_after_hand', { on: false }, null)
   })
 
   test('Replace button appears only for replaceable players', async () => {
     renderAs(gameWith({}, { 2: { can_be_replaced: true } }))
     expect(screen.getAllByText(/^Replace .* with bot$/)).toHaveLength(1)
-    await act(async () => { fireEvent.click(screen.getByText('Replace Player 2 with bot')) })
+    await click('Replace Player 2 with bot')
     expect(api.games.action).toHaveBeenCalledWith(7, 'replace_with_bot', { user_id: 2 }, null)
   })
 
   test('a replaced viewer sees Take my seat back', async () => {
     renderAs(gameWith({}, { 5: { stand_in: 'replaced' } }))
-    expect(screen.getByText('A bot is finishing this hand for you.')).toBeTruthy()
-    await act(async () => { fireEvent.click(screen.getByText('Take my seat back')) })
+    expect(screen.getByRole('status').textContent).toBe('A bot is playing for you')
+    await click('Take my seat back')
     expect(api.games.action).toHaveBeenCalledWith(7, 'take_seat_back', {}, null)
   })
 
-  test('a viewer who left sees the left text', () => {
+  test('a viewer who left is watching', () => {
     renderAs(gameWith({}, { 5: { stand_in: 'left' } }))
-    expect(screen.getByText('You left this game. A bot is finishing the hand.')).toBeTruthy()
+    expect(screen.getByText('You are watching')).toBeTruthy()
   })
 
   test('the bot-play trigger runs for a stand-in seat', async () => {
@@ -196,45 +207,45 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     const g = gameWith({ status: 'complete' })
     g.players = [...g.players, { user_id: 9, username: 'Departed Dan', seat: null, score: 3 }]
     renderAs(g)
-    expect(screen.getByText('This game has ended.')).toBeTruthy()
+    expect(screen.getByText('This game has ended')).toBeTruthy()
     expect(screen.getByText('Departed Dan')).toBeTruthy()
   })
 
   test('End game on a waiting game confirms without the hand-count note', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderAs(gameWith({ is_admin: true, admin_user_id: 5, status: 'waiting' }))
-    await act(async () => { fireEvent.click(screen.getByText('End game')) })
-    expect(window.confirm).toHaveBeenCalledWith('End this game for everyone?')
+    await click('End game')
+    expect(screen.getByRole('alertdialog', { name: 'End this game for everyone?' })).toBeTruthy()
   })
 
   test('only the admin sees Make admin and End game', async () => {
     const { unmount } = renderAs(gameWith({ is_admin: true, admin_user_id: 5 }))
-    expect(screen.queryByText('Make admin')).toBeNull()
+    await openMenu()
+    expect(screen.queryByText(/^Make admin/)).toBeNull()
     expect(screen.queryByText('End game')).toBeNull()
-    fireEvent.click(screen.getByText('Admin'))
-    expect(screen.getAllByText('Make admin').length).toBeGreaterThan(0)
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    await act(async () => { fireEvent.click(screen.getByText('End game')) })
-    expect(window.confirm).toHaveBeenCalledWith("End this game for everyone? The current hand won't count.")
+    await click('Admin')
+    expect(screen.getAllByText(/^Make admin/).length).toBeGreaterThan(0)
+    await click('End game')
+    await click('End game', within(screen.getByRole('alertdialog', { name: "End this game for everyone? The current hand won't count." })))
     expect(api.games.end).toHaveBeenCalledWith(7)
     unmount()
     renderAs(gameWith())
-    expect(screen.queryByText('Admin')).toBeNull()
-    expect(screen.queryByText('Make admin')).toBeNull()
+    await openMenu()
+    expect(screen.queryByRole('button', { name: 'Admin' })).toBeNull()
+    expect(screen.queryByText(/^Make admin/)).toBeNull()
     expect(screen.queryByText('End game')).toBeNull()
   })
 
   test('the admin can make another human the admin', async () => {
     renderAs(gameWith({ is_admin: true, admin_user_id: 5 }))
-    fireEvent.click(screen.getByText('Admin'))
-    await act(async () => { fireEvent.click(screen.getAllByText('Make admin')[0]) })
+    await openAdmin()
+    await click('Make admin (Player 1)')
     expect(api.games.makeAdmin).toHaveBeenCalledWith(7, 1)
   })
 
   test('the admin toggles a bot seat with user_id', async () => {
     renderAs(gameWith({ is_admin: true, admin_user_id: 5 }, { 3: { is_bot: true } }))
-    fireEvent.click(screen.getByText('Admin'))
-    await act(async () => { fireEvent.click(screen.getByText('Remove after this hand')) })
+    await openAdmin()
+    await click('Remove after this hand (Player 3)')
     expect(api.games.action).toHaveBeenCalledWith(7, 'leave_after_hand', { on: true, user_id: 3 }, null)
   })
 
@@ -242,7 +253,8 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     const g = stuckGame()
     g.players = g.players.map(p => ({ ...p, stand_in: p.user_id === 5 ? 'replaced' : null }))
     renderAs(g)
-    await act(async () => { fireEvent.click(screen.getByAltText('Under card')) })
+    expect(screen.queryByRole('button', { name: 'Under card' })).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('img', { name: 'Under card' })) })
     expect(api.games.action.mock.calls.filter(call => call[1] === 'play_card')).toHaveLength(0)
   })
 
@@ -250,7 +262,7 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     const g = gameWith({}, { 5: { stand_in: 'left' } })
     g.state = { ...g.state, phase: 'picking', pickIndex: 4, pickOrder: ['1', '2', '3', '4', '5'] }
     renderAs(g)
-    expect(screen.queryByText('Pick the Blind?')).toBeNull()
+    expect(screen.queryByText('Pick it up')).toBeNull()
     expect(screen.queryByText('Pass')).toBeNull()
   })
 
@@ -259,10 +271,13 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     renderAs(g)
     expect(screen.getByText('End game')).toBeTruthy()
   })
-  test('a waiting game with the viewer unseated sends them to the lobby', () => {
+  test('a waiting game with the viewer unseated says so and offers the lobby', () => {
     const g = gameWith({ status: 'waiting' })
     g.players = g.players.filter(p => p.user_id !== 5)
     renderAs(g)
+    expect(nav).not.toHaveBeenCalled()
+    expect(screen.getByText('You are not in this game')).toBeTruthy()
+    fireEvent.click(screen.getByText('Back to lobby'))
     expect(nav).toHaveBeenCalledWith('/lobby')
   })
 
@@ -272,9 +287,10 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     expect(screen.getByText(/Waiting for players/)).toBeTruthy()
   })
 
-  test('a viewer who left gets the spectator view: no hand, no leave controls', () => {
+  test('a viewer who left gets the spectator view: no hand, no leave controls', async () => {
     renderAs(gameWith({}, { 5: { stand_in: 'left' } }))
-    expect(screen.queryByAltText('Under card')).toBeNull()
+    await openMenu()
+    expect(screen.queryByLabelText('Under card')).toBeNull()
     expect(screen.queryByText('Leave now')).toBeNull()
     expect(screen.queryByText('Leave after this hand')).toBeNull()
     expect(screen.queryByText('Stay after this hand')).toBeNull()
@@ -283,7 +299,7 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
 
   test('a replaced viewer still sees their seat', () => {
     renderAs(gameWith({}, { 5: { stand_in: 'replaced' } }))
-    expect(screen.getByAltText('Under card')).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Under card' })).toBeTruthy()
     expect(screen.getByText('Take my seat back')).toBeTruthy()
   })
 })
@@ -301,7 +317,7 @@ describe('GamePage: recap after someone leaves', () => {
       if (p.user_id === 5) return { ...base, ...myPatch }
       return base
     })
-    return { ...g, last_hand_number: null, ...patch }
+    return { ...g, last_hand_number: 2, ...patch }
   }
   const withoutMe = (patch) => {
     const g = seated(patch)
@@ -352,7 +368,7 @@ describe('GamePage: recap after someone leaves', () => {
     await settle()
     expect(screen.getByText('You left the game')).toBeTruthy()
     expect(screen.queryByText('Game Over')).toBeNull()
-    expect(api.recap.getDigest).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Hand 3 Recap')).toBeTruthy()
   })
 
   test('the recap still shows when the seat was refilled before the next poll', async () => {
@@ -367,31 +383,35 @@ describe('GamePage: recap after someone leaves', () => {
     expect(screen.getByText('Hand 3 Recap')).toBeTruthy()
   })
 
-  test('a player who chose Leave now and is watching still goes to the lobby', async () => {
+  test('a player who chose Leave now and is watching is told the game paused', async () => {
     await leaveAfterHand(withoutMe({ status: 'waiting', state: null, last_hand_number: 3 }), { stand_in: 'left' })
-    expect(nav).toHaveBeenCalledWith('/lobby')
+    expect(screen.getByText('The game is paused until all five seats are taken')).toBeTruthy()
     expect(screen.queryByText('You left the game')).toBeNull()
   })
 
-  test('opening a paused game without a seat still goes to the lobby', () => {
+  test('opening a paused game without a seat says so', async () => {
     show(withoutMe({ status: 'waiting', state: null, last_hand_number: 3 }))
     render(page())
-    expect(nav).toHaveBeenCalledWith('/lobby')
+    await settle()
+    expect(screen.getByText('The game is paused until all five seats are taken')).toBeTruthy()
+    expect(nav).not.toHaveBeenCalled()
   })
 
-  test('players who stay see the recap on the waiting screen', async () => {
+  test('players who stay can open the last hand from the waiting screen', async () => {
     show(seated({ status: 'waiting', state: null, last_hand_number: 3 }))
     render(page())
     await settle()
     expect(screen.getByText(/Waiting for players/)).toBeTruthy()
-    expect(screen.getByText('Hand 3 Recap')).toBeTruthy()
+    await click('Last hand')
+    expect(screen.getByRole('dialog', { name: 'Hand 3 Recap' })).toBeTruthy()
   })
 
   test('a new game waiting for players has no recap', async () => {
-    show(seated({ status: 'waiting', state: null }))
+    show(seated({ status: 'waiting', state: null, last_hand_number: null }))
     render(page())
     await settle()
     expect(api.recap.getDigest).not.toHaveBeenCalled()
+    expect(screen.queryByText('Last hand')).toBeNull()
   })
 
   test('the last human to leave sees Game Over with the recap', async () => {
@@ -400,13 +420,15 @@ describe('GamePage: recap after someone leaves', () => {
     expect(screen.getByText('Hand 3 Recap')).toBeTruthy()
   })
 
-  test('a recap card opens the replay in a new tab', async () => {
-    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  test('a recap card opens the replay over the page, so the player stays in the game', async () => {
+    api.recap.getActions = vi.fn().mockResolvedValue({ actions: [] })
     show(seated({ status: 'waiting', state: null, last_hand_number: 3 }))
     render(page())
     await settle()
-    fireEvent.click(screen.getByText('AS'))
-    expect(open).toHaveBeenCalledWith('#/recap/7/3/replay?seq=5', '_blank', 'noopener')
+    await click('Last hand')
+    await click(/Ace of spades/)
+    expect(api.recap.getActions).toHaveBeenCalledWith(7, 3)
+    expect(screen.getByRole('dialog', { name: /Hand 3/ })).toBeTruthy()
     expect(nav).not.toHaveBeenCalled()
   })
 })
@@ -415,8 +437,6 @@ describe('GamePage: recap after someone leaves', () => {
 describe('GamePage: settings summary', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    HTMLDialogElement.prototype.showModal = function () { this.open = true }
-    HTMLDialogElement.prototype.close = function () { this.open = false }
     api.games.action.mockReset().mockResolvedValue({})
   })
   afterEach(() => { vi.useRealTimers() })
@@ -433,18 +453,15 @@ describe('GamePage: settings summary', () => {
     api.games.updateSettings.mockReset().mockResolvedValue({
       settings: { ...stored, brent_rule: false, johnny_blitz: true },
     })
-    const { container } = render(<GamePage gameId={7} user={{ id: 5, username: 'Player 5' }} onNavigate={() => {}} />)
-    const summaryText = () => container.textContent
-    expect(summaryText()).toContain('Brent rule: on')
+    render(<GamePage gameId={7} user={{ id: 5, username: 'Player 5' }} onNavigate={() => {}} />)
+    expect(optionValue('Brent rule')).toBe('On')
 
-    fireEvent.click(screen.getAllByText('⚙ Options')[0])
-    fireEvent.click(screen.getAllByLabelText('Brent rule')[0])
-    await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Done', hidden: true })[0]) })
+    await click(/^Brent rule/)
+    await click('Done')
 
     expect(api.games.updateSettings).toHaveBeenCalledWith(7, { brent_rule: false, log_change: true })
-    expect(summaryText()).toContain('Brent rule: off')
-    expect(summaryText()).toContain('Johnny Blitzing: on')
-    expect(summaryText()).not.toContain('Brent rule: on')
+    expect(optionValue('Brent rule')).toBe('Off')
+    expect(optionValue('Johnny Blitz')).toBe('On')
   })
 })
 
@@ -471,15 +488,15 @@ describe('GamePage: misdeal', () => {
   })
   afterEach(() => { vi.useRealTimers() })
 
-  test('shows the panel in place of the table, and keeps the controls and log', () => {
+  test('shows the hands in place of the table, and keeps the menu', async () => {
     const { container } = renderAs(misdealGame(10))
     expect(screen.getByRole('heading', { name: 'Misdeal: Player 3 has no face, no ace, no trump, no points' })).toBeTruthy()
-    expect(container.querySelector('.action-panel')).toBeNull()
-    expect(container.querySelector('.trick-area')).toBeNull()
-    expect(container.querySelector('.player-seat')).toBeNull()
+    expect(container.querySelector('.table')).toBeNull()
+    expect(container.querySelector('.hand')).toBeNull()
+    await openMenu()
     expect(screen.getByText('Leave now')).toBeTruthy()
-    expect(container.querySelector('.game-log')).toBeTruthy()
-    expect(screen.getAllByText('⚙ Options').length).toBeGreaterThan(0)
+    expect(screen.getByText('Hand history')).toBeTruthy()
+    expect(screen.getAllByText('Game options').length).toBeGreaterThan(0)
   })
 
   test('Deal again sends redeal with the hand number, then refreshes', async () => {
@@ -504,7 +521,7 @@ describe('GamePage: misdeal', () => {
     api.games.action.mockRejectedValueOnce(failWith(500, 'Something broke.'))
     const { container } = renderAs(misdealGame())
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Deal again' })) })
-    expect(container.querySelector('.misdeal-panel').textContent).toContain('Something broke.')
+    expect(container.querySelector('.misdeal').textContent).toContain('Something broke.')
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Deal again' })) })
     expect(screen.queryByText('Something broke.')).toBeNull()

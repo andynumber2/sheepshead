@@ -1,0 +1,22 @@
+.scores { width: 100%; border-collapse: collapse; font-size: var(--text-m); font-variant-numeric: tabular-nums; }
+.scores caption { padding-bottom: 2px; text-align: left; font-size: var(--text-xl); font-weight: 700; }
+.side .scores caption { font-size: var(--text); }
+.scores th, .scores td { padding: 3px 0 3px var(--space-2); text-align: right; font-weight: 400; vertical-align: baseline; }
+.scores thead th { color: var(--ink-soft); font-size: var(--text-s); line-height: 1.1; }
+.scores tbody th { padding-left: 0; text-align: left; overflow-wrap: anywhere; }
+
+.menu { display: grid; gap: var(--space-4); }
+.menu-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.menu-buttons .button { font-size: var(--text-m); }
+.menu-buttons .is-full { grid-column: 1 / -1; }
+.history-lines { display: grid; gap: var(--space-2); }
+.history-lines .button { justify-content: flex-start; width: 100%; text-align: left; font-weight: 400; }
+.hands-list { display: grid; gap: var(--space-2); }
+.hands-list > li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--space-2); align-items: center; padding: 4px var(--space-2); border-radius: var(--radius-s); }
+.hands-list > li.is-turn { background: var(--attention); color: var(--on-attention); }
+.hands-list .tiles { gap: 3px; }
+
+.game-page { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: var(--space-4); padding: var(--space-5); text-align: center; }
+
+.waiting { min-height: 100dvh; max-width: var(--page); margin: 0 auto; padding: var(--space-3) var(--space-4) var(--space-5); display: grid; align-content: start; gap: var(--space-4); }
+.waiting .table { height: clamp(280px, 48dvh, 440px); margin: 0; }

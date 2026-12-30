@@ -12,15 +12,16 @@ const SHORT_MARK = { dealer: 'D', admin: '★', blitz: 'Blitz' }
  * seats   - from buildSeats: five entries, the bottom seat first
  * slots   - whether an empty place for a card is drawn at each seat
  * extras  - { [userId]: node } shown at a seat, where its card would go
+ * hands   - { [userId]: node } a hand of small cards beside a seat
  * prompt  - what this player decides, below their own name
  * corner  - bottom right, on phones
  * cover   - a panel over the whole table
  */
-export default function Table({ seats, slots = false, extras = {}, prompt = null, corner = null, cover = null }) {
+export default function Table({ seats, slots = false, extras = {}, hands = {}, prompt = null, corner = null, cover = null }) {
   return (
     <div className="table">
       <div className="felt" />
-      {seats.map(seat => <Seat key={seat.position} seat={seat} slot={slots} extra={extras[seat.userId]} />)}
+      {seats.map(seat => <Seat key={seat.position} seat={seat} slot={slots} extra={extras[seat.userId]} hand={hands[seat.userId]} />)}
       {prompt && <div className="table-prompt">{prompt}</div>}
       {corner && <div className="table-corner">{corner}</div>}
       {cover && <div className="table-cover">{cover}</div>}
@@ -28,7 +29,7 @@ export default function Table({ seats, slots = false, extras = {}, prompt = null
   )
 }
 
-function Seat({ seat, slot, extra }) {
+function Seat({ seat, slot, extra, hand }) {
   const classes = ['seat', `seat-${seat.position}`]
   if (seat.open) classes.push('is-open')
   if (seat.turn) classes.push('is-turn')
@@ -43,6 +44,7 @@ function Seat({ seat, slot, extra }) {
         {seat.card && <CardFace key={seat.card} id={seat.card} winning={seat.winning} />}
         {!seat.card && slot && <div className="slot" />}
         {extra && <div className="seat-extra">{extra}</div>}
+        {hand}
       </div>
     </div>
   )

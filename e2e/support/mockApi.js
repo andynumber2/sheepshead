@@ -66,6 +66,6 @@ export async function pass(page, ms) {
 export async function openGame(page, options) {
   await page.clock.install({ time: new Date('2026-12-29T20:00:00Z') })
   const api = await mockApi(page, options)
-  await page.goto('/#/game/7')
+  await page.goto('/#/game/7', { waitUntil: 'networkidle' })
   return api
 }

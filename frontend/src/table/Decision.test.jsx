@@ -11,7 +11,8 @@ function show(game, props = {}, userId = '1') {
   return render(<Decision state={game.response(userId).state} userId={userId} lifted={[]} underSuit={null} setUnderSuit={setUnderSuit} onAct={act} {...props} />)
 }
 const click = name => fireEvent.click(screen.getByRole('button', { name }))
-const buttons = () => screen.getAllByRole('button').map(b => b.textContent.replace(/\uFE0E/g, ''))
+// What a player sees on each button, without the text meant for screen readers.
+const buttons = () => screen.getAllByRole('button').map(b => (b.querySelector('[aria-hidden]') ?? b).textContent.replace(/\uFE0E/g, ''))
 const buried = (deal, cardIds) => new FakeGame({ deal }).act('pick', 1).act('bury', 1, { cardIds })
 
 describe('pick or pass', () => {

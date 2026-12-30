@@ -6,7 +6,7 @@
   --hand-h: calc(var(--hand-w) * var(--card-ratio));
   height: 100%; max-width: 560px; margin: 0 auto;
   display: grid; grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 44px minmax(0, 1fr) 48px calc(var(--hand-h) * 2 + 24px);
+  grid-template-rows: 44px minmax(0, 1fr) 48px calc(var(--hand-h) * 2 + 30px);
 }
 
 /* Top bar */
@@ -61,7 +61,7 @@
 
 .table-prompt {
   position: absolute; left: 2cqw; right: 2cqw; bottom: 0; height: 98px; z-index: 1;
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; text-align: center;
 }
 .table-prompt p { font-size: var(--text-m); line-height: 1.15; }
 .table-prompt .long { font-size: var(--text-s); }
@@ -85,7 +85,7 @@
 /* Hand */
 .hand {
   --card-w: var(--hand-w);
-  display: grid; justify-content: center; align-content: start; gap: 6px; padding-top: 12px;
+  display: grid; justify-content: center; align-content: start; gap: 12px 6px; padding-top: 12px;
   grid-template-columns: repeat(3, var(--hand-w)); grid-auto-rows: var(--hand-h);
 }
 .hand.is-eight { grid-template-columns: repeat(4, var(--hand-w)); }
@@ -144,9 +144,46 @@
   .seat-1 { left: 16cqw; } .seat-4 { left: 84cqw; }
   .seat-2 { left: 36cqw; } .seat-3 { left: 64cqw; }
   .seat-0 { width: 50cqw; }
-  .table-prompt { left: 15cqw; right: 15cqw; height: max(104px, 28cqh); padding-bottom: 4px; gap: var(--space-2); }
+  .seat-0 .seat-card { height: max(var(--card-h), 112px); }
+  .seat-extra { width: max(100%, 76px); }
+  .table-prompt { left: 15cqw; right: 15cqw; height: max(110px, 26cqh); padding-bottom: 4px; gap: var(--space-2); }
   .table-prompt p { font-size: 17px; }
   .table-prompt .long { font-size: var(--text-m); }
   .prompt-row { gap: var(--space-2); }
   .table-cover { inset: 0 6cqw; padding: var(--space-4); }
+}
+
+/* Result panel */
+.result { margin: auto; width: 100%; display: grid; gap: var(--space-2); text-align: center; }
+.result h2 { font-size: var(--text-l); overflow-wrap: anywhere; }
+.result-reasons { font-size: var(--text-m); }
+.result-scores, .schwanzer ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; font-size: var(--text-m); }
+.result-scores li, .schwanzer li { display: grid; }
+.result-scores b { font-size: var(--text-l); line-height: 1.2; }
+.schwanzer { padding: 6px; border-radius: var(--radius-s); background: var(--bg); }
+.schwanzer .is-loser { border-radius: var(--radius-s); background: var(--ink); color: var(--panel); }
+.result-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center; }
+.link-button { min-height: var(--tap); padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; font-size: var(--text-m); }
+.result .link-button { min-height: 32px; }
+
+/* Test mode: hands as tiles at the seats, on desktop */
+.seat-hand { position: absolute; display: flex; flex-wrap: wrap; gap: 3px; width: 150px; justify-content: center; }
+.seat-hand button { padding: 0; border: 0; background: none; border-radius: 5px; }
+.seat-hand button[aria-disabled=true] .tile { filter: brightness(.6); }
+.seat-hand button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--ink); transform: translateY(-5px); }
+.seat-1 .seat-hand, .seat-4 .seat-hand { top: calc(100% + 6px); left: 50%; transform: translateX(-50%); }
+.seat-2 .seat-hand { top: 0; right: calc(100% + 10px); }
+.seat-3 .seat-hand { top: 0; left: calc(100% + 10px); }
+
+/* Misdeal */
+.misdeal { grid-row: 2 / 5; overflow-y: auto; display: grid; align-content: safe center; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+.misdeal h2 { font-size: var(--text-l); text-align: center; }
+.misdeal-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-2); align-items: center; padding: 6px var(--space-2); border: 2px solid transparent; border-radius: var(--radius); background: var(--panel); }
+.misdeal-row.is-misdealt { border-color: var(--ink); }
+.misdeal-row .mark { display: inline-block; font-size: var(--text-s); line-height: 18px; background: var(--ink); }
+.misdeal-row .tiles { gap: 3px; }
+.misdeal-foot { display: grid; gap: var(--space-2); place-items: center; min-height: 52px; text-align: center; }
+@container space (min-width: 800px) {
+  .misdeal { max-width: 640px; width: 100%; margin: 0 auto; }
+  .misdeal-row { grid-template-columns: 160px minmax(0, 1fr); }
 }

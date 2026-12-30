@@ -33,6 +33,7 @@ const APPLY = {
 export class FakeGame {
   /**
    * deal: { blind: 'QC QS', hands: [five strings of six cards] } or null for random.
+   * Later hands use the same cards, unless `nextDeal` is set.
    * players: patches by seat, such as { 1: { username: 'x', is_bot: true } }.
    */
   constructor({ deal = null, dealerSeat = 4, settings = {}, players = {}, adminSeat = 0, name = "Andy's game", handNumber = 1, multiplier = 1 } = {}) {
@@ -49,6 +50,7 @@ export class FakeGame {
     this.done = new Map()   // hand number -> { actions, variant, scores }
     this.sent = []          // every action a client sent
     this.failNext = null    // { status, error } for the next action
+    this.sameDeal = deal
     this.deal(deal, { dealerSeat, handNumber, multiplier })
   }
 
@@ -131,7 +133,7 @@ export class FakeGame {
       this.pausedAt = { dealerSeat }
       return
     }
-    this.deal(this.nextDeal ?? null, {
+    this.deal(this.nextDeal ?? this.sameDeal, {
       dealerSeat, handNumber: s.handNumber + 1, multiplier, lastTrick: s.lastTrick,
       log: [...s.log, `--- Hand ${s.handNumber} complete ---`],
     })
@@ -147,7 +149,7 @@ export class FakeGame {
     const uid = this.actor
     const view = getPlayerView(this.state, uid)
     switch (this.state.phase) {
-      case 'picking': return this.act(decidePick(view, uid) ? 'pick' : 'pass', uid)
+      case 'picking': return this.act(this.wantsToPick(view, uid) ? 'pick' : 'pass', uid)
       case 'burying': return this.act('bury', uid, { cardIds: decideBury(view, uid) })
       case 'calling': {
         const d = decideCall(view, uid)
@@ -158,6 +160,12 @@ export class FakeGame {
       case 'playing': return this.act('play_card', uid, { cardId: decidePlay(view, uid) })
       default: throw new Error(`nothing to do in phase ${this.state.phase}`)
     }
+  }
+
+  // With `alwaysPicks` set, that player picks every hand and nobody else does.
+  wantsToPick(view, uid) {
+    if (this.alwaysPicks) return uid === String(this.alwaysPicks)
+    return decidePick(view, uid)
   }
 
   stepUntil(done, limit = 80) {

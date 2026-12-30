@@ -124,6 +124,8 @@ export const words = {
   nextHand: 'Next hand',
   nextHandYourTurn: 'Next hand: your turn',
   seeHand: 'See the whole hand',
+  handRecap: n => `Hand ${n} Recap`,
+  finalScores: 'Final scores',                    // NEW
   missed: n => (n === 1 ? '1 earlier hand finished while this was open. See hand history' : `${n} earlier hands finished while this was open. See hand history`),
 
   // Hand history
@@ -135,6 +137,7 @@ export const words = {
   earlierHands: 'Show earlier hands',             // NEW
   historyFailed: 'Could not load hand history',   // NEW
   handWon: (n, names, pts) => `Hand ${n}: ${names} won, ${points(pts)}`,
+  // One person as the subject: the viewer is "You".
   handAlone: (n, name, pts) => `Hand ${n}: ${name} won alone, ${points(pts)}`,           // NEW
   handLeaster: (n, name, pts) => `Hand ${n}: ${name} won the Leaster, ${points(pts)}`,   // NEW
   handSchwanzer: (n, name, pts, second, secondPts) => `Hand ${n}: ${name} lost the Schwanzer, ${points(pts)} to ${second}'s ${secondPts}`,
@@ -155,9 +158,9 @@ export const words = {
   stayAfter: 'Stay after this hand',
   leaveNow: 'Leave now',
   admin: 'Admin',
-  makeAdmin: name => `Make ${name} admin`,
-  removeBotAfter: name => `Remove ${name} after this hand`,
-  keepBot: name => `Keep ${name}`,
+  makeAdmin: name => `Make admin (${name})`,
+  removeBotAfter: name => `Remove after this hand (${name})`,
+  keepBot: name => `Keep this bot (${name})`,
   endGame: 'End game',
   leaveGame: 'Leave game',
   ask: {
@@ -238,6 +241,25 @@ export const words = {
   testModeHint: 'Test bots auto-fill seats. You can see all hands and play for test bots. Max 1 active at a time.',
 
   // Options
+  options: {
+    no_pick_variant: 'When everyone passes',
+    reveal_partner: 'Show who the partner is once revealed',
+    double_on_bump: 'Double on the bump',
+    johnny_blitz: 'Johnny Blitz',
+    misdeal: 'Misdeal',
+    brent_rule: 'Brent rule',
+  },
+  variants: { doublers: 'Doublers', leasters: 'Leasters', schwanzers: 'Schwanzers' },
+  describe: {
+    doublers: 'The stakes double and a new hand is dealt.',
+    leasters: 'Everyone plays for themselves and the fewest points wins.',
+    schwanzers: 'No cards are played. The hand with the most Schwanzer points loses.',
+    reveal_partner: 'Everyone sees who the partner is once the called card is played.',
+    double_on_bump: "If the picker's team loses, the stakes double.",
+    johnny_blitz: 'Three or more Jacks in your dealt hand let you blitz.',
+    misdeal: 'A hand with no face, no ace, no trump, no points is dealt again.',
+    brent_rule: "If the picker's team takes no tricks, only the picker pays.",
+  },
   basics: 'Basics',
   houseRules: 'House rules',
   changed: n => `${n} changed`,
@@ -249,4 +271,17 @@ export const words = {
   on: 'On',
   off: 'Off',
   rules: 'Rules',
+  // The rules text itself is in rules/rulesText.js.
+  rulesPage: {                                    // NEW
+    summary: 'The game in short',
+    trumpOrder: 'Trump, highest first:',
+    card: 'Card',
+    points: 'Points',
+    scoring: 'Scoring',
+    result: 'Result',
+    scores: 'Scores',
+    multiply: 'These multiply each other and every score above:',
+    raises: 'What raises the stakes',
+    stakes: 'Stakes',
+  },
 }

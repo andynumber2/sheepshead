@@ -104,10 +104,13 @@ function CallTile({ id, under = false, suggested, ...button }) {
   if (under) label += ` ${words.under}`
   if (suggested) label += `, ${words.suggested}`
   return (
-    <button type="button" className={classes.join(' ')} aria-label={label} {...button}>
-      {suggested && <span className="suggested-mark">{words.suggested}</span>}
-      {cardLabel(id)}
-      {under && <small>{words.under}</small>}
+    <button type="button" className={classes.join(' ')} {...button}>
+      <span className="visually-hidden">{label}</span>
+      <span aria-hidden="true">
+        {suggested && <span className="suggested-mark">{words.suggested}</span>}
+        {cardLabel(id)}
+        {under && <small>{words.under}</small>}
+      </span>
     </button>
   )
 }

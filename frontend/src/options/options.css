@@ -1,0 +1,28 @@
+.option-rows li + li { border-top: 1px solid rgb(255 255 255 / 14%); }
+.option-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: var(--tap);
+  padding: 4px 0; border: 0; background: none; text-align: left; font-size: var(--text-m); line-height: 1.2;
+}
+.option-row b { flex: none; }
+button.option-row b { text-decoration: underline; text-underline-offset: 4px; }
+.option-row.is-changed b { color: var(--ink); background: var(--panel-raised); padding: 2px 8px; border-radius: var(--radius-s); }
+.option-save { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-top: var(--space-2); }
+.option-note { min-height: var(--tap); display: flex; align-items: center; }
+
+.option-group { display: grid; gap: var(--space-4); border: 0; padding: 0; margin: 0; }
+.option { display: grid; gap: var(--space-2); border: 0; padding: 0; margin: 0; }
+.option legend { padding: 0; font-weight: 700; }
+.option-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.choice { position: relative; }
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choice span { display: grid; place-items: center; min-height: var(--tap); min-width: 64px; padding: 0 var(--space-3); border: 2px solid var(--line); border-radius: var(--radius); font-weight: 700; }
+.choice input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+.choice input:focus-visible + span { outline: 3px solid var(--suggested); outline-offset: 2px; }
+.choice input:disabled { cursor: default; }
+.house-rules { border: 1px solid var(--line); border-radius: var(--radius); }
+.house-rules summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 var(--space-3); font-weight: 700; cursor: pointer; }
+.house-rules summary::-webkit-details-marker { display: none; }
+.house-rules summary::after { content: '▾'; margin-left: var(--space-2); }
+.house-rules[open] summary::after { content: '▴'; }
+.house-rules .changed-count { margin-left: auto; font-weight: 400; }
+.house-rules .option-group { padding: var(--space-3); }
