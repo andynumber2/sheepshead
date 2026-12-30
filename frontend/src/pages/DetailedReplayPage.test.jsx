@@ -111,6 +111,13 @@ describe('DetailedReplayPage: a played hand', () => {
     expect(digest.tricks).toHaveLength(6)
   })
 
+  test('says what was called, once it was called', async () => {
+    await show()
+    expect(screen.queryByText('Called:')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'End' }))
+    expect(screen.getByText(/^Called:/)).toHaveTextContent('A♣')
+  })
+
   test('opens at the play it was linked to', async () => {
     const { container } = await show(5)
     expect(onTable(container)).toBeGreaterThan(0)

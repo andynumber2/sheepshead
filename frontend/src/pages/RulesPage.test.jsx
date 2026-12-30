@@ -16,6 +16,11 @@ test('every option has its own entry with an example', () => {
   expect(screen.getByRole('heading', { name: 'Scoring' })).toBeInTheDocument()
 })
 
+test('Schwarz is said to take the place of Schneider, as the engine scores it', () => {
+  render(<RulesPage onNavigate={() => {}} />)
+  expect(screen.getByRole('cell', { name: /^Schwarz/ })).toHaveTextContent('counts instead of Schneider')
+})
+
 test('an address can point at one rule', () => {
   const { container } = render(<RulesPage ruleId="brent-rule" onNavigate={() => {}} />)
   expect(container.querySelector('.is-target')).toHaveTextContent('Brent rule')

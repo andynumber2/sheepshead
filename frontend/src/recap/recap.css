@@ -28,7 +28,7 @@
 
 .replay { display: grid; gap: var(--space-3); }
 .replay .table { height: clamp(300px, 46dvh, 460px); margin: 0; }
-.replay-now { text-align: center; }
+.replay-now { min-height: 68px; text-align: center; }
 .replay-controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .replay-controls .button { padding: 4px 12px; font-size: var(--text-m); }
 .replay-controls select { min-height: var(--tap); padding: 0 var(--space-2); border: 2px solid var(--line); border-radius: var(--radius); background: var(--panel); }

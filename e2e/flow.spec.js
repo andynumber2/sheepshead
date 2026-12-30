@@ -17,7 +17,7 @@ for (const [where, viewport] of Object.entries(DEVICES)) {
     await page.goto('/')
     await page.getByRole('link', { name: 'Create one' }).click()
     await expect(page.getByText('Create an account')).toBeVisible()
-    await page.getByLabel('Username').fill(`p_${browserName}_${viewport.width}_${Date.now() % 100000}`)
+    await page.getByLabel('Username').fill(`p_${browserName}_${viewport.width}_${crypto.randomUUID().slice(0, 8)}`)
     await page.getByLabel('Password', { exact: true }).fill('secret1')
     await page.getByLabel('Confirm password').fill('secret1')
     await button('Create account').click()
@@ -32,18 +32,23 @@ for (const [where, viewport] of Object.entries(DEVICES)) {
     const nextHand = button(/^Next hand/)
     const visible = async locator => (await locator.count()) > 0 && locator.first().isVisible()
     for (let i = 0; i < 400 && !(await visible(nextHand)); i++) {
-      if (await visible(button('Pick it up'))) await button('Pick it up').click()
+      if (await visible(button('Pick it up'))) {
+        await button('Pick it up').click()
+        await expect(button('Pick it up')).toHaveCount(0)
+      }
       else if (await visible(button('Bury'))) {
         const cards = page.locator('.hand button:not([aria-disabled])')
         await cards.nth(6).click()
         await cards.nth(7).click()
         await button(/^Bury .* and /).click()
+        await expect(button(/^Bury/)).toHaveCount(0)
       } else if (await visible(page.locator('.call-tile'))) {
         await page.locator('.call-tile').first().click()
         if (await visible(button('Confirm'))) {
           await page.locator('.hand button').first().click()
           await button('Confirm').click()
         }
+        await expect(page.locator('.call-tile')).toHaveCount(0)
       } else {
         const legal = page.locator('.hand button:not([aria-disabled])')
         const playing = await visible(page.getByText(/^Trick \d of 6$/))

@@ -7,7 +7,7 @@ import CardTile from '../ui/CardTile.jsx'
 import { api } from '../lib/api.js'
 import { sortCards, toCard } from '../lib/cards.js'
 import { words } from '../lib/wording.js'
-import { buildSeats } from '../game/tableModel.js'
+import { buildSeats, calledText } from '../game/tableModel.js'
 import { replayActions } from '../../../shared/actionReplay.js'
 import { describePlay } from './describePlay.js'
 
@@ -57,6 +57,7 @@ export default function Replay({ gameId, handNumber, startSeq = null }) {
   // A recap hides nothing, so the partner is marked as soon as they are called.
   const seats = buildSeats({ players, state: { ...state, partnerRevealed: true, reveal_partner: true }, viewerId: null, adminUserId: null, trick, turnUserId: actor })
     .map(({ today, lifetime, ...seat }) => seat)
+  const called = calledText(state)
   const trickEnds = states.flatMap((s, i) => (i > 0 && s.tricks.length > states[i - 1].tricks.length ? [i] : []))
 
   return (
@@ -66,6 +67,8 @@ export default function Replay({ gameId, handNumber, startSeq = null }) {
         <p className="replay-now">
           <b>{done > 0 || state.currentTrick.length > 0 ? words.trickOf(Math.min(6, showsFinished ? done : done + 1)) : ' '}</b><br />
           <span className="numbers">{words.replay.action(index, rows.length - 1)} · {describePlay(action, digest.players)}</span>
+          {called?.card && <><br />{words.called} {called.card}</>}
+          {called?.text && <><br />{called.text}</>}
         </p>
         <Controls index={index} last={rows.length - 1} trickEnds={trickEnds} onJump={setIndex} />
       </div>

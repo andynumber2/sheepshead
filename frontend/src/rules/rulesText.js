@@ -63,7 +63,7 @@ export const SCORING = [
 
 export const MULTIPLIERS = [
   ["Schneider: the picker's team wins with 91 points or more, or loses with 30 or fewer", '×2'],
-  ['Schwarz: one side takes all six tricks', '×3'],
+  ['Schwarz: one side takes all six tricks (counts instead of Schneider)', '×3'],
   ['Doubler: for each time everyone passed', '×2'],
   ['Crack, then recrack', '×2, then ×4'],
   ['Blitz', '×2'],

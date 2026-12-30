@@ -26,15 +26,19 @@ export default function HandHistory({ gameId, state, players, viewerId, onOpenHa
   const [hands, setHands] = useState(null)
   const [more, setMore] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [loading, setLoading] = useState(false)
 
   async function load(before) {
     setFailed(false)
+    setLoading(true)
     try {
       const page = await api.recap.listHands(gameId, before)
       setHands(known => [...(before ? known : []), ...page.hands])
       setMore(page.more)
     } catch {
       setFailed(true)
+    } finally {
+      setLoading(false)
     }
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,10 +68,10 @@ export default function HandHistory({ gameId, state, players, viewerId, onOpenHa
         {failed && (
           <div className="row">
             <p className="error-text" role="alert">{words.historyFailed}</p>
-            <Button onClick={() => load(hands?.at(-1)?.handNumber)}>{words.tryAgain}</Button>
+            <Button busy={loading} onClick={() => load(hands?.at(-1)?.handNumber)}>{words.tryAgain}</Button>
           </div>
         )}
-        {more && !failed && <Button onClick={() => load(hands.at(-1).handNumber)}>{words.earlierHands}</Button>}
+        {more && !failed && <Button busy={loading} onClick={() => load(hands.at(-1).handNumber)}>{words.earlierHands}</Button>}
       </section>
     </div>
   )

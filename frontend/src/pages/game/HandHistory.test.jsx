@@ -30,6 +30,18 @@ describe('finished hands', () => {
     expect(screen.queryByText('Show earlier hands')).toBeNull()
   })
 
+  test('two quick presses load the older hands once', async () => {
+    let answer
+    api.recap.listHands.mockReset().mockResolvedValueOnce({ hands: [hand(3)], more: true }).mockReturnValue(new Promise(resolve => { answer = resolve }))
+    show()
+    await act(async () => {})
+    fireEvent.click(screen.getByText('Show earlier hands'))
+    fireEvent.click(screen.getByText('Show earlier hands'))
+    await act(async () => answer({ hands: [hand(2)], more: false }))
+    expect(api.recap.listHands).toHaveBeenCalledTimes(2)
+    expect(screen.getAllByText('Hand 2: misdeal')).toHaveLength(1)
+  })
+
   test('a failed load says so and can be tried again', async () => {
     api.recap.listHands.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce({ hands: [], more: false })
     show()
