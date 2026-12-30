@@ -1,5 +1,6 @@
 import { replayActions } from './actionReplay.js'
 import { cardPoints } from './gameEngine.js'
+import { buildHandResult } from './handResult.js'
 
 /**
  * Builds a recap digest for a single hand from its action log.
@@ -106,6 +107,7 @@ export function buildHandDigest(actions, players, scoreEventsByUser, storedVaria
     pickerBuried: variant === 'normal' ? pickerBuried : null,
     tricks,
     scores,
+    result: buildHandResult(variant, finalState),
   }
 }
 

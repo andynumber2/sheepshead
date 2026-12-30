@@ -1,6 +1,7 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
-import { createTestDb, seedDrivenGame, cookieFor } from './helpers.js'
+import { createTestDb, seedDrivenGame, seedHumanGame, createHuman, cookieFor, getGame, driveUntil, count } from './helpers.js'
 import { onRequestGet as digestGet } from '../../functions/api/recap/[gameId]/[handNumber].js'
+import { onRequestGet as listGet } from '../../functions/api/recap/[gameId]/index.js'
 import { onRequestGet as actionsGet } from '../../functions/api/recap/[gameId]/[handNumber]/actions.js'
 
 let DB
@@ -87,4 +88,89 @@ describe('recap authentication', () => {
 
     expect(res.status).toBe(200)
   })
+})
+
+describe('hand result in the digest', () => {
+  test('names winners whose score went up, with their card points', async () => {
+    const { gameId, cookie } = await seedDrivenGame(DB, 30)
+    const digest = await (await recapRequest(digestGet, gameId, cookie)).json()
+    const up = digest.scores.filter(s => s.scoreDelta > 0).map(s => s.userId).sort()
+    expect([...digest.result.winnerIds].sort()).toEqual(up)
+    expect(digest.result.points).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('list of finished hands', () => {
+  const list = async (gameId, cookie, query = '') => listGet({
+    request: new Request(`http://test/recap${query}`, { headers: { Cookie: cookie } }),
+    env: { DB },
+    params: { gameId: String(gameId) },
+  })
+  const handsDone = gameId => count(DB, 'SELECT COUNT(*) AS n FROM hands WHERE game_id = ? AND completed_at IS NOT NULL', gameId)
+
+  test('lists finished hands newest first, without the hand in progress', async () => {
+    const { gameId, humans } = await seedHumanGame(DB, { humans: 1 })
+    await driveUntil(DB, gameId, humans, async () => (await handsDone(gameId)) >= 2, 200)
+    const { hands, more } = await (await list(gameId, humans[0].cookie)).json()
+    expect(hands.map(h => h.handNumber)).toEqual([2, 1])
+    expect(more).toBe(false)
+    expect(hands[0].players).toHaveLength(5)
+    expect(hands[0].result.winnerIds.length).toBeGreaterThan(0)
+    expect(hands[0]).not.toHaveProperty('dealt')
+    const digest = await (await recapRequest(digestGet, gameId, humans[0].cookie)).json()
+    expect(hands[1].result).toEqual(digest.result)
+  })
+
+  test('pages back in steps of 20', async () => {
+    const { gameId, humans } = await seedHumanGame(DB, { humans: 1 })
+    const deal = await DB.prepare("SELECT payload_json FROM hand_actions WHERE game_id = ? AND seq = 0").bind(gameId).first()
+    for (let n = 101; n <= 125; n++) {
+      await DB.batch([
+        DB.prepare("INSERT INTO hands (game_id, hand_number, variant, completed_at) VALUES (?, ?, 'no_pick', datetime('now'))").bind(gameId, n),
+        DB.prepare("INSERT INTO hand_actions (game_id, hand_number, seq, type, payload_json) VALUES (?, ?, 0, 'deal', ?)").bind(gameId, n, deal.payload_json),
+      ])
+    }
+    const first = await (await list(gameId, humans[0].cookie)).json()
+    expect(first.hands).toHaveLength(20)
+    expect(first.hands[0]).toMatchObject({ handNumber: 125, variant: 'no_pick', result: null })
+    expect(first.more).toBe(true)
+    const second = await (await list(gameId, humans[0].cookie, '?before=106')).json()
+    expect(second.hands.map(h => h.handNumber)).toEqual([105, 104, 103, 102, 101])
+    expect(second.more).toBe(false)
+  })
+
+  test('one unreadable hand does not hide the others', async () => {
+    const { gameId, cookie } = await seedDrivenGame(DB, 30)
+    await DB.prepare("UPDATE hand_actions SET type = 'nonsense' WHERE game_id = ? AND hand_number = 1 AND seq = 3").bind(gameId).run()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await list(gameId, cookie)
+    expect(res.status).toBe(200)
+    expect((await res.json()).hands[0]).toMatchObject({ handNumber: 1, result: null })
+  })
+
+  test('needs a sign-in and a real game number', async () => {
+    const { gameId, humans } = await seedHumanGame(DB, { humans: 1 })
+    expect((await list(gameId, '')).status).toBe(401)
+    expect((await list('abc', humans[0].cookie)).status).toBe(400)
+    expect(await (await list(gameId, humans[0].cookie)).json()).toEqual({ hands: [], more: false })
+  })
+})
+
+describe('a spectator', () => {
+  test("never receives a card from anyone's hand, the blind, or the buried cards", async () => {
+    const { gameId, humans } = await seedHumanGame(DB, { humans: 1 })
+    const spectator = await createHuman(DB)
+    const phases = new Set()
+    await driveUntil(DB, gameId, humans, async () => {
+      const { state } = await getGame(DB, gameId, spectator.cookie)
+      phases.add(state.phase)
+      const hidden = [...Object.values(state.hands).flat(), ...state.buried, ...state.blind, ...(state.leasterBlind ?? [])]
+      expect(hidden.every(c => c.hidden && c.id === 'HIDDEN')).toBe(true)
+      expect(state.potentialBlitzes).toEqual([])
+      if (!state.partnerRevealed) expect(state.partner).toBeNull()
+      return (await handsDoneIn(gameId)) >= 1
+    }, 100)
+    expect(phases.has('playing')).toBe(true)
+  })
+  const handsDoneIn = gameId => count(DB, 'SELECT COUNT(*) AS n FROM hands WHERE game_id = ? AND completed_at IS NOT NULL', gameId)
 })

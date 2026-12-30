@@ -105,6 +105,19 @@ describe('buildHandDigest — Schwanzer variant', () => {
     expect(digest.dealt['1']).toHaveLength(6)
     expect(digest.scores.find(s => s.userId === '4').scoreDelta).toBe(-4)
   })
+
+  it('carries the result, with every player\'s Schwanzer points', () => {
+    const initial = dealHand(['1', '2', '3', '4', '5'], 0, 1, 1)
+    initial.phase = 'no_pick'
+    const actions = [
+      { type: 'deal', user_id: null, payload_json: JSON.stringify(initial), seq: 0 },
+      { type: 'schwanzer_score', user_id: null, payload_json: null, seq: 1 },
+    ]
+    const { result } = buildHandDigest(actions, PLAYERS, {}, 'schwanzer')
+    expect(result.kind).toBe('schwanzer')
+    expect(Object.keys(result.schwanzerPoints)).toHaveLength(5)
+    expect(result.points).toBe(Math.max(...Object.values(result.schwanzerPoints)))
+  })
 })
 
 describe('buildHandDigest — Leaster variant', () => {
@@ -233,6 +246,10 @@ describe('buildHandDigest: misdeal variant', () => {
     const initial = dealHand(['1', '2', '3', '4', '5'], 0, 1, 1)
     for (const variant of ['normal', 'no_pick', 'leaster', 'schwanzer']) {
       expect(buildHandDigest([dealAction(initial)], PLAYERS, {}, variant).misdeal).toBeNull()
+    }
+    for (const variant of ['no_pick', 'misdeal']) {
+      const misdeal = { userId: '1' }
+      expect(buildHandDigest([dealAction({ ...initial, misdeal })], PLAYERS, {}, variant).result).toBeNull()
     }
     expect(buildHandDigest([dealAction(initial)], PLAYERS, {}).misdeal).toBeNull()
   })
