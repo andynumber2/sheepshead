@@ -3,7 +3,8 @@ import Sheet from '../../ui/Sheet.jsx'
 import Confirm from '../../ui/Confirm.jsx'
 import GameMenu from './GameMenu.jsx'
 import HandHistory from './HandHistory.jsx'
-import HandRecap from '../../components/recap/HandRecap.jsx'
+import HandRecap from '../../recap/HandRecap.jsx'
+import Replay from '../../recap/Replay.jsx'
 import RulesContent from '../../rules/RulesContent.jsx'
 import LastTrick from '../../table/LastTrick.jsx'
 import { lastTrickOf } from '../../game/tableModel.js'
@@ -55,7 +56,13 @@ export function useOverlays({ game, viewer, control, wide }) {
   } else if (open?.kind === 'recap') {
     sheet = (
       <Sheet title={words.handRecap(open.handNumber)} wide {...back} onBack={open.from ? () => setOpen(open.from) : null} backLabel={words.back}>
-        <HandRecap gameId={game.id} handNumber={open.handNumber} viewerId={viewer.viewerId} embedded />
+        <HandRecap gameId={game.id} handNumber={open.handNumber} viewerId={viewer.viewerId} embedded onReplay={seq => setOpen({ kind: 'replay', handNumber: open.handNumber, seq, from: open })} />
+      </Sheet>
+    )
+  } else if (open?.kind === 'replay') {
+    sheet = (
+      <Sheet title={words.replay.title(open.handNumber)} wide {...back} onBack={() => setOpen(open.from)} backLabel={words.back}>
+        <Replay gameId={game.id} handNumber={open.handNumber} startSeq={open.seq} />
       </Sheet>
     )
   } else if (open?.kind === 'rules') {

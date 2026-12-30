@@ -175,6 +175,35 @@ export const words = {
   deleteAccount: 'Delete account',
   removeAccess: 'Remove my access',               // NEW
 
+  // Recap and replay
+  recap: {
+    missing: 'Recap not available.',
+    failed: 'Failed to load recap.',
+    playedOn: (gameId, date) => (date ? `Game #${gameId} · played ${date}` : `Game #${gameId}`),
+    passed: 'Everyone passed. Stakes doubled for the next hand.',
+    misdealt: name => `${name} had no face, no ace, no trump, no points. The hand was dealt again.`,
+    calledCard: 'Called card',
+    blindPickedUp: 'Blind (picked up)',
+    pickerBuried: 'Picker buried',
+    tricks: 'Tricks',                             // NEW
+    trick: n => `Trick ${n}`,
+    pointsShort: 'Points',                        // NEW
+    openHint: 'Tap a card to see the hand step by step from there.',   // NEW
+    final: 'Final',
+    openReplay: 'Step by step',                   // NEW
+  },
+  replay: {
+    title: n => `Hand ${n}: step by step`,        // NEW
+    missing: 'Replay not available.',
+    failed: 'Failed to load replay.',
+    action: (n, total) => `Action ${n} of ${total}`,
+    start: 'Start', prevTrick: 'Prev trick', back: 'Back', step: 'Step', nextTrick: 'Next trick', end: 'End',
+    auto: 'Auto', pause: 'Pause', speed: 'Speed', position: 'Position in the hand',   // NEW (speed, position)
+    backToRecap: 'Back to simple recap',
+    engine: 'Engine state',
+    phase: 'Phase', lastAction: 'Action', by: 'By',
+  },
+
   // Misdeal
   misdealHeading: name => `Misdeal: ${name} has no face, no ace, no trump, no points`,
   misdealt: 'Misdealt',
@@ -239,6 +268,29 @@ export const words = {
   testGame: 'Test',
   testMode: 'Test mode',
   testModeHint: 'Test bots auto-fill seats. You can see all hands and play for test bots. Max 1 active at a time.',
+
+  // Sign in
+  auth: {
+    name: 'Sheepshead',
+    signInTitle: 'Sign in to play', createTitle: 'Create an account',
+    username: 'Username', password: 'Password', confirmPassword: 'Confirm password',
+    usernameHint: 'Letters, numbers, _ and - only.',
+    signIn: 'Sign in', create: 'Create account',
+    noAccount: 'No account?', createOne: 'Create one', haveAccount: 'Already have an account?',
+    mismatch: 'Passwords do not match.',
+  },
+
+  // Site admin
+  site: {
+    panel: 'Admin Panel', settings: 'Settings', accounts: 'Account Management',
+    accountsHint: 'View, edit, and delete user accounts.', backToPanel: 'Back to admin panel',
+    limit: 'Max active games', limitRange: 'Must be a number between 1 and 100.',
+    limitHint: 'Admins can always create games regardless of this limit.',
+    edit: 'Edit', save: 'Save', delete: 'Delete', you: 'you', testBot: 'Test Bot', newPassword: 'New password',
+    created: 'Created', id: 'ID', sortBy: 'Sort by', reverse: 'Reverse order',   // NEW (sort by, reverse)
+    notSelf: 'You cannot delete your own account', removesAccess: 'Removes your access',
+    wholeNumber: 'Lifetime score must be an integer.',
+  },
 
   // Options
   options: {

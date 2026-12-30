@@ -1,6 +1,7 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, fireEvent } from '@testing-library/react'
-import MisdealPanel from './MisdealPanel.jsx'
+import MisdealTable from './MisdealTable.jsx'
+import { cardName } from '../../lib/cards.js'
 
 const c = (rank, suit) => ({ id: `${rank}${suit}`, rank, suit })
 
@@ -30,10 +31,10 @@ const misdealState = (patch = {}) => ({
 })
 
 const renderPanel = (props = {}) => render(
-  <MisdealPanel state={misdealState()} players={players} canRedeal onRedeal={() => {}} busy={false} {...props} />,
+  <MisdealTable viewerId="1" state={misdealState()} players={players} canRedeal onRedeal={() => {}} busy={false} {...props} />,
 )
 
-describe('MisdealPanel', () => {
+describe('MisdealTable', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })
 
@@ -41,23 +42,23 @@ describe('MisdealPanel', () => {
     renderPanel()
     const ids = [...Object.values(hands).flat(), c('10', 'D'), c('7', 'S')].map(card => card.id)
     expect(ids).toHaveLength(32)
-    for (const id of ids) expect(screen.getByAltText(id)).toBeTruthy()
-    expect(screen.queryByAltText('Card back')).toBeNull()
+    for (const id of ids) expect(screen.getByRole('img', { name: cardName(id) })).toBeTruthy()
+    expect(screen.queryByLabelText('Hidden card')).toBeNull()
   })
 
   test('the heading and the highlighted row name the misdealt player', () => {
     renderPanel()
     expect(screen.getByRole('heading', { name: 'Misdeal: Sam has no face, no ace, no trump, no points' })).toBeTruthy()
     const marked = screen.getByText('Misdealt').closest('.misdeal-row')
-    expect(marked.classList.contains('misdeal-row-misdealt')).toBe(true)
+    expect(marked.classList.contains('is-misdealt')).toBe(true)
     expect(marked.textContent).toContain('Sam')
-    expect(document.querySelectorAll('.misdeal-row-misdealt')).toHaveLength(1)
+    expect(document.querySelectorAll('.misdeal-row.is-misdealt')).toHaveLength(1)
   })
 
-  test('rows are in seat order', () => {
-    renderPanel()
-    const names = [...document.querySelectorAll('.misdeal-row-name')].map(el => el.textContent)
-    expect(names).toEqual(['Ann', 'Bob', 'Sam', 'Dan', 'Eve'])
+  test('rows are in seat order, the viewer first, then the blind', () => {
+    renderPanel({ viewerId: '3' })
+    const names = [...document.querySelectorAll('.misdeal-row')].map(el => el.getAttribute('aria-label'))
+    expect(names).toEqual(['Sam', 'Dan', 'Eve', 'Ann', 'Bob', 'Blind'])
   })
 
   test('counts down with no button, then shows the button at zero', async () => {
@@ -77,14 +78,14 @@ describe('MisdealPanel', () => {
     const { rerender } = renderPanel({ onRedeal, state: misdealState({ misdeal: { userId: '3', secondsLeft: 0 } }) })
     fireEvent.click(screen.getByRole('button', { name: 'Deal again' }))
     expect(onRedeal).toHaveBeenCalledTimes(1)
-    rerender(<MisdealPanel state={misdealState({ misdeal: { userId: '3', secondsLeft: 0 } })} players={players} canRedeal onRedeal={onRedeal} busy />)
+    rerender(<MisdealTable viewerId="1" state={misdealState({ misdeal: { userId: '3', secondsLeft: 0 } })} players={players} canRedeal onRedeal={onRedeal} busy />)
     expect(screen.getByRole('button', { name: 'Deal again' }).disabled).toBe(true)
   })
 
   test('a later poll for the same hand does not restart the countdown', async () => {
     const { rerender } = renderPanel()
     await act(() => vi.advanceTimersByTimeAsync(3000))
-    rerender(<MisdealPanel state={misdealState({ misdeal: { userId: '3', secondsLeft: 9 } })} players={players} canRedeal onRedeal={() => {}} busy={false} />)
+    rerender(<MisdealTable viewerId="1" state={misdealState({ misdeal: { userId: '3', secondsLeft: 9 } })} players={players} canRedeal onRedeal={() => {}} busy={false} />)
     expect(screen.getByText('You can deal again in 7 seconds')).toBeTruthy()
     await act(() => vi.advanceTimersByTimeAsync(7000))
     expect(screen.getByRole('button', { name: 'Deal again' })).toBeTruthy()
@@ -94,7 +95,7 @@ describe('MisdealPanel', () => {
     const { rerender } = renderPanel()
     await act(() => vi.advanceTimersByTimeAsync(10000))
     expect(screen.getByRole('button', { name: 'Deal again' })).toBeTruthy()
-    rerender(<MisdealPanel state={misdealState({ handNumber: 2 })} players={players} canRedeal onRedeal={() => {}} busy={false} />)
+    rerender(<MisdealTable viewerId="1" state={misdealState({ handNumber: 2 })} players={players} canRedeal onRedeal={() => {}} busy={false} />)
     expect(screen.getByText('You can deal again in 10 seconds')).toBeTruthy()
     expect(screen.queryByText('Deal again')).toBeNull()
   })
