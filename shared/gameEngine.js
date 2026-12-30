@@ -688,7 +688,7 @@ export function getLegalCards(state, userId) {
 
 // Determine the led suit for the current trick. When the under card is the lead,
 // the picker has declared the called suit, so we use that instead of the (hidden) card's suit.
-function getLedSuit(trick, state) {
+export function getLedSuit(trick, state) {
   if (!trick || trick.length === 0) return null
   const first = trick[0]
   if (first.declaredSuit) return first.declaredSuit
@@ -733,6 +733,13 @@ function resolveTrick(plays, ledSuit) {
   }
   if (winner === null) winner = plays[0]  // all face-down (shouldn't happen)
   return winner.userId
+}
+
+// Who is winning a trick that is still being played, or null when nobody is: an
+// empty trick, or one that holds only the powerless under card.
+export function trickLeaderId(plays, state) {
+  if (!plays.some(play => !play.card?.faceDown)) return null
+  return resolveTrick(plays, getLedSuit(plays, state))
 }
 
 export function beats(challenger, current, ledSuit) {

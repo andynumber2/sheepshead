@@ -8,7 +8,7 @@ import {
   callAceUnder, crack, recrack,
   playCard, computeScores, resolveLeaster,
   setupLeaster, awardLeasterBlind, getPlayerView,
-  getLegalCards, beats, playerMarker, findMisdeal,
+  getLegalCards, beats, playerMarker, findMisdeal, trickLeaderId,
 } from './gameEngine.js'
 import {
   countTrumpPlayed, trumpRemainingElsewhere,
@@ -3918,5 +3918,21 @@ describe('misdeal', () => {
       expect(view.hands[other].every(c => c.hidden)).toBe(true)
     }
     expect(view.blind.every(c => c.hidden)).toBe(true)
+  })
+})
+
+describe('trickLeaderId: who is winning a trick in progress', () => {
+  const play = (userId, id, extra = {}) => ({ userId, card: { id, rank: id.slice(0, -1), suit: id.slice(-1) }, ...extra })
+  const under = { userId: 'p1', faceDown: true, declaredSuit: 'C', card: { id: 'UNDER_CARD', hidden: true, faceDown: true } }
+
+  it('follows the led suit and trump', () => {
+    expect(trickLeaderId([play('p1', '10C'), play('p2', 'AH'), play('p3', '9C')], {})).toBe('p1')
+    expect(trickLeaderId([play('p1', '10C'), play('p2', '7D'), play('p3', 'AC')], {})).toBe('p2')
+  })
+
+  it('is nobody for an empty trick or a lone under card, which never wins', () => {
+    expect(trickLeaderId([], {})).toBeNull()
+    expect(trickLeaderId([under], {})).toBeNull()
+    expect(trickLeaderId([under, play('p2', 'AH'), play('p3', '7C')], {})).toBe('p3')
   })
 })
