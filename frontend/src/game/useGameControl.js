@@ -50,7 +50,7 @@ export function useGameControl({ gameId, user, onNavigate }) {
     try {
       localStorage.setItem('sheepshead:showBotSuggestion', next ? 'true' : 'false')
     } catch {
-      // localStorage unavailable — in-memory state still updates.
+      // localStorage unavailable: in-memory state still updates.
     }
   }
   // Tracks the auto-play timer for the last trick. We key by
@@ -86,7 +86,7 @@ export function useGameControl({ gameId, user, onNavigate }) {
     const turnUserId = currentTurnPlayer(state)
     if (!turnUserId) return
 
-    // The "effective" user — me, or in test mode the player whose turn it is.
+    // The "effective" user: me, or in test mode the player whose turn it is.
     const isActingForBot = isTestMode && user.is_admin && String(turnUserId) !== myUserId
     const effectiveUserId = isActingForBot ? String(turnUserId) : myUserId
     if (String(turnUserId) !== effectiveUserId) return
@@ -107,7 +107,7 @@ export function useGameControl({ gameId, user, onNavigate }) {
     if (ids.length === 0) return
     const cardId = ids[0]
 
-    // Schedule the play — but only once per (turn, trick-progress) pair so
+    // Schedule the play, but only once per (turn, trick-progress) pair so
     // repeated polling of an unchanged state doesn't keep resetting the timer.
     const key = lastCardKey(state, turnUserId)
     if (autoPlayRef.current.key === key) return
@@ -127,7 +127,7 @@ export function useGameControl({ gameId, user, onNavigate }) {
   // ── Play bot card trigger ───────────────────────────────────────────────────
   // When the current player is a play bot, wait 700 ms then fire a bot_play
   // action so their card appears sequentially rather than all at once.
-  // Test mode is excluded — admins drive bot plays manually there.
+  // Test mode is excluded: admins drive bot plays manually there.
   useEffect(() => {
     const state   = gameData?.state
     const players = gameData?.players
@@ -261,7 +261,7 @@ export function useGameControl({ gameId, user, onNavigate }) {
   const leaveNow = () => leaveBy(() => api.games.action(gameId, 'leave_now', {}, null))
   const leaveGame = () => leaveBy(() => api.games.leave(gameId))
 
-  // Must live above any early returns to preserve Rules of Hooks — hook count
+  // Must live above any early returns to preserve Rules of Hooks: hook count
   // must be identical across loading, waiting, and active renders.
   const memoState = gameData?.state ?? null
   const memoIsTestMode = !!gameData?.settings?.is_test_mode

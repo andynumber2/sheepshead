@@ -42,7 +42,6 @@ export const words = {
   misdeal: 'Misdeal',
   menu: 'Menu',
   stakesButton: n => `Stakes ×${n}: see why`,   // NEW (screen readers only)
-  stakesTitle: n => `Stakes ×${n}`,             // NEW
 
   // Seats
   today: 'Today',
@@ -214,7 +213,6 @@ export const words = {
 
   // Test mode
   testControls: 'Test mode',
-  actingFor: name => `Acting for ${name}`,
   actingForTask: (name, task) => {
     const rest = task.replace(/^Your turn: /, '')
     return `Acting for ${name}: ${rest.charAt(0).toLowerCase()}${rest.slice(1)}`
@@ -238,7 +236,6 @@ export const words = {
 
   // Lobby
   lobby: 'Lobby',
-  welcome: name => `Welcome, ${name}`,
   account: 'Account',                             // NEW
   siteAdmin: 'Site admin',                        // NEW
   signOut: 'Sign out',
@@ -247,7 +244,6 @@ export const words = {
   createGame: 'Create a game',
   create: 'Create',
   gameName: 'Game name',
-  chooseOptions: 'Choose options',
   yourGame: name => `You are in ${name}`,
   rejoin: 'Rejoin',
   seatTaken: name => `A bot is playing your seat in ${name}`,
