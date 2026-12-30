@@ -7,3 +7,6 @@ dist/
 .claude/worktrees/
 .worktrees/
 .superpowers/
+e2e/results/
+e2e/shots/
+.e2e-state/
