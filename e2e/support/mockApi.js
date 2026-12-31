@@ -1,3 +1,5 @@
+import { expect } from '@playwright/test'
+
 // Answers every /api call in the browser from a FakeGame, so no server state is involved.
 export async function mockApi(page, { user = { id: 1, username: 'Andy', is_admin: 0 }, game = null, games = [], users = [], signedIn = true } = {}) {
   const api = { user, game, games, users, signedIn, offline: false, calls: [], gamesFail: false }
@@ -58,6 +60,30 @@ export async function mockApi(page, { user = { id: 1, username: 'Andy', is_admin
   return api
 }
 
+// Waits until every request the page has sent is answered and drawn. The clock is
+// frozen, so a timer that starts after a late reply would otherwise never run.
+export async function settle(page) {
+  await expect.poll(() => waiting.get(page).size).toBe(0)
+  await page.evaluate(async () => {
+    for (let i = 0; i < 3; i++) {
+      await new Promise(done => {
+        const { port1, port2 } = new MessageChannel()
+        port1.onmessage = done
+        port2.postMessage(null)
+      })
+    }
+  })
+}
+
+const waiting = new WeakMap()   // page -> its requests with no answer yet
+function trackRequests(page) {
+  const open = new Set()
+  waiting.set(page, open)
+  page.on('request', r => { if (r.url().includes('/api/')) open.add(r) })
+  page.on('requestfinished', r => open.delete(r))
+  page.on('requestfailed', r => open.delete(r))
+}
+
 // Moves the page's clock on, so polls and timers run without real waiting.
 export async function pass(page, ms) {
   await page.clock.runFor(ms)
@@ -70,6 +96,7 @@ export async function openGame(page, options) {
   // reach timers (a bot's next card, a poll) that a fast one does not.
   await page.clock.install({ time: OPENED_AT })
   await page.clock.pauseAt(OPENED_AT)
+  trackRequests(page)
   const api = await mockApi(page, options)
   await page.goto('/#/game/7', { waitUntil: 'networkidle' })
   return api

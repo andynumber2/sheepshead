@@ -30,3 +30,17 @@ for (const [name, build] of Object.entries(STATES)) {
     }
   })
 }
+
+// seat-bottom looks like the other seats, except where the table has no room for the extra line.
+test('your score is under your name unless the table is too short', async ({ page }) => {
+  const { game, user } = STATES.middle()
+  await openGame(page, { game, ...(user && { user }) })
+  await page.locator('.game').waitFor()
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    const plate = await page.locator('.seat-0 .plate').boundingBox()
+    const score = await page.locator('.seat-0 .seat-score').boundingBox()
+    const isUnder = score.y >= plate.y + plate.height - 1
+    expect.soft(isUnder, sizeName(size)).toBe(size.height > 600)
+  }
+})

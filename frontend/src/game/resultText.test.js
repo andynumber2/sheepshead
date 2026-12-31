@@ -47,7 +47,7 @@ test('historyLine: one line for every kind of hand', () => {
   expect(line({ variant: 'normal', result: normal({ winnerIds: ['2'], alone: true, points: 70 }) })).toBe('Hand 4: Emma won alone, 70 points')
   expect(line({ variant: 'leaster', result: { kind: 'leaster', winnerIds: ['2'], points: 12 } })).toBe('Hand 4: Emma won the Leaster, 12 points')
   expect(line({ variant: 'schwanzer', result: schwanzer })).toBe("Hand 4: Emma lost the Schwanzer, 8 points to Sam's 7")
-  expect(line({ variant: 'no_pick', result: null })).toBe('Hand 4: everyone passed, stakes doubled')
+  expect(line({ variant: 'no_pick', result: null })).toBe('Hand 4: everyone passed, the next hand is a doubler')
   expect(line({ variant: 'misdeal', result: null })).toBe('Hand 4: misdeal')
   expect(line({ variant: 'normal', result: null })).toBe('Hand 4')
 })

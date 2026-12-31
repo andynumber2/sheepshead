@@ -36,7 +36,7 @@ export function NoPickPanel({ notice, onClose }) {
   let text = words.leasterStarts
   let close = words.done
   if (notice.kind === 'doubler') {
-    text = words.stakesNow(notice.times)
+    text = words.doublerNext(notice.times)
     close = words.nextHand
   }
   return (

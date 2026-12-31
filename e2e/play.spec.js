@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { openGame } from './support/mockApi.js'
+import { openGame, settle } from './support/mockApi.js'
 import { SIZES, sizeName, rects } from './support/checks.js'
 import { FakeGame } from './support/fakeGame.js'
 import { STATES } from './support/states.js'
@@ -13,7 +13,12 @@ async function freshGame(page) {
   game.alwaysPicks = 1
   return openGame(page, { game })
 }
-const poll = page => page.clock.runFor(2100)
+const run = async (page, ms) => {
+  await settle(page)
+  await page.clock.runFor(ms)
+  await settle(page)
+}
+const poll = page => run(page, 2100)
 
 for (const size of SIZES) {
   test(`nothing moves through a whole hand at ${sizeName(size)}`, async ({ page }) => {
@@ -40,12 +45,12 @@ for (const size of SIZES) {
       const shown = api.game.state.currentTrick.length
       await poll(page)
       await check(`step ${i}, ${api.game.state.phase}`)
-      if (shown === 0 && api.game.state.phase === 'playing') await page.clock.runFor(1800)
+      if (shown === 0 && api.game.state.phase === 'playing') await run(page, 1800)
     }
     await poll(page)
     await page.getByRole('status').filter({ hasText: /takes? it with/ }).waitFor()
     expect(await rects(page, FIXED), 'final trick').toEqual(start)
-    await page.clock.runFor(1800)
+    await run(page, 1800)
     await page.locator('.table-cover').waitFor()
     expect(await rects(page, FIXED), 'result').toEqual(start)
     await page.getByRole('button', { name: /^Next hand/ }).click()
@@ -59,6 +64,7 @@ test('one hand can be played with the keyboard alone @phone', async ({ page, bro
   // Safari reaches buttons with Option+Tab unless a setting is changed.
   const next = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
   const reach = async name => {
+    await settle(page)
     for (let i = 0; i < 60; i++) {
       const label = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent)
       if (label === name || (name instanceof RegExp && name.test(label ?? ''))) return
@@ -83,17 +89,18 @@ test('one hand can be played with the keyboard alone @phone', async ({ page, bro
         await page.keyboard.press('Enter')
         await page.keyboard.press('Enter')
         await expect.poll(() => api.game.actor).not.toBe('1')
+        await settle(page)
       } else {
-        await page.clock.runFor(600)
+        await run(page, 600)
       }
       continue
     }
     const before = api.game.state.tricks.length
     api.game.step()
     await poll(page)
-    if (api.game.state.tricks.length !== before) await page.clock.runFor(1800)
+    if (api.game.state.tricks.length !== before) await run(page, 1800)
   }
-  await page.clock.runFor(4000)
+  await run(page, 4000)
   await page.locator('.table-cover').waitFor()
   await reach(/^Next hand/)
   await page.keyboard.press('Enter')

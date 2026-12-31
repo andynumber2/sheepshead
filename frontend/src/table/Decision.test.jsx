@@ -109,6 +109,7 @@ describe('crack and recrack', () => {
   test('a picker who leads the first trick is offered the recrack', () => {
     const game = buried(PICK_DEAL, ['10S', 'KS']).act('call_ace', 1, { suit: 'C' }).act('crack', 2)
     show(game)
+    expect(screen.getByRole('button', { name: 'Recrack (×4)' })).toHaveClass('button-primary')
     click('Recrack (×4)')
     expect(act).toHaveBeenCalledWith('recrack')
   })
