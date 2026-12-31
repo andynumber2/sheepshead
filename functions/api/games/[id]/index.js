@@ -1,4 +1,4 @@
-import { json, err, requireUser, getDayScoreRange, getScoreTimezone, notTestGameSql, AuthError } from '../../_helpers.js'
+import { json, err, requireUser, renewLogin, getDayScoreRange, getScoreTimezone, notTestGameSql, AuthError } from '../../_helpers.js'
 import { getPlayerView } from '../../../../shared/gameEngine.js'
 import { readSettings } from '../../../../shared/gameSettings.js'
 import { touchPresenceStatement, replaceableFromRows, sweepStaleGames } from '../../_seats.js'
@@ -119,7 +119,7 @@ export async function onRequestGet({ request, env, params }) {
       }
     }
 
-    return json({
+    return await renewLogin(json({
       id:             game.id,
       name:           game.name,
       status:         game.status,
@@ -129,7 +129,7 @@ export async function onRequestGet({ request, env, params }) {
       settings,
       players:        playersWithScores,
       state:          stateView,
-    })
+    }), request, env.DB, user)
   } catch (e) {
     if (e instanceof AuthError) return err(e.message, 401)
     return err(e.message, 500)

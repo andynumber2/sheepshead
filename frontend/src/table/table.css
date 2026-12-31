@@ -131,6 +131,14 @@
   .is-tight .mark-blitz .mark-short { display: inline; }
 }
 
+/* With a button beside it, the status line has about half of a phone's width. */
+@container space (max-width: 479px) {
+  .status-row .status { font-size: var(--text-m); }
+  .status-row .is-error { font-size: var(--text-s); }
+  .status-row .status > span { padding: 4px 6px; text-wrap: balance; }
+  .status-row .button { padding: var(--space-2) var(--space-3); font-size: var(--text-m); }
+}
+
 /* Desktop */
 @container space (min-width: 800px) {
   .game {

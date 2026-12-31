@@ -63,8 +63,13 @@ export async function pass(page, ms) {
   await page.clock.runFor(ms)
 }
 
+const OPENED_AT = new Date('2026-12-29T20:00:00Z')
+
 export async function openGame(page, options) {
-  await page.clock.install({ time: new Date('2026-12-29T20:00:00Z') })
+  // The clock stands still until a test moves it. If it ran, a slow machine would
+  // reach timers (a bot's next card, a poll) that a fast one does not.
+  await page.clock.install({ time: OPENED_AT })
+  await page.clock.pauseAt(OPENED_AT)
   const api = await mockApi(page, options)
   await page.goto('/#/game/7', { waitUntil: 'networkidle' })
   return api

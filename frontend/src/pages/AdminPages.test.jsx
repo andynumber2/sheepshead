@@ -72,7 +72,7 @@ describe('accounts', () => {
     fireEvent.click(account('Andy').getByLabelText('Admin'))
     await click('Save', account('Andy'))
     expect(api.admin.updateUser).not.toHaveBeenCalled()
-    await click('Remove my access', within(screen.getByRole('alertdialog')))
+    await click('Remove my admin access', within(screen.getByRole('alertdialog')))
     expect(api.admin.updateUser).toHaveBeenCalled()
     expect(nav).toHaveBeenCalledWith('/lobby')
   })

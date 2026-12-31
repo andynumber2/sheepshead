@@ -143,7 +143,7 @@ One line with a fixed height between the table and the hand. It always says what
 ### 4.6 Following the trick
 
 - Each card lands in front of the player who played it.
-- Nothing marks the card that is currently winning: players work that out themselves, and the status line names the winner when the trick ends. **[decided after playing it]** In the last trick the winner's card has a "Winning" tag. In the hand recap and its step by step view the winning card has a white outline, and the under card is face up with an "Under" label.
+- Nothing marks the card that is currently winning: players work that out themselves, and the status line names the winner when the trick ends. **[decided after playing it]** In the last trick the winner's card has a "Winning" tag. In the hand recap and the replay the winning card has a white outline, and the under card is face up with an "Under" label.
 - A finished trick stays on the table for about 1.7 seconds (1 second today), with the status line naming the winner, the winning card, and the points in the trick. **[call]** The time is an untested first guess kept as a single value, to be tuned once it has been played live. Cards from the next trick wait until it clears.
 - **Last trick:** a fixed-size button on the phone table always shows who won the last trick and its points, for example "Last: Emma, 26", and opens the full trick. On desktop it is always in the side panel. It shows the five cards in play order, who played each, who led and with what, and who won. The picker is marked, and so is the partner if the option is on and they were revealed by the end of that trick.
 - When a trick is won by someone and a new one starts, the status line keeps the result in view, for example "You took 36 points. Your lead".
@@ -197,7 +197,7 @@ A sheet from the bottom on phones, a panel on desktop. At the top is the game's 
 
 "Back to the table" is always visible. Opening the menu never stops the game.
 
-**Things that must not hide in the menu,** because they need attention: "A bot is playing for you. Take my seat back" replaces the status line and the decision area. "Replace <name> with bot" appears at the absent player's seat when the server allows it, and in the menu. **[call]**
+**Things that must not hide in the menu,** because they need attention: "A bot is playing for you", with a "Take my seat back" button beside it, replaces the status line. The button is not on the table, because the bot's cards land there. "Replace <name> with bot" appears at the absent player's seat when the server allows it, and in the menu. **[call]**
 
 ### 4.11 Hand history, recap, and rules open over the table
 

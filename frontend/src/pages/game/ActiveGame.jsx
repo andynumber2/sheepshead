@@ -113,10 +113,15 @@ export default function ActiveGame({ control, user, onNavigate }) {
   const lastTrick = lastTrickOf(state, players, viewerId)
 
   let prompt = null
-  if (coveredNow) prompt = <Button kind="primary" onClick={() => control.control('take_seat_back', {})} busy={control.busy}>{words.takeSeatBack}</Button>
-  else if (actorId) {
+  if (actorId && !coveredNow) {
     prompt = decisionFor({ state, actorId, isTestAdmin, lifted: selection.lifted, underSuit, setUnderSuit, act, busy: control.busy, suggestion: suggestion?.actionLabel })
   }
+
+  // The bot plays cards for this player, so the way back cannot sit on the table,
+  // where those cards land.
+  let takeSeatBack = null
+  if (coveredNow) takeSeatBack = <Button kind="primary" onClick={() => control.control('take_seat_back', {})} busy={control.busy}>{words.takeSeatBack}</Button>
+  const statusShown = coveredNow && !status.error ? { text: words.botPlaysForYou } : status
 
   const extras = seatExtras({ state, players, viewer, paused, prompt, act, control })
   const hands = {}
@@ -136,7 +141,7 @@ export default function ActiveGame({ control, user, onNavigate }) {
         seats={seats} slots={state.phase === 'playing'} extras={extras} hands={hands} blind={state.phase === 'picking' ? state.blind.length : 0} prompt={prompt} cover={cover}
         corner={lastTrick && <LastTrickButton trick={lastTrick} onOpen={() => overlays.open({ kind: 'trick' })} />}
       />
-      {coveredNow && !status.error ? <StatusLine text={words.botPlaysForYou} /> : <StatusLine {...status} />}
+      <StatusLine {...statusShown} action={takeSeatBack} />
       {watching && !isTestAdmin && (
         <div className="hand-note">
           <p>{words.watching}</p>

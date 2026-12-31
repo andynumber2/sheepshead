@@ -2,6 +2,19 @@
 // generated from docs/RULES.md and does not have to match its wording.
 // Do not add, change, or remove any of it without approval. When a rule is new,
 // changed, or gone, suggest wording instead. See "RULES Sync" in CLAUDE.md.
+export const HEADINGS = {
+  summary: 'The game in short',
+  trumpOrder: 'Trump, highest first:',
+  card: 'Card',
+  points: 'Points',
+  scoring: 'Scoring',
+  result: 'Result',
+  scores: 'Scores',
+  multiply: 'These multiply each other and every score above:',
+  raises: 'What raises the stakes',
+  stakes: 'Stakes',
+}
+
 export const SUMMARY = [
   'Sheepshead is a trick-taking card game for 5 players with 32 cards. All Queens, all Jacks, and all Diamonds are trump: 14 cards.',
   'Starting left of the dealer, each player may pick up the two-card blind or pass. The picker buries two cards, then calls a partner by naming a card. The holder of that card is the partner. The picker may also play alone.',

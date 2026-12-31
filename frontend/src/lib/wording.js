@@ -1,5 +1,6 @@
-// Every phrase the app shows. Do not change this wording without approval. A
-// phrase that has not been approved yet is marked NEW.
+// Every phrase the app shows, except the rules page, which is all in
+// rules/rulesText.js. Do not change this wording without approval. Mark any
+// phrase that still needs approval NEW.
 // Functions take text that is ready to show: names, and card labels such as "A♣".
 
 const points = n => (n === 1 ? '1 point' : `${n} points`)
@@ -21,7 +22,7 @@ export const words = {
   underCard: 'Under card',
   hiddenCard: 'Hidden card',
   theUnderCard: 'the under card',
-  winning: 'winning',                           // NEW (screen readers only)
+  winning: 'winning',   // screen readers only
   winningTag: 'Winning',
   points,
   cancel: 'Cancel',
@@ -41,11 +42,11 @@ export const words = {
   leaster: 'Leaster',
   trickOf: n => `Trick ${n} of 6`,
   picking: 'Picking',
-  burying: 'Burying',                           // NEW
-  calling: 'Calling',                           // NEW
+  burying: 'Burying',
+  calling: 'Calling',
   misdeal: 'Misdeal',
   menu: 'Menu',
-  stakesButton: n => `Stakes ×${n}: see why`,   // NEW (screen readers only)
+  stakesButton: n => `Stakes ×${n}: see why`,   // screen readers only
 
   // Seats
   today: 'Today',
@@ -106,7 +107,7 @@ export const words = {
   under: 'Under',
   underNeeded: 'You hold no fail card of any callable suit. Place an under card and call Under:',
   underExplain: 'Choose any card to place face-down as the under card. It has no power; it must be played when the called suit is led.',
-  callCard: name => `Call ${name}`,              // NEW (screen readers only)
+  callCard: name => `Call ${name}`,   // screen readers only
   noCall: 'No valid suit to call. Contact the game admin.',
   alone: 'Alone',
   aloneQuestion: 'Play alone against all four?',
@@ -138,21 +139,21 @@ export const words = {
   nextHandYourTurn: 'Next hand: your turn',
   seeHand: 'See the whole hand',
   handRecap: n => `Hand ${n} Recap`,
-  finalScores: 'Final scores',                    // NEW
+  finalScores: 'Final scores',
   missed: n => (n === 1 ? '1 earlier hand finished while this was open. See hand history' : `${n} earlier hands finished while this was open. See hand history`),
 
   // Hand history
   handHistory: 'Hand history',
-  thisHand: 'This hand',                          // NEW
-  nothingYet: 'Nothing yet',                      // NEW
-  finishedHands: 'Finished hands',                // NEW
-  noHands: 'No finished hands yet',               // NEW
-  earlierHands: 'Show earlier hands',             // NEW
-  historyFailed: 'Could not load hand history',   // NEW
+  thisHand: 'This hand',
+  nothingYet: 'Nothing yet',
+  finishedHands: 'Finished hands',
+  noHands: 'No finished hands yet',
+  earlierHands: 'Show earlier hands',
+  historyFailed: 'Could not load hand history',
   handWon: (n, names, pts) => `Hand ${n}: ${names} won, ${points(pts)}`,
   // One person as the subject: the viewer is "You".
-  handAlone: (n, name, pts) => `Hand ${n}: ${name} won alone, ${points(pts)}`,           // NEW
-  handLeaster: (n, name, pts) => `Hand ${n}: ${name} won the Leaster, ${points(pts)}`,   // NEW
+  handAlone: (n, name, pts) => `Hand ${n}: ${name} won alone, ${points(pts)}`,
+  handLeaster: (n, name, pts) => `Hand ${n}: ${name} won the Leaster, ${points(pts)}`,
   handSchwanzer: (n, name, pts, second, secondPts) => `Hand ${n}: ${name} lost the Schwanzer, ${points(pts)} to ${second}'s ${secondPts}`,
   handPassed: n => `Hand ${n}: everyone passed, stakes doubled`,
   handMisdeal: n => `Hand ${n}: misdeal`,
@@ -187,7 +188,7 @@ export const words = {
     deleteAccount: name => `Delete account "${name}"? This cannot be undone.`,
   },
   deleteAccount: 'Delete account',
-  removeAccess: 'Remove my access',               // NEW
+  removeAccess: 'Remove my admin access',
 
   // Recap and replay
   recap: {
@@ -199,20 +200,20 @@ export const words = {
     calledCard: 'Called card',
     blindPickedUp: 'Blind (picked up)',
     pickerBuried: 'Picker buried',
-    tricks: 'Tricks',                             // NEW
+    tricks: 'Tricks',
     trick: n => `Trick ${n}`,
-    pointsShort: 'Points',                        // NEW
-    openHint: 'Tap a card to see the hand step by step from there.',   // NEW
+    pointsShort: 'Points',
+    openHint: 'Tap a card to enter the replay there.',
     final: 'Final',
-    openReplay: 'Step by step',                   // NEW
+    openReplay: 'Replay',
   },
   replay: {
-    title: n => `Hand ${n}: step by step`,        // NEW
+    title: n => `Hand ${n} replay`,
     missing: 'Replay not available.',
     failed: 'Failed to load replay.',
     action: (n, total) => `Action ${n} of ${total}`,
     start: 'Start', prevTrick: 'Prev trick', back: 'Back', step: 'Step', nextTrick: 'Next trick', end: 'End',
-    auto: 'Auto', pause: 'Pause', speed: 'Speed', position: 'Position in the hand',   // NEW (speed, position)
+    auto: 'Auto', pause: 'Pause', speed: 'Speed', position: 'Position in the hand',
     backToRecap: 'Back to simple recap',
     engine: 'Engine state',
     phase: 'Phase', lastAction: 'Action', by: 'By',
@@ -249,8 +250,8 @@ export const words = {
 
   // Lobby
   lobby: 'Lobby',
-  account: 'Account',                             // NEW
-  siteAdmin: 'Site admin',                        // NEW
+  account: 'Account',
+  siteAdmin: 'Site admin',
   signOut: 'Sign out',
   build: hash => `Build ${hash}`,
   newGame: 'New game',
@@ -272,7 +273,7 @@ export const words = {
   watch: 'Watch',
   full: 'Full',
   leaveFirst: 'Leave your current game first',
-  moreFor: name => `More for ${name}`,            // NEW (screen readers only)
+  moreFor: name => `More for ${name}`,   // screen readers only
   end: 'End',
   testGame: 'Test',
   testMode: 'Test mode',
@@ -296,8 +297,8 @@ export const words = {
     limit: 'Max active games', limitRange: 'Must be a number between 1 and 100.',
     limitHint: 'Admins can always create games regardless of this limit.',
     edit: 'Edit', save: 'Save', delete: 'Delete', you: 'you', testBot: 'Test Bot', newPassword: 'New password',
-    created: 'Created', id: 'ID', sortBy: 'Sort by', reverse: 'Reverse order',   // NEW (sort by, reverse)
-    notSelf: 'You cannot delete your own account', removesAccess: 'Removes your access',
+    created: 'Created', id: 'ID', sortBy: 'Sort by', reverse: 'Reverse order',
+    notSelf: 'You cannot delete your own account', removesAccess: 'Removes your admin access',
     wholeNumber: 'Lifetime score must be an integer.',
   },
 
@@ -325,24 +326,11 @@ export const words = {
   houseRules: 'House rules',
   changed: n => `${n} changed`,
   resetDefaults: 'Reset to defaults',
-  readRule: name => `Learn more about ${name}`,         // NEW (screen readers only)
-  learnMore: 'Learn more',                        // NEW
+  readRule: name => `Learn more about ${name}`,   // screen readers only
+  learnMore: 'Learn more',
   yes: 'Yes',
   no: 'No',
   on: 'On',
   off: 'Off',
   rules: 'Rules',
-  // The rules text itself is in rules/rulesText.js.
-  rulesPage: {                                    // NEW
-    summary: 'The game in short',
-    trumpOrder: 'Trump, highest first:',
-    card: 'Card',
-    points: 'Points',
-    scoring: 'Scoring',
-    result: 'Result',
-    scores: 'Scores',
-    multiply: 'These multiply each other and every score above:',
-    raises: 'What raises the stakes',
-    stakes: 'Stakes',
-  },
 }

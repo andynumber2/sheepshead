@@ -16,6 +16,28 @@ export function err(message, status = 400) {
 // `session` can collide with another app's cookie.
 export const SESSION_COOKIE = 'sheepshead_session'
 
+// A login ends after this long without use. The database decides whether a login
+// is valid; the cookie only has to last as long.
+const LOGIN_SECONDS = 30 * 24 * 60 * 60
+const RENEW_AFTER_SECONDS = 24 * 60 * 60
+
+const secondsFromNow = seconds => new Date(Date.now() + seconds * 1000).toISOString()
+
+export const newLoginExpiry = () => secondsFromNow(LOGIN_SECONDS)
+
+// Returns the response, with the login extended if it was last extended more
+// than a day ago. Used by the requests a client makes for as long as someone has
+// the app open, so nobody is logged out in the middle of a game.
+export async function renewLogin(response, request, DB, user) {
+  const renewBefore = secondsFromNow(LOGIN_SECONDS - RENEW_AFTER_SECONDS)
+  if (user.expires_at >= renewBefore) return response
+  const token = getSessionToken(request)
+  await DB.prepare('UPDATE sessions SET expires_at = ? WHERE id = ? AND expires_at < ?')
+    .bind(newLoginExpiry(), token, renewBefore).run()
+  response.headers.append('Set-Cookie', sessionCookie(token))
+  return response
+}
+
 // Returns the value of the cookie named exactly SESSION_COOKIE, or null. Other
 // cookies, including ones whose names end in "session", are ignored.
 export function getSessionToken(request) {
@@ -37,7 +59,7 @@ export async function getUser(request, DB) {
 
   const now = new Date().toISOString()
   const row = await DB.prepare(
-    `SELECT s.user_id, u.username, u.is_admin, u.is_bot
+    `SELECT s.user_id, s.expires_at, u.username, u.is_admin, u.is_bot
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.id = ? AND s.expires_at > ?`
@@ -95,8 +117,7 @@ export function sessionCookie(token, expire = false) {
   if (expire) {
     return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
   }
-  const maxAge = 7 * 24 * 60 * 60
-  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${LOGIN_SECONDS}`
 }
 
 /**

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import './rules.css'
 import CardTile from '../ui/CardTile.jsx'
 import { words } from '../lib/wording.js'
-import { SUMMARY, TRUMP_ORDER, CARD_VALUES, RULES, SCORING, MULTIPLIERS } from './rulesText.js'
+import { HEADINGS, SUMMARY, TRUMP_ORDER, CARD_VALUES, RULES, SCORING, MULTIPLIERS } from './rulesText.js'
 
 // The whole rules text. `ruleId` scrolls to one house rule and marks it.
 export default function RulesContent({ ruleId = null }) {
@@ -12,11 +12,11 @@ export default function RulesContent({ ruleId = null }) {
   return (
     <div className="rules">
       <section>
-        <h3>{words.rulesPage.summary}</h3>
+        <h3>{HEADINGS.summary}</h3>
         {SUMMARY.map(text => <p key={text}>{text}</p>)}
-        <p>{words.rulesPage.trumpOrder}</p>
+        <p>{HEADINGS.trumpOrder}</p>
         <div className="tiles">{TRUMP_ORDER.map(id => <CardTile key={id} id={id} />)}</div>
-        <Rows head={[words.rulesPage.card, words.rulesPage.points]} rows={CARD_VALUES} />
+        <Rows head={[HEADINGS.card, HEADINGS.points]} rows={CARD_VALUES} />
       </section>
       {RULES.map(rule => (
         <section key={rule.id} id={`rule-${rule.id}`} ref={rule.id === ruleId ? target : undefined} className={rule.id === ruleId ? 'is-target' : undefined}>
@@ -32,10 +32,10 @@ export default function RulesContent({ ruleId = null }) {
         </section>
       ))}
       <section>
-        <h3>{words.rulesPage.scoring}</h3>
-        <Rows head={[words.rulesPage.result, words.rulesPage.scores]} rows={SCORING} />
-        <p>{words.rulesPage.multiply}</p>
-        <Rows head={[words.rulesPage.raises, words.rulesPage.stakes]} rows={MULTIPLIERS} />
+        <h3>{HEADINGS.scoring}</h3>
+        <Rows head={[HEADINGS.result, HEADINGS.scores]} rows={SCORING} />
+        <p>{HEADINGS.multiply}</p>
+        <Rows head={[HEADINGS.raises, HEADINGS.stakes]} rows={MULTIPLIERS} />
       </section>
     </div>
   )

@@ -23,8 +23,15 @@ const calling = (deal, cardIds, options) => game({ deal, ...options }).act('pick
 const playing = options => calling(PICK, bury, options).act('call_ace', 1, { suit: 'C' })
 const passAll = g => { for (let i = 0; i < 5; i++) g.act('pass', g.actor); return g }
 const press = name => async page => { await page.getByRole('button', { name, exact: true }).click() }
+const LONGEST_REFUSAL = 'You have no replaced seat to take back.'   // of the server's reasons, when a seat is not given back
+// The card the bot played for this player is on the table, with a finished trick behind it.
+const standInHasPlayed = g => g.state.tricks.length === 2 && g.state.currentTrick.some(p => p.userId === '1')
 const watcher = { id: 99, username: 'Pat', is_admin: 0 }
 const admin = { id: 1, username: 'Andy', is_admin: 1 }
+
+// The page plays its player's last card by itself. If the test plays that card
+// too, the page is late and shows an error (#259), so these start after it.
+const ownLastCardPlayed = g => g.state.tricks.length === 5 && g.state.currentTrick.some(p => p.userId === '1')
 
 // Lets the hand end while the page watches: the final trick, then the result.
 const endHand = ({ seeResult }) => async (page, api) => {
@@ -88,7 +95,7 @@ export const STATES = {
     game: game({ settings: { no_pick_variant: 'leasters' } }),
     then: async (page, api) => { passAll(api.game); await page.clock.runFor(2100); await page.locator('.table-cover').waitFor() },
   }),
-  'leaster-result': () => ({ game: passAll(game({ settings: { no_pick_variant: 'leasters' } })).stepUntil(g => g.state.tricks.length === 5), then: endHand({ seeResult: true }) }),
+  'leaster-result': () => ({ game: passAll(game({ settings: { no_pick_variant: 'leasters' } })).stepUntil(ownLastCardPlayed), then: endHand({ seeResult: true }) }),
   'schwanzer-result': () => ({
     game: game({ settings: { no_pick_variant: 'schwanzers' } }),
     then: async (page, api) => { passAll(api.game); await page.clock.runFor(2100); await page.locator('.table-cover').waitFor() },
@@ -105,6 +112,16 @@ export const STATES = {
   'misdeal-waiting': () => { const g = game({ deal: MISDEAL }); g.misdealSeconds = 7; return { game: g } },
   'misdeal-long-names': () => ({ game: game({ deal: MISDEAL, players: longNames }) }),
   'stand-in-for-you': () => ({ game: playing({ players: { 0: { stand_in: 'replaced' } } }) }),
+  'stand-in-has-played': () => ({ game: playing({ players: { 0: { stand_in: 'replaced' } } }).act('play_card', 1, { cardId: 'AD' }) }),
+  'stand-in-mid-hand': () => ({ game: playing({ players: { 0: { stand_in: 'replaced' } } }).stepUntil(standInHasPlayed) }),
+  'stand-in-not-taken-back': () => ({
+    game: playing({ players: { 0: { stand_in: 'replaced' } } }).stepUntil(standInHasPlayed),
+    then: async (page, api) => {
+      api.game.failNext = { status: 400, error: LONGEST_REFUSAL }
+      await press('Take my seat back')(page)
+      await page.getByText(LONGEST_REFUSAL).waitFor()
+    },
+  }),
   'stand-in-for-others': () => ({ game: playing({ players: { 3: { stand_in: 'left' } } }).act('play_card', 1, { cardId: 'AD' }) }),
   'absent-player': () => ({ game: playing({ players: { 1: { can_be_replaced: true }, 4: { can_be_replaced: true } } }).act('play_card', 1, { cardId: 'AD' }) }),
   'spectating': () => ({ user: watcher, game: playing().stepUntil(g => g.state.tricks.length === 1 && g.state.currentTrick.length === 2) }),

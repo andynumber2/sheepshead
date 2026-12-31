@@ -1,4 +1,4 @@
-import { json, err, requireUser, AuthError } from '../_helpers.js'
+import { json, err, requireUser, renewLogin, AuthError } from '../_helpers.js'
 import { startGame } from '../_startGame.js'
 import { sweepStaleGames } from '../_seats.js'
 import { readSettings } from '../../../shared/gameSettings.js'
@@ -35,7 +35,7 @@ async function listGames({ request, env }) {
     LIMIT 50
   `).bind(user.user_id).all()
 
-  return json(results.map(g => {
+  const list = results.map(g => {
     const settings = readSettings(JSON.parse(g.settings_json))
     return {
       id:                   g.id,
@@ -50,7 +50,8 @@ async function listGames({ request, env }) {
       admin_user_id:        g.admin_user_id,
       settings,
     }
-  }))
+  })
+  return renewLogin(json(list), request, env.DB, user)
 }
 
 async function createGame({ request, env }) {
