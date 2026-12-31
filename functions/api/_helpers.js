@@ -18,7 +18,7 @@ export const SESSION_COOKIE = 'sheepshead_session'
 
 // A login ends after this long without use. The database decides whether a login
 // is valid; the cookie only has to last as long.
-const LOGIN_SECONDS = 7 * 24 * 60 * 60
+const LOGIN_SECONDS = 30 * 24 * 60 * 60
 const RENEW_AFTER_SECONDS = 24 * 60 * 60
 
 const secondsFromNow = seconds => new Date(Date.now() + seconds * 1000).toISOString()

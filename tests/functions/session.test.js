@@ -33,6 +33,10 @@ describe('sessionCookie', () => {
     expect(sessionCookie('abc')).toMatch(/^sheepshead_session=abc;/)
   })
 
+  it('lasts 30 days', () => {
+    expect(sessionCookie('abc')).toMatch(/Max-Age=2592000$/)
+  })
+
   it('clears the sheepshead_session cookie', () => {
     expect(sessionCookie(null, true)).toMatch(/^sheepshead_session=;.*Max-Age=0/)
   })
@@ -91,12 +95,12 @@ describe('login renewal', () => {
     await setTimeLeft(60 * 1000)
     const res = await handler({ request: requestWithCookie(player.cookie), env: { DB }, params: { id: String(gameId) } })
     expect(res.status).toBe(200)
-    expect(await daysLeft()).toBeCloseTo(7, 2)
+    expect(await daysLeft()).toBeCloseTo(30, 2)
     expect(res.headers.get('Set-Cookie')).toBe(sessionCookie(token))
   })
 
   it.each(screens)('%s writes nothing when the login was renewed less than a day ago', async (_, handler) => {
-    await setTimeLeft(6 * DAY + 60 * 1000)
+    await setTimeLeft(29 * DAY + 60 * 1000)
     const before = await expiresAt()
     const res = await handler({ request: requestWithCookie(player.cookie), env: { DB }, params: { id: String(gameId) } })
     expect(res.status).toBe(200)
