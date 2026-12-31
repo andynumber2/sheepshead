@@ -54,6 +54,16 @@ export const STATES = {
     g.act('pick', 2)
     return { game: g.stepUntil(x => x.state.phase === 'playing') }
   },
+  'crack-blitz-long-names': () => {
+    const deal = { blind: '7D 8D', hands: ['AD KD 10S 9H 8C 7S', 'QC QS JD 7C 10H 9S', 'QD QH AH 9C KH 8S', 'JS JH JC 10C KS AS', '10D 9D KC 8H 7H AC'] }
+    const g = new FakeGame({ deal, dealerSeat: 0, players: longNames }).act('blitz', 2, { type: 'black' }).act('bury', 2, { cardIds: ['10H', '9S'] })
+    return { game: g.act('go_alone', 2) }
+  },
+  'crack-johnny-long-names': () => {
+    const deal = { blind: '7D 8D', hands: ['AD KD 10S 9H 8C 7S', 'JC JS JH 7C 10H 9S', 'QD QH AH 9C KH 8S', 'QC QS JD 10C KS AS', '10D 9D KC 8H 7H AC'] }
+    const g = new FakeGame({ deal, dealerSeat: 0, players: longNames, settings: { johnny_blitz: true } }).act('blitz', 2, { type: 'johnny' })
+    return { game: g.act('bury', 2, { cardIds: ['10H', '9S'] }).act('call_ace', 2, { suit: 'C' }) }
+  },
   'recrack': () => ({ game: playing().act('crack', 2) }),
   'lead': () => ({ game: playing(), then: press('Ace of diamonds') }),
   'follow-dimmed': () => {
@@ -63,6 +73,8 @@ export const STATES = {
   'middle': () => ({ game: playing().stepUntil(g => g.state.tricks.length === 2 && g.state.currentTrick.length === 3) }),
   'middle-long-names': () => ({ game: playing({ players: longNames, settings: { reveal_partner: true } }).stepUntil(g => g.state.tricks.length === 2 && g.state.currentTrick.length === 3) }),
   'under-card-in-hand': () => ({ game: calling(UNDER, bury).act('call_ace_under', 1, { suit: 'C', underCardId: '9D' }) }),
+  'under-stakes-raised': () => ({ game: calling(UNDER, bury, { multiplier: 2 }).act('call_ace_under', 1, { suit: 'C', underCardId: '9D' }) }),
+  'alone': () => ({ game: calling(PICK, bury).act('go_alone', 1) }),
   'under-card-played': () => ({ game: calling(UNDER, bury).act('call_ace_under', 1, { suit: 'C', underCardId: '9D' }).act('play_card', 1, { cardId: 'UNDER_CARD' }) }),
   'trick-held': () => ({
     game: playing().stepUntil(g => g.state.tricks.length === 1 && g.state.currentTrick.length === 4),
@@ -72,12 +84,24 @@ export const STATES = {
   'result': () => ({ game: playing({ multiplier: 2 }).act('crack', 2).stepUntil(g => g.state.tricks.length === 5), then: endHand({ seeResult: true }) }),
   'result-long-names': () => ({ game: playing({ players: longNames, multiplier: 2 }).act('crack', 2).stepUntil(g => g.state.tricks.length === 5), then: endHand({ seeResult: true }) }),
   'leaster': () => ({ game: passAll(game({ settings: { no_pick_variant: 'leasters' } })) }),
+  'leaster-announced': () => ({
+    game: game({ settings: { no_pick_variant: 'leasters' } }),
+    then: async (page, api) => { passAll(api.game); await page.clock.runFor(2100); await page.locator('.table-cover').waitFor() },
+  }),
   'leaster-result': () => ({ game: passAll(game({ settings: { no_pick_variant: 'leasters' } })).stepUntil(g => g.state.tricks.length === 5), then: endHand({ seeResult: true }) }),
   'schwanzer-result': () => ({
     game: game({ settings: { no_pick_variant: 'schwanzers' } }),
     then: async (page, api) => { passAll(api.game); await page.clock.runFor(2100); await page.locator('.table-cover').waitFor() },
   }),
-  'doubler': () => ({ game: game(), then: async (page, api) => { passAll(api.game); await page.clock.runFor(2100) } }),
+  'doubler': () => ({ game: game(), then: async (page, api) => { passAll(api.game); await page.clock.runFor(2100); await page.locator('.table-cover').waitFor() } }),
+  'pick-suggested': () => ({
+    game: game(),
+    then: async page => {
+      await press('Menu')(page)
+      await page.getByLabel(/Show Bot Suggestion/).check()
+      await press('Back to the table')(page)
+    },
+  }),
   'misdeal-waiting': () => { const g = game({ deal: MISDEAL }); g.misdealSeconds = 7; return { game: g } },
   'misdeal-long-names': () => ({ game: game({ deal: MISDEAL, players: longNames }) }),
   'stand-in-for-you': () => ({ game: playing({ players: { 0: { stand_in: 'replaced' } } }) }),

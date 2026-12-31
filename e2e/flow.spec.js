@@ -29,12 +29,13 @@ for (const [where, viewport] of Object.entries(DEVICES)) {
     await expect(page.locator('.game')).toBeVisible()
 
     // Act whenever it is this player's turn, until the hand's result shows.
+    const pick = page.getByRole('button', { name: 'Pick', exact: true })
     const nextHand = button(/^Next hand/)
     const visible = async locator => (await locator.count()) > 0 && locator.first().isVisible()
     for (let i = 0; i < 400 && !(await visible(nextHand)); i++) {
-      if (await visible(button('Pick it up'))) {
-        await button('Pick it up').click()
-        await expect(button('Pick it up')).toHaveCount(0)
+      if (await visible(pick)) {
+        await pick.click()
+        await expect(pick).toHaveCount(0)
       }
       else if (await visible(button('Bury'))) {
         const cards = page.locator('.hand button:not([aria-disabled])')

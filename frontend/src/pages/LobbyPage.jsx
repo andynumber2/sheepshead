@@ -115,7 +115,7 @@ function YourGame({ text, action, onOpen }) {
   return (
     <section className="panel your-game">
       <p>{text}</p>
-      <Button kind="attention" onClick={onOpen}>{action}</Button>
+      <Button kind="primary" onClick={onOpen}>{action}</Button>
     </section>
   )
 }

@@ -4,7 +4,7 @@ import { SIZES, sizeName, expectNoOverflow, expectNoOverlap } from './support/ch
 import { STATES } from './support/states.js'
 
 // Things that must never cover each other.
-const PARTS = ['.top', '.plate', '.seat-score', '.seat-marks', '.seat-card .card', '.seat-extra .button', '.table-prompt > *', '.table-corner .button', '.status', '.hand > *', '.seat-hand', '.misdeal-row', '.side']
+const PARTS = ['.top', '.plate', '.seat-score', '.seat-marks', '.seat-card .card', '.seat-extra .button', '.blind .card', '.table-prompt > *', '.table-corner .button', '.status', '.hand > *', '.seat-hand', '.misdeal-row', '.side']
 // The result panel covers the table on purpose; cards slide under nothing else.
 const UNDER_COVER = ['.top', '.table-cover', '.status', '.hand > *', '.side']
 
@@ -24,6 +24,8 @@ for (const [name, build] of Object.entries(STATES)) {
         await expectNoOverlap(page, covered ? UNDER_COVER : PARTS)
         const scrolls = await page.evaluate(() => [...document.querySelectorAll('.game, .table, .table-cover, .misdeal')].filter(el => el.scrollHeight > el.clientHeight + 1).map(el => el.className))
         expect.soft(scrolls, 'nothing on the table needs scrolling').toEqual([])
+        const cut = await page.locator('.status > span').evaluateAll(els => els.filter(el => el.scrollHeight > el.clientHeight + 1).map(el => el.textContent))
+        expect.soft(cut, 'the status line shows all of its text').toEqual([])
       })
     }
   })

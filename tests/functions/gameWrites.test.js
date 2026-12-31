@@ -54,6 +54,24 @@ describe('test setup', () => {
   })
 })
 
+describe('two screens open on one game', () => {
+  const positionOf = ({ state }) => ({ hand_number: state.handNumber, tricks: state.tricks.length, cards: state.currentTrick.length })
+
+  test("both asking for the same bot's card plays it once", async () => {
+    const { gameId, cookie } = await seedGame(DB)
+    const at = positionOf(await readState(DB, gameId))
+    const plays = await playCount(gameId)
+    for (let i = 0; i < 2; i++) {
+      const res = await post(DB, gameId, { type: 'bot_play', payload: at }, cookie)
+      expect(res.status).toBe(200)
+      expect(await playCount(gameId)).toBe(plays + 1)
+    }
+    const next = await post(DB, gameId, { type: 'bot_play', payload: positionOf(await readState(DB, gameId)) }, cookie)
+    expect(next.status).toBe(200)
+    expect(await playCount(gameId)).toBe(plays + 2)
+  })
+})
+
 describe('concurrent requests', () => {
   test('duplicate bot_play logs one move', async () => {
     const { gameId, cookie } = await seedGame(DB)

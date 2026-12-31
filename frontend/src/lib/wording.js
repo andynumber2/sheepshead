@@ -20,7 +20,9 @@ export const words = {
   suits: { C: 'clubs', S: 'spades', H: 'hearts', D: 'diamonds', T: 'trump' },
   underCard: 'Under card',
   hiddenCard: 'Hidden card',
+  theUnderCard: 'the under card',
   winning: 'winning',                           // NEW (screen readers only)
+  winningTag: 'Winning',
   points,
   cancel: 'Cancel',
   back: 'Back',
@@ -34,6 +36,8 @@ export const words = {
   // Top bar
   called: 'Called:',
   playingAlone: 'Playing alone',
+  isAlone: 'is alone',
+  areAlone: 'are alone',
   leaster: 'Leaster',
   trickOf: n => `Trick ${n} of 6`,
   picking: 'Picking',
@@ -55,32 +59,41 @@ export const words = {
   replaceWithBot: name => `Replace ${name} with bot`,
 
   // Status line
-  pickOrPass: 'Pick or pass?',
+  pickTheBlind: 'Pick the blind?',
   buryTwo: 'Tap 2 cards to bury',
   callPartner: 'Call your partner',
   callAnAce: 'Call an ace',
   placeUnderFor: ace => `Place an under card for ${ace} Under`,
-  yourTurnFollow: suit => `Your turn: follow ${suit}`,
-  yourTurnNone: suit => `Your turn: no ${suit} to follow`,
+  yourTurn: 'Your turn',
   yourLead: 'Your lead',
   theirTurn: name => `${name}'s turn`,
   // The points are left out when a hidden under card makes them unknown.
   takesIt: (name, card, n) => withPoints(`${name} takes it with ${card}`, n),
   youTakeIt: (card, n) => withPoints(`You take it with ${card}`, n),
   youTookLead: n => `You took ${points(n)}. Your lead`,
-  leasterStarts: 'Leaster: fewest points wins',
-  everyonePassed: n => `Everyone passed. Stakes are now ×${n}`,
   cracked: (name, n) => `${name} cracked. Stakes are now ×${n}`,
   recracked: (name, n) => `${name} recracked. Stakes are now ×${n}`,
+  // Asked of a player who may crack. `blitz` is a blitz mark, or null; `card` is
+  // null when the picker plays alone.
+  mayCrack: (name, blitz, card) => {
+    if (card && blitz) return `${name} picked with a ${blitz} and called ${card}. Crack?`
+    if (card) return `${name} picked and called ${card}. Crack?`
+    if (blitz) return `${name} picked alone with a ${blitz}. Crack?`
+    return `${name} picked and is playing alone. Crack?`
+  },
   connectionLost: 'Connection lost. Trying again',
   watching: 'You are watching',
   botPlaysForYou: 'A bot is playing for you',
   takeSeatBack: 'Take my seat back',
 
+  // When nobody picks
+  everyonePassed: 'Everyone passed',
+  stakesNow: n => `Stakes are now ×${n}`,
+  leasterStarts: 'Leaster: fewest points wins',
+
   // Decisions
-  pickTheBlind: 'Pick the blind?',
   pass: 'Pass',
-  pickItUp: 'Pick it up',
+  pick: 'Pick',
   blitz: { black: 'Black Blitz?', red: 'Red Blitz?', johnny: 'Johnny Blitz?' },
   chosen: (n, pts) => `${n} of 2 chosen, ${points(pts)}`,
   bury: 'Bury',
@@ -104,7 +117,8 @@ export const words = {
   // Last trick
   lastTrick: 'Last trick',
   lastTrickButton: (name, n) => (n === null ? `Last: ${name}` : `Last: ${name}, ${n}`),
-  lastTrickLine: (name, card, n) => (n === null ? `${name} took it with ${card}` : `${name} took ${points(n)} with ${card}`),
+  lastTrickLine: (leader, led, winner, card, n) => withPoints(`${leader} led ${led}. ${winner} took it with ${card}`, n),
+  lastTrickKept: (leader, led, n) => withPoints(`${leader} led ${led} and took it`, n),
   noTricks: 'No tricks played yet',
 
   // Result
@@ -145,11 +159,12 @@ export const words = {
   handUnknown: n => `Hand ${n}`,
 
   // Menu
+  // Says exactly where the game is, for reporting a problem.
+  whereWeAre: (game, hand, trick) => (trick === null ? `Game ${game}, hand ${hand}` : `Game ${game}, hand ${hand}, trick ${trick}`),
   scores: 'Scores',
   gameOptions: 'Game options',
   optionsApplyNext: 'Changes take effect next hand',
   optionsAdminOnly: 'Only the game admin can change these',
-  whatRulesMean: 'What the rules mean',
   mySettings: 'My settings',
   showSuggestion: 'Show Bot Suggestion',
   showSuggestionHint: "Highlights the card the bot would play on your turn. Purely advisory: useful for learning the game or comparing against the bot's strategy.",
@@ -213,10 +228,8 @@ export const words = {
 
   // Test mode
   testControls: 'Test mode',
-  actingForTask: (name, task) => {
-    const rest = task.replace(/^Your turn: /, '')
-    return `Acting for ${name}: ${rest.charAt(0).toLowerCase()}${rest.slice(1)}`
-  },
+  actingFor: name => `Acting for ${name}`,
+  actingForTask: (name, task) => `Acting for ${name}: ${task.charAt(0).toLowerCase()}${task.slice(1)}`,
   allHands: 'All hands',
   undoCard: 'Undo card',
   undoTrick: 'Undo trick',

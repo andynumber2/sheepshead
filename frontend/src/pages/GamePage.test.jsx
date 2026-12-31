@@ -200,7 +200,7 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     const g = gameWith({}, { 2: { stand_in: 'left' } })
     renderAs(g)
     await act(() => vi.advanceTimersByTimeAsync(700))
-    expect(api.games.action).toHaveBeenCalledWith(7, 'bot_play', {})
+    expect(api.games.action).toHaveBeenCalledWith(7, 'bot_play', { hand_number: g.state.handNumber, tricks: g.state.tricks.length, cards: g.state.currentTrick.length })
   })
 
   test('Game Over shows the new text and every player passed in, including ones with no seat', () => {
@@ -262,7 +262,7 @@ describe('GamePage: leave, replace, admin, and end controls', () => {
     const g = gameWith({}, { 5: { stand_in: 'left' } })
     g.state = { ...g.state, phase: 'picking', pickIndex: 4, pickOrder: ['1', '2', '3', '4', '5'] }
     renderAs(g)
-    expect(screen.queryByText('Pick it up')).toBeNull()
+    expect(screen.queryByText('Pick')).toBeNull()
     expect(screen.queryByText('Pass')).toBeNull()
   })
 

@@ -3,7 +3,7 @@ import Table from '../../table/Table.jsx'
 import Hand from '../../table/Hand.jsx'
 import TopBar from '../../table/TopBar.jsx'
 import Decision from '../../table/Decision.jsx'
-import ResultPanel from '../../table/ResultPanel.jsx'
+import ResultPanel, { NoPickPanel } from '../../table/ResultPanel.jsx'
 import LastTrick, { LastTrickButton } from '../../table/LastTrick.jsx'
 import StatusLine from '../../ui/StatusLine.jsx'
 import Button from '../../ui/Button.jsx'
@@ -74,12 +74,13 @@ export default function ActiveGame({ control, user, onNavigate }) {
 
   const status = statusFor({
     // Behind an open result the line still speaks to the player whose turn it is.
-    state, players, actorId: hold || flow.frozen ? null : viewer.actorId, viewerId, hold, underSuit,
+    state, players, actorId: hold || flow.frozen ? null : viewer.actorId, viewerId, hold, over: flow.oldHand, underSuit,
     offline: control.offline, failure: control.failure,
   })
   const coveredNow = covered && !hold && !control.offline
 
   let cover = null
+  if (flow.notice) cover = <NoPickPanel notice={flow.notice} onClose={flow.closeNotice} />
   if (result) {
     const yourTurn = viewer.viewerId && !viewer.me.stand_in && turnUserId === viewer.viewerId
     cover = (
@@ -95,7 +96,7 @@ export default function ActiveGame({ control, user, onNavigate }) {
 
   if (state.phase === 'misdeal') {
     return (
-      <Frame bar={<Bar state={state} onMenu={() => overlays.open({ kind: 'menu' })} />} side={<Side {...{ game, control, viewer, isTestAdmin }} />} overlays={overlays}>
+      <Frame bar={<Bar state={state} players={players} viewerId={viewerId} onMenu={() => overlays.open({ kind: 'menu' })} />} side={<Side {...{ game, control, viewer, isTestAdmin }} />} overlays={overlays}>
         {cover && <div className="misdeal"><div className="panel">{cover}</div></div>}
         {!cover && (
           <MisdealTable
@@ -108,13 +109,13 @@ export default function ActiveGame({ control, user, onNavigate }) {
     )
   }
 
-  const seats = buildSeats({ players, state, viewerId, adminUserId: game.admin_user_id, trick, turnUserId: hold ? null : turnUserId })
-  const lastTrick = lastTrickOf(state, players)
+  const seats = buildSeats({ players, state, viewerId, adminUserId: game.admin_user_id, trick, turnUserId: hold || flow.oldHand ? null : turnUserId })
+  const lastTrick = lastTrickOf(state, players, viewerId)
 
   let prompt = null
-  if (coveredNow) prompt = <Button kind="attention" onClick={() => control.control('take_seat_back', {})} busy={control.busy}>{words.takeSeatBack}</Button>
+  if (coveredNow) prompt = <Button kind="primary" onClick={() => control.control('take_seat_back', {})} busy={control.busy}>{words.takeSeatBack}</Button>
   else if (actorId) {
-    prompt = decisionFor({ state, actorId, isTestAdmin, lifted: selection.lifted, underSuit, setUnderSuit, act, busy: control.busy, suggestion })
+    prompt = decisionFor({ state, actorId, isTestAdmin, lifted: selection.lifted, underSuit, setUnderSuit, act, busy: control.busy, suggestion: suggestion?.actionLabel })
   }
 
   const extras = seatExtras({ state, players, viewer, paused, prompt, act, control })
@@ -127,15 +128,15 @@ export default function ActiveGame({ control, user, onNavigate }) {
 
   return (
     <Frame
-      bar={<Bar state={state} holding={!!hold} onMenu={() => overlays.open({ kind: 'menu' })} />}
+      bar={<Bar state={state} players={players} viewerId={viewerId} holding={!!hold} onMenu={() => overlays.open({ kind: 'menu' })} />}
       side={<Side {...{ game, control, viewer, isTestAdmin, lastTrick }} />}
       overlays={overlays}
     >
       <Table
-        seats={seats} slots={state.phase === 'playing'} extras={extras} hands={hands} prompt={prompt} cover={cover}
-        corner={lastTrick && <LastTrickButton trick={lastTrick} winnerName={lastTrick.winnerName} onOpen={() => overlays.open({ kind: 'trick' })} />}
+        seats={seats} slots={state.phase === 'playing'} extras={extras} hands={hands} blind={state.phase === 'picking' ? state.blind.length : 0} prompt={prompt} cover={cover}
+        corner={lastTrick && <LastTrickButton trick={lastTrick} onOpen={() => overlays.open({ kind: 'trick' })} />}
       />
-      {coveredNow && !status.error ? <StatusLine text={words.botPlaysForYou} urgent /> : <StatusLine {...status} />}
+      {coveredNow && !status.error ? <StatusLine text={words.botPlaysForYou} /> : <StatusLine {...status} />}
       {watching && !isTestAdmin && (
         <div className="hand-note">
           <p>{words.watching}</p>
@@ -210,16 +211,18 @@ function useHandSlots(state, uid, cards) {
   return slots.cards
 }
 
-function Bar({ state, holding = false, onMenu }) {
-  return <TopBar called={calledText(state)} phase={phaseText(state, holding)} stakes={stakesOf(state)} onMenu={onMenu} />
+function Bar({ state, players, viewerId, holding = false, onMenu }) {
+  const nameOf = id => players.find(p => String(p.user_id) === id)?.username ?? id
+  return <TopBar called={calledText(state, nameOf, viewerId)} phase={phaseText(state, holding)} stakes={stakesOf(state)} onMenu={onMenu} />
 }
 
 function Side({ game, control, viewer, isTestAdmin, lastTrick = null }) {
   return (
-    <aside className="side">
+    // It can scroll, so the keyboard must reach it even when it holds no buttons.
+    <aside className="side" tabIndex={0}>
       <section className="side-last">
         <h2>{words.lastTrick}</h2>
-        <LastTrick trick={lastTrick} winnerName={lastTrick?.winnerName} />
+        <LastTrick trick={lastTrick} />
       </section>
       <ScoresList players={game.players} />
       {isTestAdmin

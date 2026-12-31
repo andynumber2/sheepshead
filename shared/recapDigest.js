@@ -1,5 +1,5 @@
 import { replayActions } from './actionReplay.js'
-import { cardPoints } from './gameEngine.js'
+import { cardPoints, UNDER_CARD_ID } from './gameEngine.js'
 import { buildHandResult } from './handResult.js'
 
 /**
@@ -48,11 +48,13 @@ export function buildHandDigest(actions, players, scoreEventsByUser, storedVaria
     }
   }
 
+  // The under card is logged under a name that does not say which card it is.
+  const realId = id => (id === UNDER_CARD_ID ? finalState.underCard.id : id)
   const playSeqByUserCard = new Map()
   for (const a of actions) {
     if (a.type !== 'play_card') continue
     const { cardId } = JSON.parse(a.payload_json)
-    playSeqByUserCard.set(`${a.user_id}:${cardId}`, a.seq)
+    playSeqByUserCard.set(`${a.user_id}:${realId(cardId)}`, a.seq)
   }
 
   const tricks = finalState.tricks.map((t, idx) => {
@@ -60,6 +62,7 @@ export function buildHandDigest(actions, players, scoreEventsByUser, storedVaria
       userId: p.userId,
       card: p.card.id,
       seq: playSeqByUserCard.get(`${p.userId}:${p.card.id}`) ?? null,
+      ...(p.faceDown && { under: true }),
     }))
     return {
       trickNumber: idx + 1,

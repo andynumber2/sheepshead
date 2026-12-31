@@ -1,3 +1,5 @@
+import { UNDER_CARD_ID } from '../lib/cards.js'
+
 const BLITZ_LABELS = { black: 'Black', red: 'Red', johnny: 'Johnny' }
 const PLAIN = {
   pick: 'picked', pass: 'passed', call_ace: 'called ace', call_ten: 'called ten', call_king: 'called king',
@@ -17,6 +19,7 @@ export function describePlay(action, players) {
     if (!label) return `${name} blitzed`
     return `${name} ${label} Blitzed`
   }
+  if (action.type === 'play_card' && action.payload_json && JSON.parse(action.payload_json).cardId === UNDER_CARD_ID) return `${name} played the under card`
   if (PLAIN[action.type]) return `${name} ${PLAIN[action.type]}`
   return action.type
 }

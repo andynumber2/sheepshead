@@ -29,7 +29,19 @@ function Called({ called }) {
   if (called?.card) {
     let className = 'top-card'
     if (/[♥♦]/.test(called.card)) className += ' is-red'
-    return <div className="truncate">{words.called} <span className={className}>{called.card}</span></div>
+    const [, rank, suit] = called.card.match(/^([0-9A-Z]+)(.*)$/)
+    return (
+      <div className="truncate">
+        {words.called} <span className={className}>{rank}<span className="top-suit">{suit}</span></span>
+        {called.under && <b> {words.under}</b>}
+      </div>
+    )
   }
-  return <div className="truncate"><b>{called?.text}</b></div>
+  // Only the name is cut when there is no room.
+  return (
+    <div className="top-text">
+      {called?.name && <><b className="truncate" data-may-truncate>{called.name}</b>{' '}</>}
+      <b>{called?.text}</b>
+    </div>
+  )
 }

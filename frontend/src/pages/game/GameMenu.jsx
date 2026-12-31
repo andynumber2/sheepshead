@@ -4,6 +4,7 @@ import Button from '../../ui/Button.jsx'
 import OptionList from '../../options/OptionList.jsx'
 import ScoresList from './ScoresList.jsx'
 import TestControls from './TestControls.jsx'
+import { trickNumber } from '../../game/tableModel.js'
 import { words } from '../../lib/wording.js'
 
 /**
@@ -21,6 +22,12 @@ export default function GameMenu({ game, viewer, control, wide, onOpen, ask }) {
 
   return (
     <div className="menu">
+      {game.state && (
+        <p>
+          <b>{game.name}</b><br />
+          <span className="numbers">{words.whereWeAre(game.id, game.state.handNumber, trickNumber(game.state))}</span>
+        </p>
+      )}
       {isTestAdmin && game.state && (
         <TestControls state={game.state} players={game.players} turnUserId={viewer.turnUserId} showHands={!wide} busy={busy} onAct={control.act} />
       )}
@@ -28,7 +35,7 @@ export default function GameMenu({ game, viewer, control, wide, onOpen, ask }) {
       <ScoresList players={game.players} />
       <div className="menu-buttons">
         <Button onClick={() => onOpen({ kind: 'history' })}>{words.handHistory}</Button>
-        <Button onClick={() => onOpen({ kind: 'rules' })}>{words.whatRulesMean}</Button>
+        <Button onClick={() => onOpen({ kind: 'rules' })}>{words.rules}</Button>
       </div>
       {!watching && (
         <section>

@@ -4,7 +4,7 @@ import DetailedReplayPage from './DetailedReplayPage.jsx'
 import { describePlay } from '../recap/describePlay.js'
 import { api } from '../lib/api.js'
 import { dealHand } from '../../../shared/gameEngine.js'
-import { FakeGame, PICK_DEAL } from '../game/testGames.js'
+import { FakeGame, PICK_DEAL, UNDER_DEAL } from '../game/testGames.js'
 
 const plain = text => text.replace(/\uFE0E/g, '').replace('♣', 'C').replace('♠', 'S').replace('♥', 'H').replace('♦', 'D')
 
@@ -21,6 +21,12 @@ describe('describePlay: everything else a hand can hold', () => {
   test.each([['setup_leaster', 'everyone passed'], ['schwanzer_score', 'everyone passed']])('%s', (type, text) => {
     expect(describePlay({ type, user_id: null }, players)).toBe(text)
   })
+})
+
+test('describePlay: the under card is named, any other card is just played', () => {
+  const play = cardId => ({ type: 'play_card', user_id: 1, payload_json: JSON.stringify({ cardId }) })
+  expect(describePlay(play('UNDER_CARD'), players)).toBe('sam played the under card')
+  expect(describePlay(play('KH'), players)).toBe('sam played')
 })
 
 describe('describePlay: blitz', () => {
@@ -116,6 +122,23 @@ describe('DetailedReplayPage: a played hand', () => {
     expect(screen.queryByText('Called:')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'End' }))
     expect(screen.getByText(/^Called:/)).toHaveTextContent('A♣')
+  })
+
+  test('the under card is face up and labelled, on the table and in the hand', async () => {
+    const game = new FakeGame({ deal: UNDER_DEAL }).act('pick', 1).act('bury', 1, { cardIds: ['10S', 'KS'] }).act('call_ace_under', 1, { suit: 'C', underCardId: '9D' })
+    game.stepUntil(g => g.lastHand === 1)
+    const digest = game.digest(1)
+    api.recap.getDigest.mockResolvedValue(digest)
+    api.recap.getActions.mockResolvedValue(game.replay(1))
+    const { seq } = digest.tricks.flatMap(t => t.plays).find(p => p.under)
+    const { container } = render(<DetailedReplayPage gameId={7} handNumber={1} startSeq={seq} onNavigate={() => {}} />)
+    await screen.findByText(/played the under card$/)
+    expect(screen.getByRole('img', { name: '9 of diamonds, under' })).toHaveTextContent('Under')
+    const labels = () => [...container.querySelectorAll('.tile-under')].map(el => plain(el.textContent))
+    expect(labels()).toEqual(['9DUnder'])
+    // Before the call it is a card like any other.
+    step('Start')
+    expect(labels()).toEqual([])
   })
 
   test('opens at the play it was linked to', async () => {

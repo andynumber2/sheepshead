@@ -7,7 +7,7 @@ vi.mock('../lib/api.js', () => ({
 
 import RecapPage from './RecapPage.jsx'
 import { api } from '../lib/api.js'
-import { FakeGame, PICK_DEAL } from '../game/testGames.js'
+import { FakeGame, PICK_DEAL, UNDER_DEAL } from '../game/testGames.js'
 
 const plain = text => text.replace(/\uFE0E/g, '')
 const tilesIn = el => [...el.querySelectorAll('.tile')].map(t => plain(t.textContent))
@@ -90,6 +90,19 @@ describe('a normal hand', () => {
       expect(winner.closest('button')).toHaveTextContent(digest.players.find(p => p.userId === digest.tricks[i].winnerUserId).username)
     })
     expect(within(rows[0]).getAllByRole('button')[0]).toHaveTextContent(digest.players.find(p => p.userId === digest.tricks[0].leaderUserId).username)
+  })
+
+  test('an under card is shown and labelled, and opens the replay at that play', async () => {
+    const game = new FakeGame({ deal: UNDER_DEAL }).act('pick', 1).act('bury', 1, { cardIds: ['10S', 'KS'] }).act('call_ace_under', 1, { suit: 'C', underCardId: '9D' })
+    const digest = game.stepUntil(g => g.lastHand === 1).digest(1)
+    await show(digest)
+    for (const row of document.querySelectorAll('.recap-tricks > li')) expect(row.querySelectorAll('button')).toHaveLength(5)
+    const under = [...document.querySelectorAll('.recap-play')].filter(b => b.textContent.includes('Under'))
+    expect(under).toHaveLength(1)
+    expect(plain(under[0].textContent)).toBe('9♦UnderAndy')
+    const { seq } = digest.tricks.flatMap(t => t.plays).find(p => p.under)
+    fireEvent.click(under[0])
+    expect(nav).toHaveBeenLastCalledWith(`/recap/7/1/replay?seq=${seq}`)
   })
 
   test('a card opens the replay at that play', async () => {

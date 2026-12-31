@@ -92,11 +92,13 @@ describe('CardFace', () => {
     expect(onTap).not.toHaveBeenCalled()
   })
 
-  test('lifted, winning, and suggested can be told apart without color', () => {
+  test('lifted, winning, tagged, and suggested can be told apart without color', () => {
     const { rerender } = render(<CardFace id="7H" onTap={() => {}} lifted />)
     expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true')
     rerender(<CardFace id="7H" winning />)
-    expect(screen.getByRole('img', { name: '7 of hearts, winning' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '7 of hearts, winning' })).toHaveClass('is-winning')
+    rerender(<CardFace id="7H" tag="Under" />)
+    expect(screen.getByRole('img', { name: '7 of hearts, under' })).toHaveTextContent('Under')
     rerender(<CardFace id="7H" onTap={() => {}} suggested />)
     expect(screen.getByText('Suggested')).toBeInTheDocument()
   })
@@ -119,7 +121,7 @@ test("a bot's plate says so on hover and to screen readers", () => {
 test('the status line is a live region that marks when the player must act', () => {
   const { rerender } = render(<StatusLine text="Emma's turn" />)
   expect(screen.getByRole('status')).not.toHaveClass('is-urgent')
-  rerender(<StatusLine text="Your turn: follow clubs" urgent />)
+  rerender(<StatusLine text="Your turn" urgent />)
   expect(screen.getByRole('status')).toHaveClass('is-urgent')
 })
 

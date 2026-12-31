@@ -151,6 +151,8 @@ export function useGameControl({ gameId, user, onNavigate }) {
     if (botPlayRef.current.key === key) return
     if (botPlayRef.current.timer) clearTimeout(botPlayRef.current.timer)
     botPlayRef.current.key = key
+    // Says which card this asks for, so a second open screen cannot play an extra one.
+    const at = { hand_number: state.handNumber, tricks: state.tricks?.length ?? 0, cards: state.currentTrick?.length ?? 0 }
     const isLeadingTrick1 = (state.tricks?.length ?? 0) === 0
                          && (state.currentTrick?.length ?? 0) === 0
     let delay = BOT_CARD_MS
@@ -158,7 +160,7 @@ export function useGameControl({ gameId, user, onNavigate }) {
     botPlayRef.current.timer = setTimeout(async () => {
       botPlayRef.current.timer = null
       try {
-        await api.games.action(gameId, 'bot_play', {})
+        await api.games.action(gameId, 'bot_play', at)
         await refresh()
       } catch {
         // Another client may have acted first, or the request may have been

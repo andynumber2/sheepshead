@@ -49,7 +49,7 @@ export default function MisdealTable({ state, players, viewerId, canRedeal, onRe
 
   let footer = <p>{words.waitingForRedeal}</p>
   if (!timeIsUp) footer = <p className="numbers">{words.dealAgainIn(secondsLeft)}</p>
-  else if (canRedeal) footer = <Button kind="attention" onClick={onRedeal} busy={busy}>{words.dealAgain}</Button>
+  else if (canRedeal) footer = <Button kind="primary" onClick={onRedeal} busy={busy}>{words.dealAgain}</Button>
 
   return (
     <div className="misdeal">

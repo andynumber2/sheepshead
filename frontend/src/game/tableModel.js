@@ -56,24 +56,34 @@ export function stakesOf(state) {
   return { total: reasons.reduce((n, r) => n * r.times, 1), reasons }
 }
 
-// { card } for a called card, { text } for a hand without one, or null.
-export function calledText(state) {
-  const cardId = state.calledAce?.aceId ?? state.calledTen?.tenId ?? state.calledKing?.kingId
-  if (cardId) {
-    let card = cardLabel(cardId)
-    if (state.calledAce?.under) card += ` ${words.under}`
-    return { card }
+export const calledCardId = state => state.calledAce?.aceId ?? state.calledTen?.tenId ?? state.calledKing?.kingId ?? null
+
+// What the top corner says: { card, under } for a called card, { name, text } for a
+// picker who plays alone, { text } for a Leaster, or null.
+export function calledText(state, nameOf, viewerId = null) {
+  const cardId = calledCardId(state)
+  if (cardId) return { card: cardLabel(cardId), under: !!state.calledAce?.under }
+  if (state.goingAlone) {
+    if (state.picker === viewerId) return { name: words.you, text: words.areAlone }
+    return { name: nameOf(state.picker), text: words.isAlone }
   }
-  if (state.goingAlone) return { text: words.playingAlone }
   if (state.isLeaster) return { text: words.leaster }
   return null
 }
 
-export function phaseText(state, holding) {
-  if (state.phase !== 'playing') return words[state.phase] ?? ''
+// The trick on the table, or null when no cards are being played. `holding` is
+// true while a finished trick is still shown.
+export function trickNumber(state, holding = false) {
+  if (state.phase !== 'playing') return null
   let n = state.tricks.length
   if (!holding) n += 1
-  return words.trickOf(Math.min(n, 6))
+  return Math.min(n, 6)
+}
+
+export function phaseText(state, holding) {
+  const n = trickNumber(state, holding)
+  if (n === null) return words[state.phase] ?? ''
+  return words.trickOf(n)
 }
 
 // What a play looks like on the table. The under card stays face down for
@@ -110,17 +120,31 @@ export function buildSeats({ players, state, viewerId, adminUserId, trick, turnU
   })
 }
 
+// 'picker', 'alone', 'partner', or null, as it was known when the last trick
+// ended: a partner who shows the called card in the trick after it is left out.
+function roleInLastTrick(state, uid, viewerId) {
+  if (state.picker === uid && state.goingAlone) return 'alone'
+  if (state.picker === uid) return 'picker'
+  if (!showsPartner(state, uid, viewerId)) return null
+  const shownSince = state.currentTrick.some(p => p.card.id === calledCardId(state))
+  if (shownSince && uid !== viewerId) return null
+  return 'partner'
+}
+
 // The last finished trick of this hand, ready to show, or null.
-export function lastTrickOf(state, players) {
+export function lastTrickOf(state, players, viewerId) {
   const trick = state?.tricks?.[state.tricks.length - 1]
   if (!trick || trick.plays.length === 0) return null
   const nameOf = uid => players.find(p => String(p.user_id) === uid)?.username ?? uid
+  const [lead] = trick.plays
   return {
+    leaderName: nameOf(lead.userId),
+    ledCardId: shownCard(lead),
     winnerId: trick.winner,
     winnerName: nameOf(trick.winner),
     cardId: shownCard(trick.plays.find(p => p.userId === trick.winner)),
     points: trickPoints(trick.plays),
-    plays: trick.plays.map(p => ({ userId: p.userId, name: nameOf(p.userId), cardId: shownCard(p) })),
+    plays: trick.plays.map(p => ({ userId: p.userId, name: nameOf(p.userId), cardId: shownCard(p), role: roleInLastTrick(state, p.userId, viewerId) })),
   }
 }
 

@@ -68,8 +68,7 @@ export function useOverlays({ game, viewer, control, wide }) {
   } else if (open?.kind === 'rules') {
     sheet = <Sheet title={words.rules} wide {...back}><RulesContent ruleId={open.ruleId} /></Sheet>
   } else if (open?.kind === 'trick') {
-    const trick = lastTrickOf(game.state, game.players)
-    sheet = <Sheet title={words.lastTrick} {...back}><LastTrick trick={trick} winnerName={trick?.winnerName} /></Sheet>
+    sheet = <Sheet title={words.lastTrick} {...back}><LastTrick trick={lastTrickOf(game.state, game.players, viewer.viewerId)} /></Sheet>
   }
 
   const asked = question && questionFor(question, game, viewer, control)

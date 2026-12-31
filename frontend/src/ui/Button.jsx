@@ -1,7 +1,7 @@
 import './ui.css'
 import { words } from '../lib/wording.js'
 
-// kind: plain, primary, attention, danger, quiet
+// kind: plain, primary, danger, quiet
 export default function Button({ kind = 'plain', wide = false, busy = false, suggested = false, disabled = false, type = 'button', className = '', children, ...rest }) {
   const classes = ['button']
   if (kind !== 'plain') classes.push(`button-${kind}`)

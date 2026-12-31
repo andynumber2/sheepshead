@@ -62,7 +62,7 @@ This project replaces every screen of the web app with one consistent design tha
 
 Taken from version B of the mock-up.
 
-- **Color:** dark green surround, lighter green table, near-black green for panels and name plates, white text. Yellow has one job: "this needs you" or "this is winning". Red is only for red suits and for errors.
+- **Color:** dark green surround, lighter green table, near-black green for panels and name plates, white text. Yellow has one job: whose turn it is, on the name and the info line. It is never a button. **[Andy, after playing it]** The main button on a screen is white, and yellow does not mark the winning card. Red is only for red suits and for errors.
 - **Contrast:** all text meets WCAG AA. Suits always appear on a white card or tile, never on green. This resolves #39.
 - **Type:** Inter, served from our own site, for text and numbers. The zero must be plain, with no slash or dot. **[Andy]** Nothing is smaller than 13px.
 - **Card faces:** the existing card art **[Andy]**. In small places (test-mode hands, card lists) use a plain tile with a large rank and suit, because the art cannot be read at that size. The current images are far larger than needed, so ship resized copies that stay sharp on high-density screens, and load them before the first hand so cards never appear blank.
@@ -115,13 +115,14 @@ Each seat has a name plate, a score, one line of marks, and a place for the card
 - **Marks show everything that applies at once [Andy]:** Picker or Alone, Partner, Passed (during picking), Dealer, Admin. Each has its own color. Words are used whenever they fit. On a phone, a seat with three or more marks shortens Dealer to "D" and Admin to a star. A declared blitz is marked at the picker's seat, as today.
 - **Partner is shown to others only when the existing Partner Visibility option allows it** and the partner has been revealed. The partner always sees their own role. The mock-up ignored this option; the real table must not.
 - The plate of the player whose turn it is turns yellow.
+- While players pick or pass, the blind lies face down in the middle of the table, two cards. It is gone once someone picks it up. **[Andy, after playing it]**
 - **Bots have a shaded name plate instead of a BOT mark. [Andy]** This includes a seat run by a stand-in bot. On a bot's turn the plate turns yellow like anyone else's and keeps a border in the bot color. Hovering over the plate with a mouse shows "Bot player", and screen readers say the same. Phones cannot hover, so the scores list also writes "(bot)" after the name.
 - An absent player is marked too. Each mark has a text label for screen readers.
 - Long usernames are cut with an ellipsis. The full name appears in the scores list.
 
 ### 4.3 Top bar
 
-- Left: what was called ("Called: A♣"), "Playing alone", or "Leaster".
+- Left: what was called ("Called: A♣"), who plays alone ("Emma is alone", "You are alone"), or "Leaster". The called card is larger than the text beside it. **[Andy, after playing it]**
 - Middle: trick number, or the phase before play starts.
 - Stakes: a single "×N" marker when anything has raised them (doubler, crack, recrack, blitz). Tapping it lists why. Its space is reserved at all times. **[call]**
 - Right: the menu.
@@ -142,22 +143,22 @@ One line with a fixed height between the table and the hand. It always says what
 ### 4.6 Following the trick
 
 - Each card lands in front of the player who played it.
-- The card currently winning has a yellow outline.
+- Nothing marks the card that is currently winning: players work that out themselves, and the status line names the winner when the trick ends. **[Andy, after playing it]** In the last trick the winner's card has a "Winning" tag. In the hand recap and its step by step view the winning card has a white outline, and the under card is face up with an "Under" label.
 - A finished trick stays on the table for about 1.7 seconds (1 second today), with the status line naming the winner, the winning card, and the points in the trick. **[call]** The time is an untested first guess kept as a single value, to be tuned once Andy has played it live. Cards from the next trick wait until it clears.
-- **Last trick:** a fixed-size button on the phone table always shows who won the last trick and its points, for example "Last: Emma, 26", and opens the full trick. On desktop it is always in the side panel. It shows the five cards in play order, who played each, and who won.
+- **Last trick:** a fixed-size button on the phone table always shows who won the last trick and its points, for example "Last: Emma, 26", and opens the full trick. On desktop it is always in the side panel. It shows the five cards in play order, who played each, who led and with what, and who won. The picker is marked, and so is the partner if the option is on and they were revealed by the end of that trick.
 - When a trick is won by someone and a new one starts, the status line keeps the result in view, for example "You took 36 points. Your lead".
 
 ### 4.7 Decisions before play
 
 These appear in the lower middle of the table, where cards will later land, so nothing is covered and nothing moves.
 
-- **Pick or pass:** "Pass" and "Pick it up". Any blitz the player holds appears as an extra button. Players who passed are marked at their seat. The current stakes are visible.
+- **Pick or pass:** "Pass" and "Pick", with "Pick the blind?" in the status line. Any blitz the player holds appears as an extra button. Players who passed are marked at their seat. The current stakes are visible.
 - **Bury:** tap two cards in the hand to lift them. The prompt shows how many are chosen and their points. The bury button names the two cards.
 - **Call:** large white tiles with rank and suit, for the cards that may be called. The same layout serves ace, ten, and king calls, with one line of explanation when the picker must call a ten or king.
 - **Under call:** offered only when no normal call exists, as today. It uses the current app's wording **[Andy]**, and each ace button reads "Under" below the ace, for example "A♣ Under". "Under" is the name of the call. It does not mean placing one card beneath another. After choosing the suit, the player lifts one card from the hand and confirms, with a way back. The placed under card shows the normal card back art, with no text on it **[Andy]**, at the end of the picker's hand and is played the same way as any other card.
 - **Go alone:** a button beside the call tiles, with a second step to confirm.
-- **Crack and recrack:** before the first card, a player who may crack or recrack sees the button. Who may do so does not change. This fixes a bug: a picker or partner who leads the first trick can recrack on the server, but today the screen hides the button because it is their turn to play. They may recrack first or simply play a card.
-- **Bot suggestion:** when the player has turned it on, the suggested card or button gets a labelled mark that is clearly different from the yellow "winning" and "your turn" marks.
+- **Crack and recrack:** before the first card, a player who may crack or recrack sees the button. For a player who may crack, the status line turns yellow and asks, with what the picker did: "Emma picked with a Black Blitz and called A♣. Crack?" **[Andy, after playing it]** Nothing waits for the answer; that is #257. Who may do so does not change. This fixes a bug: a picker or partner who leads the first trick can recrack on the server, but today the screen hides the button because it is their turn to play. They may recrack first or simply play a card.
+- **Bot suggestion:** when the player has turned it on, the suggested card or button gets a labelled mark that is clearly different from the "your turn" marks.
 
 ### 4.8 End of a hand
 
@@ -171,11 +172,11 @@ These appear in the lower middle of the table, where cards will later land, so n
 4. While a player has the panel open, their own browser does not trigger bot card plays. In a game with one human, card play therefore waits for them. Bots still pick or pass on the server as today.
 5. A player who opens or reloads the game in the middle of a hand does not see the previous result.
 6. If another hand finishes while the panel is open (possible for spectators and for players a bot is covering), the panel switches to the newest result and says how many earlier hands were missed, with a link to hand history. **[call]**
-7. Doublers and misdeals never open the panel or replace a result that is still open.
+7. Doublers and misdeals have no result, and never replace one that is still open. A Doubler has its own announcement, below.
 
 **Data:** the panel uses the existing hand recap endpoint, which any signed-in viewer can already read once a hand is finished. That response lacks the team points, the winner, the reasons the stakes were raised, and Schwanzer points. These are added to it. The stored deal and actions already contain what is needed, so no database change is required. The screen must not work them out from the text of the game log.
 
-No-pick results use the same panel for a Schwanzer (including each player's Schwanzer points). A Leaster is played normally and ends with the panel naming the winner. A Doubler has no result to study, so it shows no panel: the status line says everyone passed and the stakes are now ×N, and the stakes marker stays.
+No-pick results use the same panel for a Schwanzer (including each player's Schwanzer points). It starts with "Everyone passed". **[Andy, after playing it]** A Doubler and a Leaster are announced in a panel over the table that waits for the player: "Everyone passed", then "Stakes are now ×N" or "Leaster: fewest points wins". During a Doubler the old cards stay in the hand until the player taps "Next hand", so the new ones are not mistaken for them. If a result is still open, the announcement follows it. A Leaster ends with the panel naming the winner.
 
 ### 4.9 Misdeal
 
@@ -183,12 +184,12 @@ All five hands and the blind are shown face up, with the misdealt hand marked, t
 
 ### 4.10 The menu
 
-A sheet from the bottom on phones, a panel on desktop. In this order:
+A sheet from the bottom on phones, a panel on desktop. At the top is the game's name with its game, hand, and trick number, to quote when reporting a problem. **[Andy, after playing it]** Then, in this order:
 
 1. Game options, listed directly in the menu with their current values. **[Andy]** The game admin taps one to change it, then "Done" or "Cancel". Nothing is sent until "Done", as today. Other players see the values only.
 2. Scores in three labelled columns: this game, today, lifetime. A bot's name is followed by "(bot)". **[Andy]** The desktop side panel shows the same list.
 3. Hand history, for this game only. At the top is what has happened in the current hand besides card plays (passes, blitz, crack, calls, bots taking over), which is what today's play history shows. Playing the under card is not listed, like any other card play. **[Andy]** Below it are the finished hands, newest first, each with a one-line result. Doublers and misdeals are listed as one line too. Opening a hand shows its recap.
-4. What the rules mean: opens the rules page.
+4. Rules: opens the rules page.
 5. My settings: bot suggestion on or off.
 6. Leave after this hand / Stay after this hand.
 7. Leave now.

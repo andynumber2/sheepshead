@@ -35,10 +35,9 @@ export default function WaitingRoom({ control, user, onNavigate }) {
       <StatusLine text={text} error={control.offline || !!control.failure} />
       <div className="row">
         {game.is_admin && !game.settings?.is_test_mode && game.players.length < 5 && (
-          <Button kind="attention" onClick={control.fillWithBots} busy={busy}>{words.fillWithBots}</Button>
+          <Button kind="primary" onClick={control.fillWithBots} busy={busy}>{words.fillWithBots}</Button>
         )}
         {lastHand && <Button onClick={() => overlays.open({ kind: 'recap', handNumber: lastHand })}>{words.lastHand}</Button>}
-        <Button onClick={() => overlays.open({ kind: 'rules' })}>{words.whatRulesMean}</Button>
       </div>
       <section className="panel"><OptionList settings={control.settings} canEdit={!!game.is_admin} onSave={control.saveOptions} /></section>
       <div className="row">

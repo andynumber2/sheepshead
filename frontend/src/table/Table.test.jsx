@@ -32,9 +32,9 @@ describe('Table', () => {
   })
 
   test('shows whatever is put at a seat, in the middle, and over the table', () => {
-    render(<Table seats={seatsFor(new FakeGame())} extras={{ 3: <button>Replace</button> }} prompt={<p>Pick the blind?</p>} cover={<p>Result</p>} />)
+    render(<Table seats={seatsFor(new FakeGame())} extras={{ 3: <button>Replace</button> }} prompt={<p>Prompt</p>} cover={<p>Result</p>} />)
     expect(within(screen.getByRole('group', { name: 'Oliver' })).getByText('Replace')).toBeInTheDocument()
-    expect(screen.getByText('Pick the blind?')).toBeInTheDocument()
+    expect(screen.getByText('Prompt')).toBeInTheDocument()
     expect(screen.getByText('Result')).toBeInTheDocument()
   })
 })
@@ -57,6 +57,17 @@ describe('Hand', () => {
   })
 })
 
+test('the winning card is not marked on the table, only when a finished hand is looked back at', () => {
+  const game = new FakeGame({ deal: PICK_DEAL }).act('pick', 1).act('bury', 1, { cardIds: ['10S', 'KS'] }).act('call_ace', 1, { suit: 'C' }).act('play_card', 1, { cardId: 'QC' })
+  const seats = seatsFor(game)
+  const { container, rerender } = render(<Table seats={seats} />)
+  expect(screen.getByRole('img', { name: 'Queen of clubs' })).toBeInTheDocument()
+  expect(container.querySelector('.is-winning')).toBeNull()
+  expect(screen.queryByText('Winning')).toBeNull()
+  rerender(<Table seats={seats} markWinner />)
+  expect(container.querySelector('.is-winning')).toBeTruthy()
+})
+
 describe('TopBar', () => {
   test('says what was called and which trick it is; the stakes button lists why', () => {
     const stakes = { total: 4, reasons: [{ kind: 'doubler', times: 2 }, { kind: 'crack', times: 2 }] }
@@ -69,6 +80,13 @@ describe('TopBar', () => {
     expect(screen.getByText('Crack ×2')).toBeInTheDocument()
   })
 
+  test('an under call says so beside the card', () => {
+    render(<TopBar called={{ card: '10♥', under: true }} phase="Calling" stakes={{ total: 1, reasons: [] }} onMenu={() => {}} />)
+    expect(screen.getByText('Called:')).toHaveTextContent('Called: 10♥ Under')
+    expect(document.querySelector('.top-card')).toHaveClass('is-red')
+    expect(document.querySelector('.top-suit').textContent).toBe('♥')
+  })
+
   test('keeps the space for the stakes when there are none', () => {
     const { container } = render(<TopBar called={null} phase="Picking" stakes={{ total: 1, reasons: [] }} onMenu={() => {}} />)
     expect(container.querySelector('.top-stakes')).toBeInTheDocument()
@@ -77,13 +95,30 @@ describe('TopBar', () => {
 })
 
 describe('LastTrick', () => {
-  const trick = { winnerId: '2', points: 26, cardId: 'QS', plays: [{ userId: '1', name: 'Andy', cardId: 'AD' }, { userId: '2', name: 'Emma', cardId: 'QS' }] }
+  const trick = {
+    leaderName: 'Andy', ledCardId: 'AD', winnerId: '2', winnerName: 'Emma', cardId: 'QS', points: 26,
+    plays: [{ userId: '1', name: 'Andy', cardId: 'AD', role: 'picker' }, { userId: '2', name: 'Emma', cardId: 'QS', role: null }],
+  }
+  const line = () => document.querySelector('.trick-line').textContent.replace(/\uFE0E/g, '')
 
-  test('shows the cards in play order, who played each, and who won', () => {
-    render(<LastTrick trick={trick} winnerName="Emma" />)
-    expect(screen.getAllByRole('listitem').map(li => li.textContent.replace(/\uFE0E/g, ''))).toEqual(['Andy', 'Emma'])
-    expect(screen.getByRole('img', { name: 'Queen of spades, winning' })).toBeInTheDocument()
-    expect(screen.getByText(/Emma took 26 points with Q♠/)).toBeInTheDocument()
+  test('shows the cards in play order, who played each, the picker, and who won', () => {
+    render(<LastTrick trick={trick} />)
+    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['AndyPicker', 'EmmaWinning'])
+    const winner = screen.getByRole('img', { name: 'Queen of spades, winning' })
+    // The tag alone marks it: no outline as well.
+    expect(winner).toHaveTextContent('Winning')
+    expect(winner).not.toHaveClass('is-winning')
+    expect(line()).toBe('Andy led A♦. Emma took it with Q♠, 26 points')
+  })
+
+  test('a leader who took their own trick is named once', () => {
+    render(<LastTrick trick={{ ...trick, winnerId: '1', winnerName: 'Andy', cardId: 'AD' }} />)
+    expect(line()).toBe('Andy led A♦ and took it, 26 points')
+  })
+
+  test('points nobody can know are left out, and a led under card is named', () => {
+    render(<LastTrick trick={{ ...trick, ledCardId: 'UNDER_CARD', points: null }} />)
+    expect(line()).toBe('Andy led the under card. Emma took it with Q♠')
   })
 
   test('says so before any trick is played', () => {
@@ -93,7 +128,7 @@ describe('LastTrick', () => {
 
   test('the phone button names the winner and the points, and opens the trick', () => {
     const onOpen = vi.fn()
-    render(<LastTrickButton trick={trick} winnerName="Emma" onOpen={onOpen} />)
+    render(<LastTrickButton trick={trick} onOpen={onOpen} />)
     fireEvent.click(screen.getByRole('button', { name: 'Last: Emma, 26' }))
     expect(onOpen).toHaveBeenCalled()
   })

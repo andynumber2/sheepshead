@@ -37,7 +37,7 @@ export default function NewGame({ user, onCreated, onClose }) {
       <Sheet title={words.createGame} closeLabel={words.cancel} onClose={onClose}>
         <form className="new-game" onSubmit={create}>
           <Field label={words.gameName} value={name} maxLength={60} onChange={e => setName(e.target.value)} />
-          <Button type="submit" kind="attention" wide busy={creating}>{words.create}</Button>
+          <Button type="submit" kind="primary" wide busy={creating}>{words.create}</Button>
           {error && <p className="error-text" role="alert">{error}</p>}
           <h3>{words.gameOptions}</h3>
           <OptionForm values={settings} onChange={setSettings} onReadRule={setRuleId} />

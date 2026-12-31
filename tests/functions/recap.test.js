@@ -59,6 +59,15 @@ describe('recap failures', () => {
   })
 })
 
+test('a hand still being played has no recap and no action list, not even for its own players', async () => {
+  const { gameId, cookie } = await seedDrivenGame(DB, 3)
+  for (const handler of [digestGet, actionsGet]) {
+    const res = await recapRequest(handler, gameId, cookie)
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'Not found.' })
+  }
+})
+
 describe('recap authentication', () => {
   test.each([
     ['digest', digestGet],

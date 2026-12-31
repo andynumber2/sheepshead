@@ -8,7 +8,7 @@
   --ink-soft: #cfe3d8;
   --line: #5b8c77;
 
-  --attention: #ffd84a;    /* only "this needs you" and "this is winning" */
+  --attention: #ffd84a;    /* only whose turn it is; never a button */
   --on-attention: #1f1900;
   --error: #ffb4ab;        /* error text on dark green */
   --error-edge: #ff6b5e;

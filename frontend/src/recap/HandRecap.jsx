@@ -133,6 +133,7 @@ function TrickRows({ digest, onReplay }) {
               <li key={play.userId}>
                 <button type="button" className="recap-play" onClick={() => onReplay(play.seq)}>
                   <CardTile id={play.card} winning={play.userId === trick.winnerUserId} />
+                  {play.under && <span className="recap-under">{words.under}</span>}
                   <span className="truncate" data-may-truncate>{nameOf(play.userId)}</span>
                 </button>
               </li>
@@ -178,6 +179,7 @@ function TrickTable({ digest, onReplay }) {
                   <td key={p.userId} className={p.userId === trick.leaderUserId ? 'led' : undefined}>
                     <button type="button" className="recap-play" onClick={() => onReplay(play.seq)}>
                       <CardTile id={play.card} winning={p.userId === trick.winnerUserId} />
+                      {play.under && <span className="recap-under">{words.under}</span>}
                     </button>
                   </td>
                 )

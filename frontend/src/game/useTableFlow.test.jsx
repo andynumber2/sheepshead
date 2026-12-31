@@ -28,6 +28,7 @@ function follow() {
 const untilTricks = n => game.stepUntil(g => g.state.tricks.length === n && g.state.phase === 'playing')
 const untilHand = n => game.stepUntil(g => g.lastHand === n, 200)
 const ids = trick => trick.map(p => p.card.id)
+const passAll = () => { for (let i = 0; i < 5; i++) game.act('pass', game.actor) }
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -225,14 +226,12 @@ describe('the end of a hand', () => {
     expect(flow.now.result).toBeNull()
   })
 
-  test('a Doubler never opens the panel, and never closes one', async () => {
+  test('a Doubler never closes a result; it is announced once the result is closed', async () => {
     start({ settings: { no_pick_variant: 'doublers' } })
-    const passAll = () => { for (let i = 0; i < 5; i++) game.act('pass', game.actor) }
     const flow = follow()
     passAll()
     await flow.poll()
-    expect(flow.now.result).toBeNull()
-    expect(flow.now.shown.state.doublerMultiplier).toBe(2)
+    act(() => flow.now.closeNotice())
     untilHand(2)
     await flow.poll()
     await wait(TRICK_HOLD_MS)
@@ -240,6 +239,9 @@ describe('the end of a hand', () => {
     await flow.poll()
     expect(flow.now.result.digest.handNumber).toBe(2)
     expect(flow.now.result.missed).toBe(0)
+    act(() => flow.now.closeResult())
+    expect(flow.now.notice).toEqual({ kind: 'doubler', times: 2 })
+    expect(flow.now.paused).toBe(true)
   })
 
   test('a Schwanzer opens the panel at once: there is no trick to show', async () => {
@@ -275,5 +277,95 @@ describe('the end of a hand', () => {
     await wait(TRICK_HOLD_MS)
     expect(flow.now.shown.status).toBe('waiting')
     expect(flow.now.result.digest.handNumber).toBe(1)
+  })
+})
+
+describe('a hand nobody picked is announced', () => {
+  test('a Doubler keeps the old cards on the table until it is closed', async () => {
+    start()
+    const flow = follow()
+    passAll()
+    await flow.poll()
+    expect(flow.now.notice).toEqual({ kind: 'doubler', times: 2 })
+    expect(flow.now.oldHand).toBe(true)
+    expect(flow.now.paused).toBe(true)
+    await flow.poll()
+    expect(flow.now.shown.state.handNumber).toBe(1)
+    act(() => flow.now.closeNotice())
+    expect(flow.now.notice).toBeNull()
+    expect(flow.now.oldHand).toBe(false)
+    expect(flow.now.paused).toBe(false)
+    expect(flow.now.shown.state.handNumber).toBe(2)
+  })
+
+  test('a second Doubler behind the panel raises the number on it', async () => {
+    start()
+    const flow = follow()
+    passAll()
+    await flow.poll()
+    passAll()
+    await flow.poll()
+    expect(flow.now.notice).toEqual({ kind: 'doubler', times: 4 })
+    act(() => flow.now.closeNotice())
+    expect(flow.now.shown.state.handNumber).toBe(3)
+  })
+
+  test('two Doublers between two polls are announced once', async () => {
+    start()
+    const flow = follow()
+    passAll()
+    passAll()
+    await flow.poll()
+    expect(flow.now.notice).toEqual({ kind: 'doubler', times: 4 })
+  })
+
+  test('a hand that is played to its end behind the panel shows its result instead', async () => {
+    start()
+    const flow = follow()
+    passAll()
+    await flow.poll()
+    untilHand(2)
+    await flow.poll()
+    expect(flow.now.result.digest.handNumber).toBe(2)
+    expect(flow.now.notice).toBeNull()
+    expect(flow.now.oldHand).toBe(false)
+    expect(flow.now.shown.state.handNumber).toBe(3)
+  })
+
+  test('a game that pauses behind the panel lets go of the old hand', async () => {
+    start()
+    const flow = follow()
+    passAll()
+    await flow.poll()
+    await flow.show({ ...game.response('1'), status: 'waiting', state: null })
+    expect(flow.now.notice).toBeNull()
+    expect(flow.now.shown.status).toBe('waiting')
+  })
+
+  test('a Leaster is announced before its first card, once', async () => {
+    start({ settings: { no_pick_variant: 'leasters' } })
+    const flow = follow()
+    passAll()
+    await flow.poll()
+    expect(flow.now.notice).toEqual({ kind: 'leaster' })
+    expect(flow.now.oldHand).toBe(false)
+    expect(flow.now.paused).toBe(true)
+    act(() => flow.now.closeNotice())
+    await flow.poll()
+    expect(flow.now.notice).toBeNull()
+    expect(flow.now.paused).toBe(false)
+  })
+
+  test('opening the page during a Leaster, or after a Doubler, announces nothing', async () => {
+    start({ settings: { no_pick_variant: 'leasters' } })
+    passAll()
+    const leaster = follow()
+    await leaster.poll()
+    expect(leaster.now.notice).toBeNull()
+    start()
+    passAll()
+    const doubler = follow()
+    await doubler.poll()
+    expect(doubler.now.notice).toBeNull()
   })
 })

@@ -18,9 +18,8 @@ const buried = (deal, cardIds) => new FakeGame({ deal }).act('pick', 1).act('bur
 describe('pick or pass', () => {
   test('two buttons, and any blitz the player holds', () => {
     show(new FakeGame({ deal: PICK_DEAL }))
-    expect(screen.getByText('Pick the blind?')).toBeInTheDocument()
-    expect(buttons()).toEqual(['Pass', 'Pick it up'])
-    click('Pick it up')
+    expect(buttons()).toEqual(['Pass', 'Pick'])
+    click('Pick')
     expect(act).toHaveBeenCalledWith('pick')
     click('Pass')
     expect(act).toHaveBeenCalledWith('pass')
@@ -29,14 +28,14 @@ describe('pick or pass', () => {
   test('every blitz is its own button', () => {
     const deal = { blind: '10S 7C', hands: ['QC QS JC JS JH 9H', 'QD 7D AC 9C KH 8S', 'QH JD 10D 9D KC 8H', 'KS 8D AH 10C 9S 7H', 'AD KD AS 10H 8C 7S'] }
     show(new FakeGame({ deal, settings: { johnny_blitz: true } }))
-    expect(buttons()).toEqual(['Black Blitz?', 'Johnny Blitz?', 'Pass', 'Pick it up'])
+    expect(buttons()).toEqual(['Black Blitz?', 'Johnny Blitz?', 'Pass', 'Pick'])
     click('Johnny Blitz?')
     expect(act).toHaveBeenCalledWith('blitz', { type: 'johnny' })
   })
 
-  test('shows raised stakes', () => {
-    show(new FakeGame({ deal: PICK_DEAL, multiplier: 2 }))
-    expect(screen.getByText('Everyone passed. Stakes are now ×2')).toBeInTheDocument()
+  test('adds no text: the status line asks the question', () => {
+    const { container } = show(new FakeGame({ deal: PICK_DEAL, multiplier: 2 }))
+    expect(container.querySelector('p')).toBeNull()
   })
 })
 
@@ -122,7 +121,7 @@ describe('crack and recrack', () => {
 
 test('the suggested button is marked in words', () => {
   show(new FakeGame({ deal: PICK_DEAL }), { suggestion: 'pick' })
-  expect(screen.getByRole('button', { name: /Pick it up/ })).toHaveTextContent('Suggested')
+  expect(screen.getByRole('button', { name: /Pick/ })).toHaveTextContent('Suggested')
 })
 
 test('nothing can be pressed while an action is being sent', () => {

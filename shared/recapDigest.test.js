@@ -254,3 +254,30 @@ describe('buildHandDigest: misdeal variant', () => {
     expect(buildHandDigest([dealAction(initial)], PLAYERS, {}).misdeal).toBeNull()
   })
 })
+
+describe('buildHandDigest: the under card', () => {
+  const card = id => ({ id, rank: id.slice(0, -1), suit: id.slice(-1) })
+  const cards = text => text.split(' ').map(card)
+
+  it('finds the action that played it, which names it only as UNDER_CARD', () => {
+    const initial = dealHand(['1', '2', '3', '4', '5'], 4, 1, 1)
+    initial.phase = 'picking'
+    initial.misdeal = null
+    initial.blind = cards('QH 10D')
+    const hands = ['QC JD AD 10S KS 9D', 'QS JC 9H 8H KC 7C', 'QD 7D AC 9C KH 8S', 'JS 8D AH 10C 9S 7H', 'JH KD AS 10H 8C 7S']
+    hands.forEach((hand, i) => { initial.hands[String(i + 1)] = cards(hand) })
+    const digest = buildHandDigest([
+      dealAction(initial),
+      action('pick', '1', null, 1),
+      action('bury', '1', { cardIds: ['10S', 'KS'] }, 2),
+      action('call_ace_under', '1', { suit: 'C', underCardId: '9D' }, 3),
+      action('play_card', '1', { cardId: 'UNDER_CARD' }, 4),
+      action('play_card', '2', { cardId: 'KC' }, 5),
+      action('play_card', '3', { cardId: 'AC' }, 6),
+      action('play_card', '4', { cardId: '10C' }, 7),
+      action('play_card', '5', { cardId: '8C' }, 8),
+    ], PLAYERS, {})
+    expect(digest.tricks[0].plays[0]).toEqual({ userId: '1', card: '9D', seq: 4, under: true })
+    expect(digest.tricks[0].plays[1]).toEqual({ userId: '2', card: 'KC', seq: 5 })
+  })
+})

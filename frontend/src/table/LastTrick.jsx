@@ -1,19 +1,27 @@
 import CardFace from '../ui/CardFace.jsx'
 import Button from '../ui/Button.jsx'
-import { cardLabel } from '../lib/cards.js'
+import { cardLabel, UNDER_CARD_ID } from '../lib/cards.js'
 import { words } from '../lib/wording.js'
 
+function lineFor({ leaderName, ledCardId, winnerName, cardId, points }) {
+  let led = cardLabel(ledCardId)
+  if (ledCardId === UNDER_CARD_ID) led = words.theUnderCard
+  if (winnerName === leaderName) return words.lastTrickKept(leaderName, led, points)
+  return words.lastTrickLine(leaderName, led, winnerName, cardLabel(cardId), points)
+}
+
 // The five cards of the last trick in the order they were played.
-export default function LastTrick({ trick, winnerName }) {
+export default function LastTrick({ trick }) {
   if (!trick) return <p className="trick-line soft">{words.noTricks}</p>
   return (
     <div className="stack">
-      <p className="trick-line">{words.lastTrickLine(winnerName, cardLabel(trick.cardId), trick.points)}</p>
+      <p className="trick-line">{lineFor(trick)}</p>
       <ol className="trick-cards">
         {trick.plays.map(play => (
           <li key={play.userId}>
             <span className="truncate" data-may-truncate>{play.name}</span>
-            <CardFace id={play.cardId} winning={play.userId === trick.winnerId} />
+            <span className="trick-role">{play.role && <span className={`mark mark-${play.role}`}>{words.marks[play.role]}</span>}</span>
+            <CardFace id={play.cardId} tag={play.userId === trick.winnerId ? words.winningTag : null} />
           </li>
         ))}
       </ol>
@@ -21,10 +29,10 @@ export default function LastTrick({ trick, winnerName }) {
   )
 }
 
-export function LastTrickButton({ trick, winnerName, onOpen }) {
+export function LastTrickButton({ trick, onOpen }) {
   return (
     <Button onClick={onOpen}>
-      <span className="truncate" data-may-truncate>{words.lastTrickButton(winnerName, trick.points)}</span>
+      <span className="truncate" data-may-truncate>{words.lastTrickButton(trick.winnerName, trick.points)}</span>
     </Button>
   )
 }

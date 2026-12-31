@@ -10,6 +10,7 @@ export default function ResultPanel({ result, viewerId, nextLabel, onNext, onSee
   const reasons = resultReasons(digest.result)
   return (
     <section className="result" aria-labelledby="result-title">
+      {digest.result.kind === 'schwanzer' && <p>{words.everyonePassed}</p>}
       <h2 id="result-title">{resultHeadline(digest.result, players, viewerId)}</h2>
       {reasons.length > 0 && <p className="result-reasons">{reasons.join(' · ')}</p>}
       {digest.result.kind === 'schwanzer' && <SchwanzerPoints result={digest.result} players={players} viewerId={viewerId} />}
@@ -24,8 +25,25 @@ export default function ResultPanel({ result, viewerId, nextLabel, onNext, onSee
       {missed > 0 && <button type="button" className="link-button" onClick={onHistory}>{words.missed(missed)}</button>}
       <div className="result-buttons">
         <Button onClick={onSeeHand}>{words.seeHand}</Button>
-        <Button kind="attention" onClick={onNext}>{nextLabel}</Button>
+        <Button kind="primary" onClick={onNext}>{nextLabel}</Button>
       </div>
+    </section>
+  )
+}
+
+// Nobody picked: says what that means for the next cards, and waits to be read.
+export function NoPickPanel({ notice, onClose }) {
+  let text = words.leasterStarts
+  let close = words.done
+  if (notice.kind === 'doubler') {
+    text = words.stakesNow(notice.times)
+    close = words.nextHand
+  }
+  return (
+    <section className="result" aria-labelledby="no-pick-title">
+      <h2 id="no-pick-title">{words.everyonePassed}</h2>
+      <p className="no-pick-text">{text}</p>
+      <div className="result-buttons"><Button kind="primary" onClick={onClose}>{close}</Button></div>
     </section>
   )
 }

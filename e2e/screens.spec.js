@@ -28,7 +28,18 @@ function waiting(options = {}) {
   game.players = game.players.filter(p => ![2, 4].includes(p.seat))
   return game
 }
+function inTrick(n, options = {}) {
+  const game = new FakeGame({ deal: DEAL, settings: { reveal_partner: true }, ...options })
+  game.alwaysPicks = 1
+  return game.stepUntil(g => g.state.phase === 'playing' && g.state.tricks.length === n - 1)
+}
+function underHand() {
+  const deal = { blind: 'QH 10D', hands: ['QC JD AD 10S KS 9D', 'QS JC 9H 8H KC 7C', 'QD 7D AC 9C KH 8S', 'JS 8D AH 10C 9S 7H', 'JH KD AS 10H 8C 7S'] }
+  const game = new FakeGame({ deal }).act('pick', 1).act('bury', 1, { cardIds: ['10S', 'KS'] }).act('call_ace_under', 1, { suit: 'C', underCardId: '9D' })
+  return game.stepUntil(g => g.lastHand === 1)
+}
 const press = name => async page => { await page.getByRole('button', { name }).first().click() }
+const openLastTrick = press(/^Last: /)
 const inMenu = name => async page => { await press('Menu')(page); await press(name)(page) }
 
 // Each screen: where it is, what the server says, and how to reach it.
@@ -57,6 +68,10 @@ const SCREENS = {
   'leave-now': { path: '/#/game/7', api: { game: () => played() }, then: inMenu('Leave now') },
   'recap-over-table': { path: '/#/game/7', api: { game: () => played({ players: longNames }) }, then: async page => { await inMenu('Hand history')(page); await press(/^Hand 1:/)(page) } },
   'recap': { path: '/#/recap/7/1', api: { game: () => played() } },
+  'replay-under': { path: '/#/recap/7/1/replay?seq=18', api: { game: underHand } },
+  'recap-under': { path: '/#/recap/7/1', api: { game: underHand } },
+  'last-trick': { path: '/#/game/7', api: { game: () => inTrick(4) }, then: openLastTrick },
+  'last-trick-long-names': { path: '/#/game/7', api: { game: () => inTrick(4, { players: longNames }) }, then: openLastTrick },
   'recap-schwanzer': { path: '/#/recap/7/1', api: { game: () => { const g = new FakeGame({ deal: DEAL, settings: { no_pick_variant: 'schwanzers' } }); for (let i = 0; i < 5; i++) g.act('pass', g.actor); return g } } },
   'replay': { path: '/#/recap/7/1/replay?seq=12', api: { game: () => played() } },
   'game-over': { path: '/#/game/7', api: { game: () => { const g = played({ players: longNames }); g.status = 'complete'; return g } } },
@@ -102,6 +117,24 @@ test('a phone on its side is asked to turn upright; the game goes on behind', as
   await page.setViewportSize({ width: 390, height: 760 })
   await expect(page.getByText('Turn your phone upright')).toBeHidden()
   await expect(page.locator('.hand')).toBeVisible()
+})
+
+test('a sheet that fills a phone has square top corners; a short one is rounded @phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await openGame(page, { game: inTrick(4) })
+  // What is drawn in the very corner of the sheet: the sheet, or the shade behind a rounded corner.
+  // The boxes inside the sheet are square and see-through, so they are left out.
+  await page.addStyleTag({ content: '.sheet * { pointer-events: none }' })
+  const corners = () => page.evaluate(() => {
+    const { left, right, top } = document.querySelector('.sheet').getBoundingClientRect()
+    return [left + 1, right - 1].map(x => (document.elementFromPoint(x, top + 1).closest('.sheet') ? 'sheet' : 'shade'))
+  })
+  await press('Menu')(page)
+  expect((await page.locator('.sheet').boundingBox()).y).toBe(0)
+  expect(await corners()).toEqual(['sheet', 'sheet'])
+  await page.keyboard.press('Escape')
+  await openLastTrick(page)
+  expect(await corners()).toEqual(['shade', 'shade'])
 })
 
 test('leaving the menu open does not stop the game', async ({ page }) => {

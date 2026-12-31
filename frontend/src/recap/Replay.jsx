@@ -54,21 +54,26 @@ export default function Replay({ gameId, handNumber, startSeq = null }) {
   const players = digest.players.map(p => ({ user_id: p.userId, username: p.username, seat: p.seat, is_bot: p.isBot }))
   let actor = null
   if (action.user_id != null) actor = String(action.user_id)
-  // A recap hides nothing, so the partner is marked as soon as they are called.
+  // A recap hides nothing: the partner is marked as soon as they are called, and
+  // the under card is face up.
   const seats = buildSeats({ players, state: { ...state, partnerRevealed: true, reveal_partner: true }, viewerId: null, adminUserId: null, trick, turnUserId: actor })
-    .map(({ today, lifetime, ...seat }) => seat)
-  const called = calledText(state)
+    .map(({ today, lifetime, ...seat }) => {
+      const play = trick.find(p => p.userId === seat.userId)
+      if (!play?.faceDown) return seat
+      return { ...seat, card: play.card.id, tag: words.under }
+    })
+  const called = calledText(state, id => digest.players.find(p => p.userId === id)?.username ?? id)
   const trickEnds = states.flatMap((s, i) => (i > 0 && s.tricks.length > states[i - 1].tricks.length ? [i] : []))
 
   return (
     <div className="replay">
       <div className="replay-main">
-        <Table seats={seats} slots={digest.variant !== 'misdeal'} />
+        <Table seats={seats} markWinner slots={digest.variant !== 'misdeal'} />
         <p className="replay-now">
           <b>{done > 0 || state.currentTrick.length > 0 ? words.trickOf(Math.min(6, showsFinished ? done : done + 1)) : ' '}</b><br />
           <span className="numbers">{words.replay.action(index, rows.length - 1)} · {describePlay(action, digest.players)}</span>
-          {called?.card && <><br />{words.called} {called.card}</>}
-          {called?.text && <><br />{called.text}</>}
+          {called?.card && <><br />{words.called} {called.card}{called.under && ` ${words.under}`}</>}
+          {called?.text && <><br />{[called.name, called.text].filter(Boolean).join(' ')}</>}
         </p>
         <Controls index={index} last={rows.length - 1} trickEnds={trickEnds} onJump={setIndex} />
       </div>
@@ -99,7 +104,11 @@ function Hands({ digest, state, trick, actor }) {
         <li key={p.userId} className={p.userId === actor ? 'is-turn' : undefined}>
           <span className="truncate small" data-may-truncate>{p.username}</span>
           <div className="tiles">
-            {sortCards(handOf(p.userId).map(toCard)).map(({ id }) => <CardTile key={id} id={id} faded={played.has(id) && !onTable.has(id)} winning={false} />)}
+            {sortCards(handOf(p.userId).map(toCard)).map(({ id }) => {
+              const tile = <CardTile key={id} id={id} faded={played.has(id) && !onTable.has(id)} />
+              if (state.underCard?.id !== id) return tile
+              return <span key={id} className="tile-under">{tile}{words.under}</span>
+            })}
           </div>
         </li>
       ))}

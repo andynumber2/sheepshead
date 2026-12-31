@@ -10,18 +10,26 @@ const SHORT_MARK = { dealer: 'D', admin: '★', blitz: 'Blitz' }
  * games: the live table, watching, the waiting room, and the replay all use it.
  *
  * seats   - from buildSeats: five entries, the bottom seat first
+ * markWinner - whether the card winning the trick is outlined. Not during play:
+ *           players work that out themselves
  * slots   - whether an empty place for a card is drawn at each seat
  * extras  - { [userId]: node } shown at a seat, where its card would go
  * hands   - { [userId]: node } a hand of small cards beside a seat
+ * blind   - how many cards lie face down in the middle, waiting to be picked up
  * prompt  - what this player decides, below their own name
  * corner  - bottom right, on phones
  * cover   - a panel over the whole table
  */
-export default function Table({ seats, slots = false, extras = {}, hands = {}, prompt = null, corner = null, cover = null }) {
+export default function Table({ seats, markWinner = false, slots = false, extras = {}, hands = {}, blind = 0, prompt = null, corner = null, cover = null }) {
   return (
     <div className="table">
       <div className="felt" />
-      {seats.map(seat => <Seat key={seat.position} seat={seat} slot={slots} extra={extras[seat.userId]} hand={hands[seat.userId]} />)}
+      {seats.map(seat => <Seat key={seat.position} seat={seat} markWinner={markWinner} slot={slots} extra={extras[seat.userId]} hand={hands[seat.userId]} />)}
+      {blind > 0 && (
+        <div className="blind" role="group" aria-label={words.blind}>
+          {Array.from({ length: blind }, (_, i) => <CardFace key={i} id="HIDDEN" />)}
+        </div>
+      )}
       {prompt && <div className="table-prompt">{prompt}</div>}
       {corner && <div className="table-corner">{corner}</div>}
       {cover && <div className="table-cover">{cover}</div>}
@@ -29,7 +37,7 @@ export default function Table({ seats, slots = false, extras = {}, hands = {}, p
   )
 }
 
-function Seat({ seat, slot, extra, hand }) {
+function Seat({ seat, markWinner, slot, extra, hand }) {
   const classes = ['seat', `seat-${seat.position}`]
   if (seat.open) classes.push('is-open')
   if (seat.turn) classes.push('is-turn')
@@ -41,7 +49,7 @@ function Seat({ seat, slot, extra, hand }) {
       </div>
       <Marks marks={seat.marks} />
       <div className="seat-card">
-        {seat.card && <CardFace key={seat.card} id={seat.card} winning={seat.winning} />}
+        {seat.card && <CardFace key={seat.card} id={seat.card} winning={markWinner && seat.winning} tag={seat.tag} />}
         {!seat.card && slot && <div className="slot" />}
         {extra && <div className="seat-extra">{extra}</div>}
         {hand}

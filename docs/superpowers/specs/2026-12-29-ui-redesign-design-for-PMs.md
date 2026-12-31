@@ -60,8 +60,7 @@ Includes your first round of edits. They all live in one place, so later edits a
 
 | Moment | Text |
 |---|---|
-| Your turn to pick | "Pick or pass?" with "Pass" and "Pick it up" |
-| Blind question | "Pick the blind?" |
+| Your turn to pick | "Pick the blind?" with "Pass" and "Pick" |
 | Burying | "Tap 2 cards to bury", then "Bury 10♠ and K♠" |
 | Calling | "Call your partner" and "The holder of the called ace is your partner" (or "called 10", "called king") |
 | Going alone | "Alone", then "Play alone against all four?" |
@@ -70,16 +69,18 @@ Includes your first round of edits. They all live in one place, so later edits a
 | Under call, confirming | "Confirm" and "Back" |
 | The under card in your hand and on the table | No text. It shows the back of a card. Screen readers say "Under card" |
 | Under call in the play history | "Andy called A♣ and placed a card under." Nothing is shown when the card is played |
-| Your turn, must follow | "Your turn: follow clubs" |
-| Your turn, nothing to follow | "Your turn: no clubs to follow" |
+| Your turn to play | "Your turn" |
 | Someone else's turn | "Emma's turn" |
 | Trick won | "Emma takes it with Q♠, 26 points" |
 | You won and lead | "You took 26 points. Your lead" |
+| You may crack | "Emma picked and called A♣. Crack?", "Emma picked with a Black Blitz and called A♣. Crack?", "Emma picked and is playing alone. Crack?", or "Emma picked alone with a Black Blitz. Crack?" |
 | Crack | "Crack (×2)" and "Recrack (×4)" |
 | Last trick button on a phone | "Last: Emma, 26" |
+| Last trick, opened | "Emma led 9♥. Sofia took it with 9♦, 14 points" |
 | Hand result | "You and Oliver won with 84 points" |
 | After the result | "Next hand", or "Next hand: your turn" |
-| Everyone passed, Doublers | "Everyone passed. Stakes are now ×2" |
+| Everyone passed, Doublers | "Everyone passed" and "Stakes are now ×2", with "Next hand" |
+| Everyone passed, Leasters | "Everyone passed" and "Leaster: fewest points wins", with "Done" |
 | Bot has your seat | "A bot is playing for you" with "Take my seat back" |
 | Watching | "You are watching" |
 | Connection lost | "Connection lost. Trying again" |

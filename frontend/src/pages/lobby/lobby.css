@@ -1,4 +1,4 @@
-.your-game { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); border-width: 2px; border-color: var(--attention); }
+.your-game { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); border-width: 2px; border-color: var(--ink); }
 .your-game p { font-size: var(--text-l); font-weight: 700; overflow-wrap: anywhere; }
 .game-cards { display: grid; gap: var(--space-3); }
 .game-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); align-items: center; }

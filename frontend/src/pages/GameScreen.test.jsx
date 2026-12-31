@@ -71,7 +71,7 @@ describe('playing a card', () => {
   test('cards that cannot be played are dimmed and do nothing', async () => {
     const g = new FakeGame({ deal: PICK_DEAL, dealerSeat: 3 }).act('pass', 5).act('pick', 1).act('bury', 1, { cardIds: ['10S', 'KS'] }).act('call_ace', 1, { suit: 'C' })
     await open(g.act('play_card', 5, { cardId: '10H' }))
-    expect(status()).toBe('Your turn: follow hearts')
+    expect(status()).toBe('Your turn')
     expect(button('Queen of clubs')).toHaveAttribute('aria-disabled', 'true')
     await press('Queen of clubs')
     await press('Queen of clubs')
@@ -134,10 +134,40 @@ describe('playing a card', () => {
   })
 })
 
+test('the top corner names who plays alone', async () => {
+  const alone = () => new FakeGame({ deal: PICK_DEAL, dealerSeat: 0 }).act('pick', 2).act('bury', 2, { cardIds: ['KC', '8H'] }).act('go_alone', 2)
+  const { container, unmount } = await open(alone())
+  expect(container.querySelector('.top')).toHaveTextContent('Emma is alone')
+  unmount()
+  const { container: own } = await open(alone(), { id: 2, username: 'Emma' })
+  expect(own.querySelector('.top')).toHaveTextContent('You are alone')
+})
+
+describe('the blind', () => {
+  const blind = () => screen.queryByRole('group', { name: 'Blind' })
+
+  test('lies face down in the middle until someone picks it up', async () => {
+    await open()
+    const cards = within(blind()).getAllByRole('img', { name: 'Hidden card' })
+    expect(cards.map(card => card.dataset.card)).toEqual(['HIDDEN', 'HIDDEN'])
+    game.act('pass', 1)
+    await poll()
+    expect(blind()).toBeInTheDocument()
+    game.act('pick', 2)
+    await poll()
+    expect(blind()).toBeNull()
+  })
+
+  test('is face down even for an admin in a test game, who can see every hand', async () => {
+    await open({ settings: { is_test_mode: true } }, { id: 1, username: 'Andy', is_admin: 1 })
+    expect(within(blind()).getAllByRole('img', { name: 'Hidden card' })).toHaveLength(2)
+  })
+})
+
 describe('decisions', () => {
   test('burying uses the hand: two cards are lifted and named on the button', async () => {
     await open()
-    await press('Pick it up')
+    await press('Pick')
     expect(status()).toBe('Tap 2 cards to bury')
     await press('10 of spades')
     await press('King of spades')
@@ -175,6 +205,17 @@ describe('decisions', () => {
     localStorage.setItem('sheepshead:showBotSuggestion', 'true')
     await open(calledClubs())
     expect(screen.getAllByText('Suggested')).toHaveLength(1)
+  })
+
+  test.each([
+    ['pick or pass', () => new FakeGame({ deal: PICK_DEAL }), 'SuggestedPass'],
+    ['the call', () => new FakeGame({ deal: PICK_DEAL }).act('pick', 1).act('bury', 1, { cardIds: ['10S', 'KS'] }), 'SuggestedA♣'],
+  ])('the bot suggestion marks a button, too: %s', async (_, start, expected) => {
+    localStorage.setItem('sheepshead:showBotSuggestion', 'true')
+    await open(start())
+    const suggested = () => screen.getAllByText('Suggested').map(mark => mark.closest('button').textContent.replace(/\uFE0E/g, ''))
+    expect(suggested()).toHaveLength(1)
+    expect(suggested()[0]).toContain(expected)
   })
 })
 
@@ -235,7 +276,7 @@ describe('the end of a hand', () => {
     await finishHand()
     while (game.actor !== '1') game.act('pass', game.actor)
     await poll()
-    expect(status()).toBe('Pick or pass?')
+    expect(status()).toBe('Pick the blind?')
   })
 
   test('the whole hand opens over the table', async () => {
@@ -250,27 +291,61 @@ describe('the end of a hand', () => {
     for (let i = 0; i < 5; i++) game.act('pass', game.actor)
     await poll()
     expect(screen.getByRole('heading', { name: /loses? the Schwanzer with \d+ points/ })).toBeInTheDocument()
+    expect(screen.getByText('Everyone passed')).toBeInTheDocument()
     const points = screen.getAllByTestId(/^schwanzer-/).map(el => Number(el.textContent.match(/(\d+)$/)[1]))
     expect(points).toHaveLength(5)
     expect(points).toEqual([...points].sort((a, b) => b - a))
   })
 
-  test('after a Doubler there is no panel, and the stakes stay marked', async () => {
-    await open()
+  test('a Doubler is announced over the old hand, and the new one waits for the player', async () => {
+    const { container } = await open()
+    game.nextDeal = { blind: '7D 8D', hands: ['7C 8C 9C 10C KC AC', 'QC QS QH QD JC JS', 'JH JD AD 9D 10D KD', '7S 8S 9S 10S KS AS', '7H 8H 9H 10H KH AH'] }
+    const cards = () => [...container.querySelectorAll('.hand > *')].map(el => el.dataset.card)
+    const old = cards()
     for (let i = 0; i < 5; i++) game.act('pass', game.actor)
     await poll()
-    expect(status()).toBe("Everyone passed. Stakes are now ×2. Emma's turn")
+    expect(screen.getByRole('heading', { name: 'Everyone passed' })).toBeInTheDocument()
+    expect(screen.getByText('Stakes are now ×2')).toBeInTheDocument()
+    expect(cards()).toEqual(old)
+    // The old hand has no turn left in it.
+    expect(status()).toBe('')
+    expect(container.querySelector('.plate.is-turn')).toBeNull()
+    await press('Next hand')
+    expect(cards()).not.toEqual(old)
+    expect(status()).toBe("Emma's turn")
     expect(button(/Stakes ×2/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Next hand/ })).toBeNull()
+  })
+
+  test('a Leaster is announced before anyone plays', async () => {
+    await open({ settings: { no_pick_variant: 'leasters' } })
+    for (let i = 0; i < 5; i++) game.act('pass', game.actor)
+    await poll()
+    expect(screen.getByRole('heading', { name: 'Everyone passed' })).toBeInTheDocument()
+    expect(screen.getByText('Leaster: fewest points wins')).toBeInTheDocument()
+    await press('Done')
+    expect(screen.queryByRole('heading', { name: 'Everyone passed' })).toBeNull()
+    expect(status()).toBe('Your lead')
   })
 })
 
 describe('the menu', () => {
+  test('starts with the game, hand, and trick, to quote when something goes wrong', async () => {
+    await open(calledClubs({ handNumber: 8 }).stepUntil(g => g.state.tricks.length === 1))
+    await press('Menu')
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toHaveTextContent("Andy's game" + 'Game 7, hand 8, trick 2')
+  })
+
+  test('leaves out the trick before cards are played', async () => {
+    await open({ handNumber: 8 })
+    await press('Menu')
+    expect(screen.getByText('Game 7, hand 8')).toBeInTheDocument()
+  })
+
   test('has everything in order, and always a way back', async () => {
     await open({ players: { 1: { is_bot: 1, bot_type: 'play' } } })
     await press('Menu')
     const menu = screen.getByRole('dialog', { name: 'Menu' })
-    const order = ['Game options', 'Scores', 'Hand history', 'What the rules mean', 'My settings', 'Leave after this hand', 'Leave now', 'Admin']
+    const order = ['Game options', 'Scores', 'Hand history', 'Rules', 'My settings', 'Leave after this hand', 'Leave now', 'Admin']
     const text = menu.textContent
     const found = order.map(label => text.indexOf(label))
     expect(found.every(i => i >= 0)).toBe(true)
@@ -443,7 +518,7 @@ describe('test mode', () => {
 
   test('the admin plays for whoever has the turn', async () => {
     await open(testGame().act('play_card', 1, { cardId: 'AD' }), admin)
-    expect(status()).toBe('Acting for Emma: follow trump')
+    expect(status()).toBe('Acting for Emma')
     await press('Queen of spades')
     await press('Queen of spades')
     expect(sent('play_card')).toEqual([['7', 'play_card', { cardId: 'QS' }, '2']])

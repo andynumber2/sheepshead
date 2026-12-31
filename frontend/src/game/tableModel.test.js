@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { arrangeSeats, seatMarks, stakesOf, calledText, phaseText, buildSeats, trickPoints } from './tableModel.js'
+import { arrangeSeats, seatMarks, stakesOf, calledText, phaseText, buildSeats, lastTrickOf, trickPoints } from './tableModel.js'
 import { FakeGame, PICK_DEAL, UNDER_DEAL } from './testGames.js'
 
 const plain = text => text?.replace(/\uFE0E/g, '')
@@ -87,10 +87,14 @@ describe('stakes, call, and phase', () => {
   test('says what was called', () => {
     expect(calledText({})).toBeNull()
     expect(plain(calledText({ calledAce: { aceId: 'AC' } }).card)).toBe('A♣')
-    expect(plain(calledText({ calledAce: { aceId: 'AC', under: true } }).card)).toBe('A♣ Under')
+    const under = calledText({ calledAce: { aceId: 'AC', under: true } })
+    expect([plain(under.card), under.under]).toEqual(['A♣', true])
     expect(plain(calledText({ calledTen: { tenId: '10S' } }).card)).toBe('10♠')
     expect(plain(calledText({ calledKing: { kingId: 'KH' } }).card)).toBe('K♥')
-    expect(calledText({ goingAlone: true }).text).toBe('Playing alone')
+    const players = [{ userId: '2', username: 'Emma' }]
+    const nameOf = id => players.find(p => p.userId === id).username
+    expect(calledText({ goingAlone: true, picker: '2' }, nameOf, '1')).toEqual({ name: 'Emma', text: 'is alone' })
+    expect(calledText({ goingAlone: true, picker: '2' }, nameOf, '2')).toEqual({ name: 'You', text: 'are alone' })
     expect(calledText({ isLeaster: true }).text).toBe('Leaster')
   })
 
@@ -138,4 +142,46 @@ test('trick points are left out when a card in the trick is hidden from the view
   const card = (id, extra) => ({ card: { id, rank: id.slice(0, -1), suit: id.slice(-1), ...extra } })
   expect(trickPoints([card('AC'), card('10C'), card('KC')])).toBe(25)
   expect(trickPoints([card('AC'), { faceDown: true, card: { id: 'UNDER_CARD', hidden: true } }])).toBeNull()
+})
+
+describe('the last trick', () => {
+  const start = (settings = { reveal_partner: true }) => new FakeGame({ deal: PICK_DEAL, settings }).act('pick', 1).act('bury', 1, { cardIds: ['10S', 'KS'] }).act('call_ace', 1, { suit: 'C' })
+  const lastTrick = (game, viewerId = '2') => {
+    const g = game.response(viewerId)
+    return lastTrickOf(g.state, g.players, viewerId)
+  }
+  const roles = trick => Object.fromEntries(trick.plays.filter(p => p.role).map(p => [p.name, p.role]))
+  const play = (game, ...plays) => { for (const [id, cardId] of plays) game.act('play_card', id, { cardId }); return game }
+  const trumpTrick = game => play(game, [1, 'QC'], [2, '9D'], [3, '7D'], [4, '8D'], [5, 'KD'])
+  // Oliver (3) holds the called ace, and shows it when clubs is led.
+  const partnerShows = game => play(game, [1, '7C'], [2, 'KC'], [3, 'AC'], [4, '10C'], [5, '8C'])
+
+  test('names who led and with what, and who took it', () => {
+    const trick = lastTrick(partnerShows(start()))
+    expect(trick).toMatchObject({ leaderName: 'Andy', ledCardId: '7C', winnerName: 'Oliver', cardId: 'AC', points: 25 })
+  })
+
+  test('marks the picker always, and the partner once they were revealed', () => {
+    const game = trumpTrick(start())
+    expect(roles(lastTrick(game))).toEqual({ Andy: 'picker' })
+    partnerShows(game)
+    expect(roles(lastTrick(game))).toEqual({ Andy: 'picker', Oliver: 'partner' })
+  })
+
+  test('a partner revealed in the trick being played is not marked in the one before it', () => {
+    const game = play(trumpTrick(start()), [1, '7C'], [2, 'KC'], [3, 'AC'])
+    expect(game.state.partnerRevealed).toBe(true)
+    expect(roles(lastTrick(game))).toEqual({ Andy: 'picker' })
+  })
+
+  test('the partner stays unmarked when the option is off, except to themselves', () => {
+    const game = partnerShows(start({ reveal_partner: false }))
+    expect(roles(lastTrick(game))).toEqual({ Andy: 'picker' })
+    expect(roles(lastTrick(game, '3'))).toEqual({ Andy: 'picker', Oliver: 'partner' })
+  })
+
+  test('a picker who plays alone is marked Alone', () => {
+    const game = new FakeGame({ deal: PICK_DEAL }).act('pick', 1).act('bury', 1, { cardIds: ['10S', 'KS'] }).act('go_alone', 1)
+    expect(roles(lastTrick(trumpTrick(game)))).toEqual({ Andy: 'alone' })
+  })
 })

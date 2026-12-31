@@ -12,6 +12,7 @@ const CALL_ACTION = { ace: 'call_ace', ten: 'call_ten', king: 'call_king' }
  * What one player has to decide before cards are played, or nothing.
  * lifted    - cards lifted from the hand (for burying and for the under card)
  * underSuit - the suit chosen for an Under call while its card is being chosen
+ * suggestion - the bot's choice as a label, such as 'pick' or 'ace:C', or null
  */
 export default function Decision({ state, userId, lifted, underSuit, setUnderSuit, onAct, busy = false, suggestion = null }) {
   const isTurn = currentTurnPlayer(state) === userId
@@ -32,17 +33,13 @@ function PickOrPass({ state, userId, onAct, busy, suggestion }) {
   let rowClass = 'prompt-row'
   if (blitzes.length > 0) rowClass += ' is-crowded'
   return (
-    <>
-      {state.doublerMultiplier > 1 && <p>{words.everyonePassed(state.doublerMultiplier)}</p>}
-      <p>{words.pickTheBlind}</p>
-      <div className={rowClass}>
-        {blitzes.map(({ type }) => (
-          <Button key={type} onClick={() => onAct('blitz', { type })} disabled={busy} suggested={suggestion === `blitz:${type}`}>{words.blitz[type]}</Button>
-        ))}
-        <Button onClick={() => onAct('pass')} disabled={busy} suggested={suggestion === 'pass'}>{words.pass}</Button>
-        <Button kind="primary" onClick={() => onAct('pick')} disabled={busy} suggested={suggestion === 'pick'}>{words.pickItUp}</Button>
-      </div>
-    </>
+    <div className={rowClass}>
+      {blitzes.map(({ type }) => (
+        <Button key={type} onClick={() => onAct('blitz', { type })} disabled={busy} suggested={suggestion === `blitz:${type}`}>{words.blitz[type]}</Button>
+      ))}
+      <Button onClick={() => onAct('pass')} disabled={busy} suggested={suggestion === 'pass'}>{words.pass}</Button>
+      <Button kind="primary" onClick={() => onAct('pick')} disabled={busy} suggested={suggestion === 'pick'}>{words.pick}</Button>
+    </div>
   )
 }
 
