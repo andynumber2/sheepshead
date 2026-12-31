@@ -88,6 +88,9 @@ Eventually, there will be a mobile app created which will be able to connect alo
 
 **Do not use Claude Code project memory (`~/.claude/projects/.../memory/`) for this project.** It is local to one machine and one user, so it does not carry over to other machines or other contributors. Record roadmap, priorities, decisions, and deferred work in durable, shared places: GitHub issues and milestones, or files committed to this repo (e.g. `docs/`, this `CLAUDE.md`).
 
+- When asked what to work on next, check the "Up next" milestone on GitHub first. Its description gives the order.
+- When you research an issue, log the findings as a comment on that issue in the same session, even if the work on it comes later.
+
 
 ## RULES Sync
 

@@ -1,7 +1,8 @@
-import { json, err, requireUser, renewLogin, getDayScoreRange, getScoreTimezone, notTestGameSql, AuthError } from '../../_helpers.js'
+import { json, err, requireUser, renewLogin, getDayScoreRange, getScoreTimezone, AuthError } from '../../_helpers.js'
 import { getPlayerView } from '../../../../shared/gameEngine.js'
 import { readSettings } from '../../../../shared/gameSettings.js'
 import { touchPresenceStatement, replaceableFromRows, sweepStaleGames } from '../../_seats.js'
+import { loadGameScores } from '../../_scores.js'
 
 export async function onRequestGet({ request, env, params }) {
   try {
@@ -32,11 +33,13 @@ export async function onRequestGet({ request, env, params }) {
 
     const { results: playerRows } = await env.DB.prepare(
       `SELECT gp.seat, u.id AS user_id, gp.stand_in, gp.leave_after_hand, u.username, u.is_bot, u.bot_type,
+              us.lifetime_score,
               (gp.last_seen_at IS NULL OR gp.last_seen_at < datetime('now', '-30 seconds')) AS presence_stale,
               (gp.last_seen_at IS NOT NULL AND gp.last_seen_at < datetime('now', '-2 minutes')) AS is_absent,
               (gp.turn_reset_at IS NULL OR gp.turn_reset_at < datetime('now', '-60 seconds')) AS turn_reset_stale
        FROM users u
        LEFT JOIN game_players gp ON gp.user_id = u.id AND gp.game_id = ?1
+       LEFT JOIN user_scores us ON us.user_id = u.id
        WHERE u.id IN (${playerSet})
        ORDER BY gp.seat IS NULL, gp.seat, u.username`
     ).bind(gameId).all()
@@ -48,29 +51,11 @@ export async function onRequestGet({ request, env, params }) {
     }
     const players = playerRows.map(({ presence_stale, is_absent, turn_reset_stale, ...rest }) => rest)
 
-    // Lifetime from user_scores cache; game score and day score from bounded score_events queries
     const timezone = await getScoreTimezone(env.DB)
     const [dayStart, dayEnd] = getDayScoreRange(timezone)
-
-    const { results: scoreRows } = await env.DB.prepare(`
-      SELECT
-        user_id,
-        COALESCE(SUM(CASE WHEN game_id = ?1 THEN delta ELSE 0 END), 0) AS game_score,
-        COALESCE(SUM(CASE WHEN recorded_at >= ?2 AND recorded_at < ?3
-          AND ${notTestGameSql('score_events.game_id')} THEN delta ELSE 0 END), 0) AS day_score
-      FROM score_events
-      WHERE user_id IN (${playerSet})
-      GROUP BY user_id
-    `).bind(gameId, dayStart, dayEnd).all()
-
-    const { results: lifetimeRows } = await env.DB.prepare(`
-      SELECT user_id, lifetime_score
-      FROM user_scores
-      WHERE user_id IN (${playerSet})
-    `).bind(gameId).all()
-
-    const scoreMap    = Object.fromEntries(scoreRows.map(r => [r.user_id, r]))
-    const lifetimeMap = Object.fromEntries(lifetimeRows.map(r => [r.user_id, r.lifetime_score]))
+    const scores = await loadGameScores(env.DB, {
+      gameId: game.id, isTestGame: settings.is_test_mode, playerSet, dayStart, dayEnd,
+    })
 
     const adminUserId = game.admin_user_id
 
@@ -97,9 +82,9 @@ export async function onRequestGet({ request, env, params }) {
       stand_in:         p.stand_in ?? null,
       leave_after_hand: !!p.leave_after_hand,
       can_be_replaced:  callerCanReplace && p.user_id !== user.user_id && replaceable.has(String(p.user_id)),
-      score:          scoreMap[p.user_id]?.game_score  ?? 0,
-      day_score:      scoreMap[p.user_id]?.day_score    ?? 0,
-      lifetime_score: lifetimeMap[p.user_id]            ?? 0,
+      score:          scores.get(p.user_id)?.game ?? 0,
+      day_score:      scores.get(p.user_id)?.day  ?? 0,
+      lifetime_score: p.lifetime_score ?? 0,
       is_game_admin:  p.user_id === adminUserId,
     }))
 

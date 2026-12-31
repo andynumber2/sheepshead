@@ -386,3 +386,32 @@ export async function driveUntil(DB, gameId, humans, done, maxSteps = 400) {
   }
   throw new Error('driveUntil: ran out of steps')
 }
+
+// Wraps DB so that `rows()` gives the number of rows read so far, as D1 bills
+// them. first() drops that number, so it runs through all().
+export function countRowsRead(DB) {
+  let total = 0
+  const counted = async result => {
+    const done = await result
+    total += done.meta.rows_read
+    return done
+  }
+  const wrap = statement => ({
+    bind: (...args) => wrap(statement.bind(...args)),
+    all: () => counted(statement.all()),
+    run: () => counted(statement.run()),
+    first: async () => {
+      const { results } = await counted(statement.all())
+      return results[0] ?? null
+    },
+  })
+  const wrapped = new Proxy(DB, {
+    get(target, prop) {
+      if (prop === 'prepare') return sql => wrap(target.prepare(sql))
+      const value = target[prop]
+      if (typeof value === 'function') return value.bind(target)
+      return value
+    },
+  })
+  return { DB: wrapped, rows: () => total }
+}
