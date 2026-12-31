@@ -1,4 +1,4 @@
-import { json, err, hashPassword, randomHex, sessionCookie } from '../_helpers.js'
+import { json, err, hashPassword, randomHex, sessionCookie, newLoginExpiry } from '../_helpers.js'
 
 export async function onRequestPost({ request, env }) {
   const { DB } = env
@@ -23,11 +23,9 @@ export async function onRequestPost({ request, env }) {
 
   const userId = result.meta.last_row_id
   const token = randomHex(32)
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
-
   await DB.prepare(
     'INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)'
-  ).bind(token, userId, expiresAt).run()
+  ).bind(token, userId, newLoginExpiry()).run()
 
   return new Response(JSON.stringify({ id: userId, username, is_admin: false }), {
     status: 201,

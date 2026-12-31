@@ -1,4 +1,4 @@
-import { json, err, hashPassword, randomHex, sessionCookie } from '../_helpers.js'
+import { json, err, hashPassword, randomHex, sessionCookie, newLoginExpiry } from '../_helpers.js'
 
 export async function onRequestPost({ request, env }) {
   const { DB } = env
@@ -19,11 +19,9 @@ export async function onRequestPost({ request, env }) {
   if (hash !== user.password_hash) return err('Invalid username or password.', 401)
 
   const token = randomHex(32)
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
-
   await DB.prepare(
     'INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)'
-  ).bind(token, user.id, expiresAt).run()
+  ).bind(token, user.id, newLoginExpiry()).run()
 
   return new Response(JSON.stringify({ id: user.id, username: user.username, is_admin: user.is_admin === 1 }), {
     status: 200,

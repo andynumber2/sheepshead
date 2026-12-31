@@ -1,4 +1,4 @@
-import { json, err, getUser, getDayScoreRange, getScoreTimezone, notTestGameSql } from '../_helpers.js'
+import { json, err, getUser, renewLogin, getDayScoreRange, getScoreTimezone, notTestGameSql } from '../_helpers.js'
 
 export async function onRequestGet({ request, env }) {
   const user = await getUser(request, env.DB)
@@ -17,12 +17,12 @@ export async function onRequestGet({ request, env }) {
        AND ${notTestGameSql('score_events.game_id')}`
   ).bind(user.user_id, dayStart, dayEnd).first()
 
-  return json({
+  return renewLogin(json({
     id:            user.user_id,
     username:      user.username,
     is_admin:      user.is_admin === 1,
     is_bot:        user.is_bot   === 1,
     lifetimeScore: lifetimeRow?.lifetime_score ?? 0,
     todayScore:    todayRow?.total ?? 0,
-  })
+  }), request, env.DB, user)
 }
