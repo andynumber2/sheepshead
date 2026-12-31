@@ -197,7 +197,7 @@ A sheet from the bottom on phones, a panel on desktop. At the top is the game's 
 
 "Back to the table" is always visible. Opening the menu never stops the game.
 
-**Things that must not hide in the menu,** because they need attention: "A bot is playing for you. Take my seat back" replaces the status line and the decision area. "Replace <name> with bot" appears at the absent player's seat when the server allows it, and in the menu. **[call]**
+**Things that must not hide in the menu,** because they need attention: "A bot is playing for you", with a "Take my seat back" button beside it, replaces the status line. The button is not on the table, because the bot's cards land there. "Replace <name> with bot" appears at the absent player's seat when the server allows it, and in the menu. **[call]**
 
 ### 4.11 Hand history, recap, and rules open over the table
 

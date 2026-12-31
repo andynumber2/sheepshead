@@ -110,6 +110,7 @@ for (const name of CHECKED) {
         const api = await openGame(page, { game, ...(user && { user }) })
         await page.locator('.game').waitFor()
         if (then) await then(page, api)
+        await page.clock.resume()   // the checker waits on timers of its own
       }
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
       expect.soft(violations.map(v => `${v.id}: ${v.nodes.map(n => `${n.target} ${n.any[0]?.message ?? ''}`).slice(0, 3).join(' | ')}`)).toEqual([])

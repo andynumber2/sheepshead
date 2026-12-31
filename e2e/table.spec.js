@@ -4,7 +4,7 @@ import { SIZES, sizeName, expectNoOverflow, expectNoOverlap } from './support/ch
 import { STATES } from './support/states.js'
 
 // Things that must never cover each other.
-const PARTS = ['.top', '.plate', '.seat-score', '.seat-marks', '.seat-card .card', '.seat-extra .button', '.blind .card', '.table-prompt > *', '.table-corner .button', '.status', '.hand > *', '.seat-hand', '.misdeal-row', '.side']
+const PARTS = ['.top', '.plate', '.seat-score', '.seat-marks', '.seat-card .card', '.seat-extra .button', '.blind .card', '.table-prompt > *', '.table-corner .button', '.status', '.status-row .button', '.hand > *', '.seat-hand', '.misdeal-row', '.side']
 // The result panel covers the table on purpose; cards slide under nothing else.
 const UNDER_COVER = ['.top', '.table-cover', '.status', '.hand > *', '.side']
 
