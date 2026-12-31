@@ -19,7 +19,7 @@
 - Suits always sit on a white card or tile.
 - Phone layout below 800px wide, desktop layout at 800px and wider.
 - Nothing on the table changes size or position because of what happens in the game.
-- All wording is in `frontend/src/lib/wording.js`. The text is Andy's approved text, verbatim. A phrase nobody approved is marked `// NEW` there and listed in the PR.
+- All wording is in `frontend/src/lib/wording.js`. The text is the approved text, verbatim. A phrase nobody approved is marked `// NEW` there and listed in the PR.
 - No inline styles except values that are computed (a percentage width). No Pico CSS at the end. No em dashes. No nested ternaries, few ternaries.
 - `useGameState` keeps its contract: `game`, `loading`, `error`, `refresh`.
 - The day score label is "Today" everywhere. Never "Day".
