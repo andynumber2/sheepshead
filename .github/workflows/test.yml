@@ -41,5 +41,6 @@ jobs:
           path: |
             e2e/shots/
             e2e/results/
+            e2e/logs/
           retention-days: 7
           if-no-files-found: ignore
