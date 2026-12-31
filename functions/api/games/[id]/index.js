@@ -52,14 +52,19 @@ export async function onRequestGet({ request, env, params }) {
     const timezone = await getScoreTimezone(env.DB)
     const [dayStart, dayEnd] = getDayScoreRange(timezone)
 
-    const { results: scoreRows } = await env.DB.prepare(`
-      SELECT
-        user_id,
-        COALESCE(SUM(CASE WHEN game_id = ?1 THEN delta ELSE 0 END), 0) AS game_score,
-        COALESCE(SUM(CASE WHEN recorded_at >= ?2 AND recorded_at < ?3
-          AND ${notTestGameSql('score_events.game_id')} THEN delta ELSE 0 END), 0) AS day_score
+    const { results: gameScoreRows } = await env.DB.prepare(`
+      SELECT user_id, SUM(delta) AS game_score
+      FROM score_events
+      WHERE game_id = ?1 AND user_id IN (${playerSet})
+      GROUP BY user_id
+    `).bind(gameId).all()
+
+    const { results: dayScoreRows } = await env.DB.prepare(`
+      SELECT user_id, SUM(delta) AS day_score
       FROM score_events
       WHERE user_id IN (${playerSet})
+        AND recorded_at >= ?2 AND recorded_at < ?3
+        AND ${notTestGameSql('score_events.game_id')}
       GROUP BY user_id
     `).bind(gameId, dayStart, dayEnd).all()
 
@@ -69,7 +74,8 @@ export async function onRequestGet({ request, env, params }) {
       WHERE user_id IN (${playerSet})
     `).bind(gameId).all()
 
-    const scoreMap    = Object.fromEntries(scoreRows.map(r => [r.user_id, r]))
+    const gameScoreMap = Object.fromEntries(gameScoreRows.map(r => [r.user_id, r.game_score]))
+    const dayScoreMap  = Object.fromEntries(dayScoreRows.map(r => [r.user_id, r.day_score]))
     const lifetimeMap = Object.fromEntries(lifetimeRows.map(r => [r.user_id, r.lifetime_score]))
 
     const adminUserId = game.admin_user_id
@@ -97,8 +103,8 @@ export async function onRequestGet({ request, env, params }) {
       stand_in:         p.stand_in ?? null,
       leave_after_hand: !!p.leave_after_hand,
       can_be_replaced:  callerCanReplace && p.user_id !== user.user_id && replaceable.has(String(p.user_id)),
-      score:          scoreMap[p.user_id]?.game_score  ?? 0,
-      day_score:      scoreMap[p.user_id]?.day_score    ?? 0,
+      score:          gameScoreMap[p.user_id] ?? 0,
+      day_score:      dayScoreMap[p.user_id]  ?? 0,
       lifetime_score: lifetimeMap[p.user_id]            ?? 0,
       is_game_admin:  p.user_id === adminUserId,
     }))
