@@ -153,4 +153,4 @@ The blind cards are not scored — only each player's 6 dealt cards count.
 
 ---
 
-> **Maintainer note:** When rules change in `shared/gameEngine.js`, update this file to match. The rules page in the app (`frontend/src/rules/rulesText.js`) follows this file, so update it too.
+> **Maintainer note:** When rules change in `shared/gameEngine.js`, update this file to match. Do not copy the change to the rules page in the app (`frontend/src/rules/rulesText.js`): its text is written by hand. See "RULES Sync" in `CLAUDE.md`.

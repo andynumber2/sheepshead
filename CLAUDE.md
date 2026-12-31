@@ -91,7 +91,18 @@ Eventually, there will be a mobile app created which will be able to connect alo
 
 ## RULES Sync
 
-`docs/RULES.md` contains a plain-English description of the game rules. **Whenever you change game rules in `shared/gameEngine.js`, also update `docs/RULES.md` and the app's rules page (`frontend/src/rules/rulesText.js`) to match.**
+`docs/RULES.md` contains a plain-English description of the game rules. **Whenever you change game rules in `shared/gameEngine.js`, also update `docs/RULES.md` to match.**
+
+The app's rules page (`frontend/src/rules/rulesText.js`) is different: players read it, and Andy writes its text by hand. **Never add, change, or remove that text on your own.** Every time you add, change, or remove a game rule or option:
+
+1. Make the logic and `docs/RULES.md` changes as usual.
+2. Check the rules page against the new rules, and tell Andy the result, even if nothing needs to change.
+   - **New rule or option:** say that the page has no entry for it, and suggest one with an example.
+   - **Changed rule:** show each line that is now wrong, with a suggested replacement.
+   - **Removed rule:** show the text that should go.
+3. Put only wording Andy approves on the page. The work is not finished until Andy has answered.
+
+A test fails when a game option has no entry on the page. That is a reminder to ask Andy, not a reason to write the text yourself. No test catches a new rule that is not an option, so step 2 always applies.
 
 ## BOTS Sync
 `docs/BOTS.md` contains a plain-English description of the bot's strategy. **Whenever you change bot strategy in `shared/botStrategy.js` or `shared/botInference.js`, also update `docs/BOTS.md` to match.** When you are asked to work on bot strategy, read `docs/BOTS.md` first for context. Always compare `docs/BOTS.md` to the code before working on strategy and make sure they are consistent with each other. If they are not, STOP, and let the user know there is an inconsistency so they can decide whether to fix it or not.
