@@ -50,7 +50,7 @@ export const RULES = [
     id: 'brent-rule',
     optionKey: 'brent_rule',
     paragraphs: ["This applies only when the picker has a partner and their team takes no tricks. With it on, only the picker pays, and the partner loses nothing. With it off, they split the loss as usual."],
-    example: "The picker's team takes no tricks, and nothing else raised the stakes. Rule on: the picker loses 9, the partner nothing. Rule off: the picker loses 6, the partner 3.",
+    example: "The picker's team takes no tricks with Double on the bump off, and nothing else raised the stakes. Rule on: the picker loses 9, the partner nothing. Rule off: the picker loses 6, the partner 3.",
   },
 ]
 
