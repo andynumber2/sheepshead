@@ -1,0 +1,10 @@
+.rules { display: grid; gap: var(--space-5); line-height: 1.5; }
+.rules section { display: grid; gap: var(--space-2); scroll-margin-top: var(--space-4); }
+.rules h3 { scroll-margin-top: var(--space-4); }
+.rules ul { list-style: disc; padding-left: 1.2em; display: grid; gap: var(--space-1); }
+.rules .example { padding: var(--space-2) var(--space-3); border-left: 3px solid var(--line); background: var(--panel-raised); border-radius: 0 var(--radius-s) var(--radius-s) 0; }
+.rules .is-target { padding: var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius); }
+.rules table { width: 100%; border-collapse: collapse; }
+.rules th, .rules td { padding: 6px var(--space-2); border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: top; }
+.rules thead th { font-weight: 700; }
+.rules-toc { display: flex; flex-wrap: wrap; gap: var(--space-2); }

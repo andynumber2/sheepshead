@@ -50,6 +50,14 @@ function isRedealPending(game, loaded, handNumber) {
   return loaded.state.phase === 'misdeal' && loaded.state.handNumber === handNumber
 }
 
+// A bot's card is asked for by every screen that has the game open. Each says
+// which card it means, so only the first request plays it. A request that does
+// not say (an older page) is never late.
+function isLateBotPlay(state, at) {
+  if (!Number.isInteger(at?.hand_number)) return false
+  return at.hand_number !== state.handNumber || at.tricks !== (state.tricks?.length ?? 0) || at.cards !== (state.currentTrick?.length ?? 0)
+}
+
 function turnKey(state) {
   return JSON.stringify([
     state.phase,
@@ -253,6 +261,7 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
     }
 
     case 'bot_play': {
+      if (isLateBotPlay(state, payload)) return json({ ok: true })
       if (state.phase !== 'playing') return err('Game is not in playing phase.')
       const botId = currentPlayer(state)
       if (!botId) return err('No current player.')

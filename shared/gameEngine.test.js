@@ -8,7 +8,7 @@ import {
   callAceUnder, crack, recrack,
   playCard, computeScores, resolveLeaster,
   setupLeaster, awardLeasterBlind, getPlayerView,
-  getLegalCards, beats, playerMarker, findMisdeal,
+  getLegalCards, beats, playerMarker, findMisdeal, trickLeaderId,
 } from './gameEngine.js'
 import {
   countTrumpPlayed, trumpRemainingElsewhere,
@@ -3918,5 +3918,32 @@ describe('misdeal', () => {
       expect(view.hands[other].every(c => c.hidden)).toBe(true)
     }
     expect(view.blind.every(c => c.hidden)).toBe(true)
+  })
+})
+
+describe('trickLeaderId: who is winning a trick in progress', () => {
+  const play = (userId, id, extra = {}) => ({ userId, card: { id, rank: id.slice(0, -1), suit: id.slice(-1) }, ...extra })
+  const under = { userId: 'p1', faceDown: true, declaredSuit: 'C', card: { id: 'UNDER_CARD', hidden: true, faceDown: true } }
+
+  it('follows the led suit and trump', () => {
+    expect(trickLeaderId([play('p1', '10C'), play('p2', 'AH'), play('p3', '9C')], {})).toBe('p1')
+    expect(trickLeaderId([play('p1', '10C'), play('p2', '7D'), play('p3', 'AC')], {})).toBe('p2')
+  })
+
+  it('is nobody for an empty trick or a lone under card, which never wins', () => {
+    expect(trickLeaderId([], {})).toBeNull()
+    expect(trickLeaderId([under], {})).toBeNull()
+    expect(trickLeaderId([under, play('p2', 'AH'), play('p3', '7C')], {})).toBe('p3')
+  })
+})
+
+describe('callAceUnder: the log line', () => {
+  it('names the ace and says a card was placed under', () => {
+    const cards = ids => ids.split(' ').map(id => ({ id, rank: id.slice(0, -1), suit: id.slice(-1) }))
+    let state = dealHand(['1', '2', '3', '4', '5'], 4, 1, 1)
+    state.hands = { 1: cards('QC JD AD 10S KS 9D'), 2: cards('QS JC 9H 8H KC 7C'), 3: cards('QD 7D AC 9C KH 8S'), 4: cards('JS 8D AH 10C 9S 7H'), 5: cards('JH KD AS 10H 8C 7S') }
+    state.blind = cards('QH 10D')
+    state = callAceUnder(bury(pick(state, '1'), '1', ['10S', 'KS']), '1', 'C', '9D')
+    expect(state.log.at(-1)).toBe(`${playerMarker('1')} called AC and placed a card under.`)
   })
 })

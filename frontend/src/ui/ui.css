@@ -1,0 +1,103 @@
+/* Buttons */
+.button {
+  min-height: var(--tap); padding: var(--space-2) var(--space-4);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  border: 2px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); color: var(--ink); font-weight: 700; line-height: 1.15; text-align: center; text-decoration: none;
+}
+.button:hover:not(:disabled) { background: var(--panel-raised); }
+.button:disabled { opacity: .6; }
+.button-primary { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+.button-primary:hover:not(:disabled) { background: var(--ink-soft); }
+.button-danger { border-color: var(--error-edge); }
+.button-quiet { background: none; border-color: transparent; }
+.button.is-suggested { min-width: 88px; box-shadow: 0 0 0 3px var(--suggested); position: relative; }
+.button-wide { width: 100%; }
+
+.suggested-mark {
+  position: absolute; left: 50%; top: -10px; transform: translateX(-50%); z-index: 1;
+  padding: 0 5px; border-radius: 5px; background: var(--suggested); color: var(--on-suggested);
+  font: 700 var(--text-s)/17px var(--font); white-space: nowrap;
+}
+
+/* Panels */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-4); }
+.shade {
+  position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center;
+  background: rgb(0 0 0 / 66%);
+}
+.sheet {
+  width: 100%; max-width: 520px; max-height: 100%; display: flex; flex-direction: column;
+  background: var(--panel); box-shadow: var(--shadow);
+  /* Rounded on top, but square once the sheet reaches the top of the screen: the
+     percentage is the sheet's own height, so the curve goes flat when it fills it. */
+  border-radius: 18px 18px 0 0 / clamp(0px, (100dvh - 100% - 8px) * 99, 18px) clamp(0px, (100dvh - 100% - 8px) * 99, 18px) 0 0;
+}
+.sheet:focus { outline: none; }
+.sheet-wide { max-width: 860px; }
+.sheet-head { padding: var(--space-4) var(--space-4) var(--space-2); }
+.sheet-body { flex: 1 1 auto; overflow-y: auto; padding: 0 var(--space-4) var(--space-4); overscroll-behavior: contain; }
+.sheet-foot { padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+@media (min-width: 800px) {
+  .shade { align-items: center; }
+  .sheet { border-radius: 18px; max-height: calc(100% - 32px); }
+}
+.confirm { display: grid; gap: var(--space-4); padding: var(--space-5) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom)); }
+.confirm-question { font-size: var(--text-l); font-weight: 700; }
+.confirm-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+
+/* Cards */
+.card {
+  position: relative; display: block; flex: none; width: var(--card-w); height: calc(var(--card-w) * var(--card-ratio));
+  padding: 0; border: 0; border-radius: calc(var(--card-w) * .07); background: var(--card);
+}
+.card img { width: 100%; height: 100%; border-radius: inherit; }
+.card.is-dimmed img { filter: brightness(.6); }
+.card.is-lifted { transform: translateY(-10px); box-shadow: 0 0 0 3px var(--ink), 0 10px 14px rgb(0 0 0 / 45%); }
+/* White, with a dark gap so it shows around a white card. */
+.card.is-winning { box-shadow: 0 0 0 2px var(--panel), 0 0 0 5px var(--ink); }
+.card-tag {
+  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
+  padding: 0 4px; border-radius: 5px; background: var(--panel); color: var(--ink);
+  font: 700 var(--text-s)/18px var(--font); white-space: nowrap;
+}
+.card.is-suggested { box-shadow: 0 0 0 3px var(--suggested); }
+button.card { transition: transform .12s; }
+button.card[aria-disabled=true] { cursor: default; }
+
+.tile {
+  display: inline-block; flex: none; min-width: 34px; padding: 0 4px; border-radius: 5px; background: var(--card); color: var(--card-ink);
+  font: 700 17px/28px Arial, Helvetica, sans-serif; text-align: center; white-space: nowrap;
+}
+.tile.is-red { color: var(--suit-red); }
+.tile.is-winning { box-shadow: 0 0 0 2px var(--panel), 0 0 0 5px var(--ink); }
+.tile.is-faded { background: var(--card-played); text-decoration: line-through; }
+.tile.is-faded.is-red { color: var(--suit-red-played); }
+.tile-back { background: var(--bot); }
+.tiles { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+
+/* Name plates */
+.plate {
+  max-width: 100%; height: 26px; padding: 0 var(--space-2); border: 2px solid transparent; border-radius: var(--radius-s);
+  background: var(--panel); font-size: var(--text-m); font-weight: 700; line-height: 22px;
+}
+.plate.is-bot { background: var(--bot); }
+.plate.is-turn { background: var(--attention); color: var(--on-attention); }
+.plate.is-bot.is-turn { border-color: var(--bot); }
+
+/* Status line */
+.status { display: grid; place-items: center; height: 48px; padding: 0 var(--space-2); text-align: center; font-size: 17px; font-weight: 700; line-height: 1.15; }
+.status > span { max-width: 100%; max-height: 48px; padding: 4px var(--space-3); border-radius: var(--radius-s); overflow: hidden; overflow-wrap: anywhere; }
+.status.is-urgent > span { background: var(--attention); color: var(--on-attention); }
+.status.is-error > span { box-shadow: inset 0 0 0 2px var(--error-edge); }
+
+/* Forms */
+.field { display: grid; gap: var(--space-1); }
+.field-label { font-weight: 700; }
+.field input {
+  width: 100%; min-height: var(--tap); padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--line); border-radius: var(--radius-s); background: var(--bg); color: var(--ink);
+}
+.field input[aria-invalid=true] { border-color: var(--error-edge); }
+.check { display: flex; gap: var(--space-3); align-items: center; min-height: var(--tap); cursor: pointer; }
+.check input { flex: none; width: 24px; height: 24px; accent-color: var(--ink); }

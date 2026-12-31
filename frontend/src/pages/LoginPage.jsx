@@ -1,59 +1,39 @@
 import { useState } from 'react'
+import './auth.css'
+import Field from '../ui/Field.jsx'
+import Button from '../ui/Button.jsx'
 import { api } from '../lib/api.js'
+import { words } from '../lib/wording.js'
+
+const w = words.auth
 
 export default function LoginPage({ onLogin }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(null)
-  const [loading, setLoading] = useState(false)
+  const [busy, setBusy] = useState(false)
 
-  async function handleSubmit(e) {
+  async function submit(e) {
     e.preventDefault()
     setError(null)
-    setLoading(true)
+    setBusy(true)
     try {
-      const user = await api.auth.login(username, password)
-      onLogin(user)
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setLoading(false)
+      onLogin(await api.auth.login(username, password))
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
     }
   }
 
   return (
-    <div className="auth-container">
-      <hgroup>
-        <h1>Sheepshead</h1>
-        <p>Sign in to play</p>
-      </hgroup>
-      <form onSubmit={handleSubmit}>
-        <label>
-          Username
-          <input
-            type="text"
-            value={username}
-            onChange={e => setUsername(e.target.value)}
-            autoComplete="username"
-            required
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            autoComplete="current-password"
-            required
-          />
-        </label>
-        {error && <p style={{ color: 'var(--pico-del-color)' }}>{error}</p>}
-        <button type="submit" aria-busy={loading} disabled={loading}>Sign in</button>
+    <main className="auth">
+      <header><h1>{w.name}</h1><p>{w.signInTitle}</p></header>
+      <form onSubmit={submit}>
+        <Field label={w.username} value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" required />
+        <Field label={w.password} type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required error={error} />
+        <Button type="submit" kind="primary" wide busy={busy}>{w.signIn}</Button>
       </form>
-      <p style={{ textAlign: 'center', marginTop: 16 }}>
-        No account? <a href="#/register">Create one</a>
-      </p>
-    </div>
+      <footer>{w.noAccount} <a href="#/register">{w.createOne}</a></footer>
+    </main>
   )
 }

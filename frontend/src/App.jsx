@@ -8,6 +8,8 @@ import AccountManagementPage from './pages/AccountManagementPage.jsx'
 import AdminPanelPage from './pages/AdminPanelPage.jsx'
 import RecapPage from './pages/RecapPage.jsx'
 import DetailedReplayPage from './pages/DetailedReplayPage.jsx'
+import RulesPage from './pages/RulesPage.jsx'
+import { words } from './lib/wording.js'
 
 function getRoute() {
   return window.location.hash.replace('#', '') || '/'
@@ -20,6 +22,8 @@ function parseRoute(route) {
   if (recapMatch) return { page: 'recap', gameId: recapMatch[1], handNumber: recapMatch[2] }
   const gameMatch = route.match(/^\/game\/(\d+)$/)
   if (gameMatch) return { page: 'game', gameId: gameMatch[1] }
+  const rulesMatch = route.match(/^\/rules(?:\/([a-z-]+))?$/)
+  if (rulesMatch) return { page: 'rules', ruleId: rulesMatch[1] ?? null }
   if (route === '/register')           return { page: 'register' }
   if (route === '/lobby')              return { page: 'lobby' }
   if (route === '/admin')              return { page: 'admin' }
@@ -64,14 +68,10 @@ export default function App() {
   }
 
   if (!authChecked) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', color: '#fff' }}>
-        <span aria-busy="true">Loading…</span>
-      </div>
-    )
+    return <main className="game-page"><p>{words.loading}</p></main>
   }
 
-  const { page, gameId, handNumber, seq } = parseRoute(route)
+  const { page, gameId, handNumber, seq, ruleId } = parseRoute(route)
 
   const isRecapPage = page === 'recap' || page === 'recap-replay'
 
@@ -85,6 +85,10 @@ export default function App() {
     }
     if (page === 'register') return <RegisterPage onLogin={handleLogin} />
     return <LoginPage onLogin={handleLogin} />
+  }
+
+  if (page === 'rules') {
+    return <RulesPage ruleId={ruleId} onNavigate={navigate} />
   }
 
   if (page === 'recap') {

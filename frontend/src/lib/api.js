@@ -46,6 +46,7 @@ export const api = {
     updateConfig: (patch)     => request('PATCH', '/admin/config', patch),
   },
   recap: {
+    listHands:  (gameId, before)     => request('GET', `/recap/${gameId}${before ? `?before=${before}` : ''}`),
     getDigest:  (gameId, handNumber) => request('GET', `/recap/${gameId}/${handNumber}`),
     getActions: (gameId, handNumber) => request('GET', `/recap/${gameId}/${handNumber}/actions`),
   },

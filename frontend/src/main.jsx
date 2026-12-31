@@ -1,8 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@picocss/pico/css/pico.min.css'
-import './index.css'
+import '@fontsource-variable/inter'
+import './styles/tokens.css'
+import './styles/base.css'
 import App from './App.jsx'
+import { preloadCards } from './lib/cards.js'
+
+preloadCards()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

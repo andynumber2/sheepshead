@@ -1,0 +1,57 @@
+/* Design values. Every color, size, and space in the app comes from here. */
+:root {
+  --bg: #0c3527;           /* around the table */
+  --felt: #17654a;         /* the table */
+  --panel: #0a2a1f;        /* panels, sheets, name plates */
+  --panel-raised: #123d2e;
+  --ink: #ffffff;
+  --ink-soft: #cfe3d8;
+  --line: #5b8c77;
+
+  --attention: #ffd84a;    /* only whose turn it is; never a button */
+  --on-attention: #1f1900;
+  --error: #ffb4ab;        /* error text on dark green */
+  --error-edge: #ff6b5e;
+
+  --card: #ffffff;
+  --card-ink: #111111;
+  --suit-red: #c4111c;
+  --card-played: #cfd6d3;  /* a card that is out of the hand, in the replay */
+  --suit-red-played: #a00c16;
+
+  --bot: #56667a;
+  --suggested: #8ecbff;
+  --on-suggested: #08243b;
+
+  --mark-picker: #ffffff;
+  --mark-alone: #e3d0ff;
+  --mark-partner: #bfe3ff;
+  --mark-dealer: #ffc9a3;
+  --mark-admin: #d5dbe3;
+  --mark-blitz: #ffb3dc;
+  --mark-passed: #0a2a1f;
+  --mark-ink: #101820;
+
+  --text-s: 13px;          /* the smallest text anywhere */
+  --text-m: 15px;
+  --text: 16px;
+  --text-l: 18px;
+  --text-xl: 22px;
+  --text-xxl: 28px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius: 10px;
+  --radius-s: 6px;
+  --tap: 44px;             /* smallest touch target */
+  --card-ratio: 1.528;     /* card height over width */
+  --page: 720px;           /* widest reading column */
+
+  --font: 'Inter Variable', system-ui, sans-serif;
+  --shadow: 0 8px 30px rgb(0 0 0 / 45%);
+}

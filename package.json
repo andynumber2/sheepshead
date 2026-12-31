@@ -15,9 +15,13 @@
     "db:migrate": "wrangler d1 migrations apply sheepshead-db --remote",
     "test": "vitest run && npm test -w frontend",
     "sim:pick": "node scripts/simulate-pick.mjs",
-    "postinstall": "git config core.hooksPath .githooks"
+    "postinstall": "git config core.hooksPath .githooks",
+    "test:e2e": "playwright test -c e2e/playwright.config.js",
+    "e2e:server": "npm run build && node scripts/e2e-server.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.65.0",
     "concurrently": "^8.2.2",
     "vitest": "^4.1.4",
     "wrangler": "^3.0.0"

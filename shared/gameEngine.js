@@ -395,7 +395,7 @@ export function callAceUnder(state, userId, suit, underCardId) {
   newState.partner = findHolder(newState.hands, aceId, userId)
   newState.phase = 'playing'
   newState.currentLeader = newState.pickOrder[0]
-  newState.log.push(`${playerMarker(userId)} called A${suit} Under and placed an under card.`)
+  newState.log.push(`${playerMarker(userId)} called A${suit} and placed a card under.`)
   return newState
 }
 
@@ -688,7 +688,7 @@ export function getLegalCards(state, userId) {
 
 // Determine the led suit for the current trick. When the under card is the lead,
 // the picker has declared the called suit, so we use that instead of the (hidden) card's suit.
-function getLedSuit(trick, state) {
+export function getLedSuit(trick, state) {
   if (!trick || trick.length === 0) return null
   const first = trick[0]
   if (first.declaredSuit) return first.declaredSuit
@@ -735,6 +735,13 @@ function resolveTrick(plays, ledSuit) {
   return winner.userId
 }
 
+// Who is winning a trick that is still being played, or null when nobody is: an
+// empty trick, or one that holds only the powerless under card.
+export function trickLeaderId(plays, state) {
+  if (!plays.some(play => !play.card?.faceDown)) return null
+  return resolveTrick(plays, getLedSuit(plays, state))
+}
+
 export function beats(challenger, current, ledSuit) {
   if (!current || current.hidden || current.faceDown) return true
   const cTrump = isTrump(challenger)
@@ -755,7 +762,9 @@ export function beats(challenger, current, ledSuit) {
 }
 
 // ─── Scoring ─────────────────────────────────────────────────────────────────
-export function computeScores(state) {
+// Who took what in a finished picked hand, and everything that multiplied it.
+// Pure: computeScores turns it into scores, and the hand result shows it.
+export function scoreBreakdown(state) {
   const { tricks, picker, partner, goingAlone, buried, doublerMultiplier } = state
 
   // Gather all trick winners' point piles
@@ -790,12 +799,26 @@ export function computeScores(state) {
 
   const blitzMultiplier = (state.blitzes?.length ?? 0) > 0 ? 2 : 1
   const dobMultiplier = (!pickerWon && state.double_on_bump) ? 2 : 1
-  const multiplier = baseMultiplier * doublerMultiplier * (state.handCrackMultiplier ?? 1) * blitzMultiplier * dobMultiplier
+  const crackMultiplier = state.handCrackMultiplier ?? 1
+  const multiplier = baseMultiplier * doublerMultiplier * crackMultiplier * blitzMultiplier * dobMultiplier
 
   // Brent rule (game option, on unless explicitly off): when the picker has a partner
   // and the picker team takes no tricks, only the picker pays.
   const brentRuleOn = state.brent_rule ?? true
   const brentRuleApplies = Boolean(brentRuleOn) && !pickerWon && !goingAlone && Boolean(partner) && pickerTeamTricks === 0
+
+  return {
+    pickerTeam, opponents, pickerTeamPoints, pickerWon, brentRuleApplies, multiplier,
+    baseMultiplier, doublerMultiplier, crackMultiplier, blitzMultiplier, dobMultiplier,
+  }
+}
+
+export function computeScores(state) {
+  const { picker, partner, goingAlone } = state
+  const {
+    pickerTeam, opponents, pickerTeamPoints, pickerWon, brentRuleApplies, multiplier,
+    baseMultiplier, doublerMultiplier, crackMultiplier, blitzMultiplier, dobMultiplier,
+  } = scoreBreakdown(state)
 
   const scores = {}
   for (const uid of Object.keys(state.hands)) scores[uid] = 0
@@ -830,7 +853,6 @@ export function computeScores(state) {
     }
   }
 
-  const crackMultiplier = state.handCrackMultiplier ?? 1
   const multiplierParts = [
     ['Base', baseMultiplier],
     ['Doubler', doublerMultiplier],
@@ -884,7 +906,7 @@ export function resolveLeaster(state) {
   // The blind is already in the last trick's plays (see awardLeasterBlind)
 
   const eligible = Object.keys(state.hands).filter(uid => tricksByPlayer[uid] > 0)
-  if (eligible.length === 0) return { winner: null, scores: {} }
+  if (eligible.length === 0) return { winner: null, scores: {}, pointsByPlayer }
 
   // Sort: fewest points, then fewest tricks
   eligible.sort((a, b) => {
@@ -903,7 +925,7 @@ export function resolveLeaster(state) {
   )
   state.log.push(formatScoreLine(scores, [winner]))
 
-  return { winner, scores }
+  return { winner, scores, pointsByPlayer }
 }
 
 // ─── Schwanzer ────────────────────────────────────────────────────────────────
@@ -944,7 +966,7 @@ export function resolveSchwanzer(state) {
   state.log.push(`Schwanzer! Points — ${breakdown}. ${playerMarker(loser)} had the most and loses.`)
   state.log.push(formatScoreLine(scores, [loser]))
 
-  return { loser, scores }
+  return { loser, scores, pointsByPlayer }
 }
 
 // ─── Player view (redact other hands) ────────────────────────────────────────

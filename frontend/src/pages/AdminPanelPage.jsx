@@ -1,109 +1,74 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import Button from '../ui/Button.jsx'
+import Field from '../ui/Field.jsx'
 import { api } from '../lib/api.js'
+import { words } from '../lib/wording.js'
 
-function GameLimitSetting() {
-  const [limit, setLimit]     = useState(null)
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft]     = useState('')
-  const [saving, setSaving]   = useState(false)
-  const [error, setError]     = useState(null)
+const w = words.site
+
+function GameLimit() {
+  const [limit, setLimit] = useState(null)
+  const [draft, setDraft] = useState(null)   // null while only reading
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
 
   useEffect(() => {
-    api.admin.getConfig()
-      .then(c => setLimit(c.max_active_games))
-      .catch(e => setError(e.message))
+    api.admin.getConfig().then(c => setLimit(c.max_active_games)).catch(e => setError(e.message))
   }, [])
 
-  async function handleSave() {
-    const val = parseInt(draft, 10)
-    if (!Number.isInteger(val) || val < 1 || val > 100) {
-      setError('Must be a number between 1 and 100.')
-      return
-    }
-    setSaving(true)
+  async function save(e) {
+    e.preventDefault()
+    const value = Number(draft)
+    if (!Number.isInteger(value) || value < 1 || value > 100) return setError(w.limitRange)
+    setBusy(true)
     setError(null)
     try {
-      const updated = await api.admin.updateConfig({ max_active_games: val })
+      const updated = await api.admin.updateConfig({ max_active_games: value })
       setLimit(updated.max_active_games)
-      setEditing(false)
-    } catch (e) {
-      setError(e.message)
+      setDraft(null)
+    } catch (err) {
+      setError(err.message)
     } finally {
-      setSaving(false)
+      setBusy(false)
     }
   }
 
-  function handleEdit() {
-    setDraft(String(limit))
-    setError(null)
-    setEditing(true)
-  }
-
-  function handleCancel() {
-    setEditing(false)
-    setError(null)
-  }
-
-  return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={{ fontSize: '0.9rem' }}>Max active games:</span>
-        {editing ? (
-          <>
-            <input
-              type="number"
-              min={1}
-              max={100}
-              value={draft}
-              onChange={e => setDraft(e.target.value)}
-              style={{ width: 70, margin: 0, padding: '2px 6px', fontSize: '0.9rem' }}
-            />
-            <button style={{ padding: '2px 10px', fontSize: '0.85rem' }} onClick={handleSave} aria-busy={saving} disabled={saving}>
-              Save
-            </button>
-            <button className="secondary outline" style={{ padding: '2px 8px', fontSize: '0.85rem' }} onClick={handleCancel} disabled={saving}>
-              Cancel
-            </button>
-          </>
-        ) : (
-          <>
-            <strong>{limit ?? '…'}</strong>
-            <button className="outline" style={{ padding: '2px 8px', fontSize: '0.8rem' }} onClick={handleEdit} disabled={limit === null}>
-              Edit
-            </button>
-          </>
-        )}
+  if (draft === null) {
+    return (
+      <div className="stack">
+        <div className="row">
+          <span>{w.limit}:</span> <b>{limit ?? '…'}</b>
+          <Button disabled={limit === null} onClick={() => { setError(null); setDraft(String(limit)) }}>{w.edit}</Button>
+        </div>
+        <p className="soft small">{w.limitHint}</p>
+        {error && <p className="error-text" role="alert">{error}</p>}
       </div>
-      {error && <div style={{ color: '#ef4444', fontSize: '0.8rem', marginTop: 4 }}>{error}</div>}
-      <p style={{ margin: '6px 0 0', fontSize: '0.8rem', color: '#888' }}>
-        Admins can always create games regardless of this limit.
-      </p>
-    </div>
+    )
+  }
+  return (
+    <form className="stack" onSubmit={save} noValidate>
+      <Field label={w.limit} hint={w.limitHint} type="number" min={1} max={100} value={draft} onChange={e => setDraft(e.target.value)} error={error} />
+      <div className="row">
+        <Button type="submit" kind="primary" busy={busy}>{w.save}</Button>
+        <Button onClick={() => { setDraft(null); setError(null) }} disabled={busy}>{words.cancel}</Button>
+      </div>
+    </form>
   )
 }
 
 export default function AdminPanelPage({ onNavigate }) {
   return (
-    <div style={{ maxWidth: 600, margin: '0 auto', padding: 24 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <h2 style={{ margin: 0 }}>Admin Panel</h2>
-        <button className="outline" onClick={() => onNavigate('/lobby')}>← Back to lobby</button>
-      </div>
-
-      <article style={{ marginBottom: 16 }}>
-        <h4 style={{ margin: '0 0 12px' }}>Settings</h4>
-        <GameLimitSetting />
-      </article>
-
-      <article
-        style={{ cursor: 'pointer', marginBottom: 0 }}
-        onClick={() => onNavigate('/account-management')}
-      >
-        <h4 style={{ margin: '0 0 4px' }}>Account Management</h4>
-        <p style={{ margin: 0, color: '#888', fontSize: '0.9rem' }}>
-          View, edit, and delete user accounts.
-        </p>
-      </article>
-    </div>
+    <main className="page">
+      <header className="page-head">
+        <h1>{w.panel}</h1>
+        <Button onClick={() => onNavigate('/lobby')}>{words.backToLobby}</Button>
+      </header>
+      <section className="panel stack"><h2>{w.settings}</h2><GameLimit /></section>
+      <section className="panel stack">
+        <h2>{w.accounts}</h2>
+        <p className="soft">{w.accountsHint}</p>
+        <div><Button onClick={() => onNavigate('/account-management')}>{w.accounts}</Button></div>
+      </section>
+    </main>
   )
 }

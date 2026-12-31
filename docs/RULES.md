@@ -100,7 +100,7 @@ The picker team needs **61 or more points** out of 120 to win.
 | Schneider (winner ≥91 pts, or loser ≤30 pts) | ×2 |
 | Schwarz (one side takes all 6 tricks) | ×3 |
 
-The final multiplier is: `base × doubler × crack × blitz`.
+The final multiplier is: `base × doubler × crack × blitz × double on the bump`.
 
 **Picker wins:**
 - With partner: picker earns 2 points, partner earns 1 point; each opponent loses 1 point (all × multiplier).
@@ -115,6 +115,8 @@ The final multiplier is: `base × doubler × crack × blitz`.
 - On: only the picker pays. Picker loses 3 points, partner loses nothing; each opponent gains 1 point (all × multiplier). At the ×3 for Schwarz: picker -9, partner 0, each opponent +3.
 - Off: the normal losing split applies. Picker loses 2 points, partner loses 1 point; each opponent gains 1 point (all × multiplier). At the ×3 for Schwarz: picker -6, partner -3, each opponent +3.
 - Going alone, or a picker team that took at least one trick, scores the same either way.
+
+**Double on the bump:** a game option, on by default. When the picker team loses, the hand's stakes double (×2), on top of every other multiplier. It applies to a picker who goes alone and to the Brent rule as well. Nothing changes when the picker team wins.
 
 ## Misdeal
 
@@ -151,4 +153,4 @@ The blind cards are not scored — only each player's 6 dealt cards count.
 
 ---
 
-> **Maintainer note:** When rules change in `shared/gameEngine.js`, update this file to match.
+> **Maintainer note:** When rules change in `shared/gameEngine.js`, update this file to match. Do not copy the change to the rules page in the app (`frontend/src/rules/rulesText.js`): its text is written by hand. See "RULES Sync" in `CLAUDE.md`.

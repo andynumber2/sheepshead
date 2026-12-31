@@ -1,0 +1,6 @@
+/* Room is left above the form for "Continue with Google" (#118). */
+.auth { max-width: 400px; margin: 0 auto; padding: clamp(var(--space-5), 12dvh, 96px) var(--space-4) var(--space-5); display: grid; gap: var(--space-5); }
+.auth header { text-align: center; }
+.auth form { display: grid; gap: var(--space-4); }
+.auth footer { text-align: center; }
+.auth footer a { display: inline-block; padding: var(--space-3) var(--space-1); }
