@@ -1,5 +1,5 @@
-// Every phrase the app shows. Andy approved this wording: change it only when
-// he asks. A phrase he has not seen yet is marked NEW.
+// Every phrase the app shows. Do not change this wording without approval. A
+// phrase that has not been approved yet is marked NEW.
 // Functions take text that is ready to show: names, and card labels such as "A♣".
 
 const points = n => (n === 1 ? '1 point' : `${n} points`)
