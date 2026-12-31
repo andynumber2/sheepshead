@@ -13,7 +13,7 @@ import { describePlay } from './describePlay.js'
 
 const SPEEDS = [{ label: '1×', ms: 1000 }, { label: '2×', ms: 500 }, { label: '4×', ms: 250 }]
 
-/** One finished hand, step by step, on the same table as the game. */
+/** The replay of one finished hand, on the same table as the game. */
 export default function Replay({ gameId, handNumber, startSeq = null }) {
   const [data, setData] = useState(null)     // { digest, rows }
   const [error, setError] = useState(null)

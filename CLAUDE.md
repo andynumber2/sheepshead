@@ -70,7 +70,7 @@ Cascade handles `game_players`, `game_state`, `hands`, `hand_actions`, `hand_pla
 
 - **`frontend/`** — React 18 SPA built with Vite. Dev server runs on port 3000 and proxies `/api/*` to the Wrangler local server on port 8788.
   - `src/game/` holds what a game screen does (turn, timers, trick hold, results) without layout. `src/table/` draws the table from values it is given. The screens hold no game rules: those come from `shared/` or the server.
-  - All wording is in `src/lib/wording.js` and all design values are in `src/styles/tokens.css`. Do not reword without asking.
+  - All wording is in `src/lib/wording.js`, except the rules page, which is all in `src/rules/rulesText.js`, and all design values are in `src/styles/tokens.css`. Do not reword without asking.
 - **`e2e/`** — Playwright browser tests. `e2e/support/fakeGame.js` runs the real engine in memory, so a test can open any point in a hand.
 - **`functions/api/`** — Cloudflare Pages Functions. Each file under `functions/` maps directly to an API route (e.g. `functions/api/hello.js` → `/api/hello`). The `context` object provides access to the D1 database via `context.env.DB`.
 - **`migrations/`** — SQL migration files applied via Wrangler to the D1 database named `sheepshead-db`.
