@@ -1,4 +1,6 @@
 .recap { display: grid; gap: var(--space-4); }
+/* The recap has room for larger tiles than the lists elsewhere. Five fit across a phone. */
+.recap .tile { min-width: 44px; font-size: 24px; line-height: 40px; }
 .recap-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--space-3); }
 .recap-facts dt { color: var(--ink-soft); font-size: var(--text-s); }
 .recap-facts dd { font-weight: 700; overflow-wrap: anywhere; }
@@ -37,6 +39,7 @@
 .replay-position { width: 100%; height: var(--tap); accent-color: var(--ink); }
 .replay summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; }
 @media (min-width: 800px) {
+  .recap .tile { min-width: 52px; font-size: 28px; line-height: 46px; }
   .replay { grid-template-columns: minmax(0, 1fr) 320px; }
   .replay-main { grid-column: 1; }
   .replay-hands { grid-column: 2; grid-row: 1 / 3; align-content: start; }

@@ -176,7 +176,7 @@ These appear in the lower middle of the table, where cards will later land, so n
 
 **Data:** the panel uses the existing hand recap endpoint, which any signed-in viewer can already read once a hand is finished. That response lacks the team points, the winner, the reasons the stakes were raised, and Schwanzer points. These are added to it. The stored deal and actions already contain what is needed, so no database change is required. The screen must not work them out from the text of the game log.
 
-No-pick results use the same panel for a Schwanzer (including each player's Schwanzer points). It starts with "Everyone passed". **[decided after playing it]** A Doubler and a Leaster are announced in a panel over the table that waits for the player: "Everyone passed", then "Stakes are now ×N" or "Leaster: fewest points wins". During a Doubler the old cards stay in the hand until the player taps "Next hand", so the new ones are not mistaken for them. If a result is still open, the announcement follows it. A Leaster ends with the panel naming the winner.
+No-pick results use the same panel for a Schwanzer (including each player's Schwanzer points). It starts with "Everyone passed". **[decided after playing it]** A Doubler and a Leaster are announced in a panel over the table that waits for the player: "Everyone passed", then "The next hand is a doubler: stakes ×N" or "Leaster: fewest points wins". During a Doubler the old cards stay in the hand until the player taps "Next hand", so the new ones are not mistaken for them. If a result is still open, the announcement follows it. A Leaster ends with the panel naming the winner.
 
 ### 4.9 Misdeal
 

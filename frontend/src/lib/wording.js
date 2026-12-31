@@ -89,7 +89,7 @@ export const words = {
 
   // When nobody picks
   everyonePassed: 'Everyone passed',
-  stakesNow: n => `Stakes are now ×${n}`,
+  doublerNext: n => `The next hand is a doubler: stakes ×${n}`,
   leasterStarts: 'Leaster: fewest points wins',
 
   // Decisions
@@ -155,7 +155,7 @@ export const words = {
   handAlone: (n, name, pts) => `Hand ${n}: ${name} won alone, ${points(pts)}`,
   handLeaster: (n, name, pts) => `Hand ${n}: ${name} won the Leaster, ${points(pts)}`,
   handSchwanzer: (n, name, pts, second, secondPts) => `Hand ${n}: ${name} lost the Schwanzer, ${points(pts)} to ${second}'s ${secondPts}`,
-  handPassed: n => `Hand ${n}: everyone passed, stakes doubled`,
+  handPassed: n => `Hand ${n}: everyone passed, the next hand is a doubler`,
   handMisdeal: n => `Hand ${n}: misdeal`,
   handUnknown: n => `Hand ${n}`,
 
@@ -195,7 +195,7 @@ export const words = {
     missing: 'Recap not available.',
     failed: 'Failed to load recap.',
     playedOn: (gameId, date) => (date ? `Game #${gameId} · played ${date}` : `Game #${gameId}`),
-    passed: 'Everyone passed. Stakes doubled for the next hand.',
+    passed: 'Everyone passed, the next hand is a doubler',
     misdealt: name => `${name} had no face, no ace, no trump, no points. The hand was dealt again.`,
     calledCard: 'Called card',
     blindPickedUp: 'Blind (picked up)',

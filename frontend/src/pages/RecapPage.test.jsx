@@ -42,7 +42,7 @@ const noPickDigest = {
 
 test('a hand nobody picked shows the doubler message and no normal-hand section', async () => {
   const { container } = await show(noPickDigest)
-  expect(screen.getByText('Everyone passed. Stakes doubled for the next hand.')).toBeInTheDocument()
+  expect(screen.getByText('Everyone passed, the next hand is a doubler')).toBeInTheDocument()
   for (const text of ['Blind (picked up)', 'Picker buried', 'Final']) expect(screen.queryByText(text)).toBeNull()
   expect(container.querySelector('.recap-tricks')).toBeNull()
 })

@@ -39,9 +39,7 @@
 .seat-2 { left: 34.5cqw; } .seat-3 { left: 65.5cqw; }
 .seat-0 { left: 50cqw; bottom: 4px; width: 56cqw; }
 .seat-who { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
-.seat-0 .seat-who { flex-direction: row; gap: var(--space-2); }
 .seat-score { height: 17px; font-size: var(--text-s); line-height: 17px; white-space: nowrap; }
-.seat-0 .seat-score { flex: none; }
 .seat-lifetime { display: none; }
 .seat-marks { display: flex; gap: 3px; justify-content: center; height: 19px; font-size: var(--text-s); line-height: 18px; white-space: nowrap; }
 .mark { flex: none; height: 18px; padding: 0 4px; border-radius: 4px; color: var(--mark-ink); font-weight: 700; }
@@ -66,7 +64,7 @@
 /* The blind: between the names at the top and the player's own name. */
 .blind {
   --card-w: min(15cqw, 17.5cqh);
-  position: absolute; top: 62px; bottom: 141px; left: 27cqw; right: 27cqw;
+  position: absolute; top: 62px; bottom: 158px; left: 27cqw; right: 27cqw;
   display: flex; align-items: center; justify-content: center; gap: 6px;
 }
 
@@ -170,7 +168,7 @@
   .seat-0 { width: 46cqw; }
 }
 @container table (min-width: 440px) {
-  .blind { --card-w: min(10cqw, 17cqh); top: 66px; bottom: calc(53px + max(var(--card-w) * var(--card-ratio), 112px)); gap: 10px; }
+  .blind { --card-w: min(10cqw, 17cqh); top: 66px; bottom: calc(70px + max(var(--card-w) * var(--card-ratio), 112px)); gap: 10px; }
   .seat { --card-w: min(10cqw, 17cqh); width: 25cqw; }
   .felt { inset: 7% 7% 0; }
   .seat-1, .seat-4 { width: 21cqw; }
@@ -184,6 +182,18 @@
   .table-prompt .long { font-size: var(--text-m); }
   .prompt-row { gap: var(--space-2); }
   .table-cover { inset: 0 6cqw; padding: var(--space-4); }
+}
+/* A table too short for one more line keeps the player's score beside the name,
+   and the blind keeps the space that saves. */
+@container table (max-height: 300px) and (max-width: 439px) {
+  .seat-0 .seat-who { flex-direction: row; gap: var(--space-2); }
+  .seat-0 .seat-score { flex: none; }
+  .blind { bottom: 141px; }
+}
+@container table (max-height: 340px) and (min-width: 440px) {
+  .seat-0 .seat-who { flex-direction: row; gap: var(--space-2); }
+  .seat-0 .seat-score { flex: none; }
+  .blind { bottom: calc(53px + max(var(--card-w) * var(--card-ratio), 112px)); }
 }
 
 /* Result panel */

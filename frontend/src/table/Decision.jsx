@@ -25,7 +25,7 @@ export default function Decision({ state, userId, lifted, underSuit, setUnderSui
   }
   const choice = crackChoice(state, userId)
   if (!choice) return null
-  return <Button onClick={() => onAct(choice)} disabled={busy}>{words[choice]}</Button>
+  return <Button kind="primary" onClick={() => onAct(choice)} disabled={busy}>{words[choice]}</Button>
 }
 
 function PickOrPass({ state, userId, onAct, busy, suggestion }) {

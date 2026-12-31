@@ -79,7 +79,7 @@ Includes your first round of edits. They all live in one place, so later edits a
 | Last trick, opened | "Emma led 9♥. Sofia took it with 9♦, 14 points" |
 | Hand result | "You and Oliver won with 84 points" |
 | After the result | "Next hand", or "Next hand: your turn" |
-| Everyone passed, Doublers | "Everyone passed" and "Stakes are now ×2", with "Next hand" |
+| Everyone passed, Doublers | "Everyone passed" and "The next hand is a doubler: stakes ×2", with "Next hand" |
 | Everyone passed, Leasters | "Everyone passed" and "Leaster: fewest points wins", with "Done" |
 | Bot has your seat | "A bot is playing for you" with "Take my seat back" |
 | Watching | "You are watching" |

@@ -305,7 +305,7 @@ describe('the end of a hand', () => {
     for (let i = 0; i < 5; i++) game.act('pass', game.actor)
     await poll()
     expect(screen.getByRole('heading', { name: 'Everyone passed' })).toBeInTheDocument()
-    expect(screen.getByText('Stakes are now ×2')).toBeInTheDocument()
+    expect(screen.getByText('The next hand is a doubler: stakes ×2')).toBeInTheDocument()
     expect(cards()).toEqual(old)
     // The old hand has no turn left in it.
     expect(status()).toBe('')
