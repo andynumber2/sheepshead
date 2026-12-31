@@ -1,8 +1,7 @@
-// The rules page, as players read it. Andy writes this text by hand. It is not
+// The rules page, as players read it. This text is written by hand. It is not
 // generated from docs/RULES.md and does not have to match its wording.
-// Claude: never add, change, or remove text here on your own. When a rule is
-// new, changed, or gone, suggest the wording and let Andy decide. See
-// "RULES Sync" in CLAUDE.md.
+// Do not add, change, or remove any of it without approval. When a rule is new,
+// changed, or gone, suggest wording instead. See "RULES Sync" in CLAUDE.md.
 export const SUMMARY = [
   'Sheepshead is a trick-taking card game for 5 players with 32 cards. All Queens, all Jacks, and all Diamonds are trump: 14 cards.',
   'Starting left of the dealer, each player may pick up the two-card blind or pass. The picker buries two cards, then calls a partner by naming a card. The holder of that card is the partner. The picker may also play alone.',

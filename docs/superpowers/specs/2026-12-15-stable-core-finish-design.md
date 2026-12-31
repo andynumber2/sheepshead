@@ -9,7 +9,7 @@ Four changes, shipped in one pull request. Together they close the "2. Stable Co
 | C. A full game can get stuck without starting | https://github.com/andynumber2/sheepshead/issues/232 |
 | D. Leaster blind is sent to every player | https://github.com/andynumber2/sheepshead/issues/242 |
 
-Items marked **(call)** were decided by Claude while writing this, not by Andy.
+Items marked **(call)** were decided while writing this, not by the product owner.
 
 ## Intent
 
@@ -143,7 +143,7 @@ Bot user accounts created to fill seats may remain after a failed start. They re
 
 **Misdeal**
 1. **A stop in the game that the whole table sees, ended by a button after 10 seconds (chosen).** Everyone sees the same thing, and nobody can skip it early. The cost is that the table waits for someone to press the button.
-2. **Redeal immediately and show the old hand in a dismissible panel.** Nobody waits, but the next hand starts behind the panel, and Andy asked for the hands to be shown before redealing.
+2. **Redeal immediately and show the old hand in a dismissible panel.** Nobody waits, but the next hand starts behind the panel, and the requirement is to show the hands before redealing.
 3. **Redeal automatically after a timer.** Nobody has to press anything, but the server has no timers, so some player's browser would have to trigger it.
 
 **Stuck game**

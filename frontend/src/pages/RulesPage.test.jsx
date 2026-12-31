@@ -5,7 +5,7 @@ import RulesPage from './RulesPage.jsx'
 import { OPTIONS } from '../options/optionInfo.js'
 import { RULES } from '../rules/rulesText.js'
 
-// If this fails for a new option, ask for the text: Andy writes the rules page.
+// If this fails for a new option, ask for the text. The rules page is written by hand.
 test('every option has its own entry with an example', () => {
   render(<RulesPage onNavigate={() => {}} />)
   for (const option of OPTIONS) {

@@ -2,10 +2,10 @@
 
 **Date:** 2026-12-29
 **Issue:** [#220](https://github.com/andynumber2/sheepshead/issues/220). Also closes [#39](https://github.com/andynumber2/sheepshead/issues/39), [#72](https://github.com/andynumber2/sheepshead/issues/72), [#75](https://github.com/andynumber2/sheepshead/issues/75), [#117](https://github.com/andynumber2/sheepshead/issues/117), [#234](https://github.com/andynumber2/sheepshead/issues/234).
-**Status:** approved by Andy on 2026-12-29. He expects more small changes once he can play it live
+**Status:** approved on 2026-12-29. More small changes are expected once it can be played live
 **Mock-up of the table:** https://claude.ai/artifact/ScEUqjNpEww4T1hcamxbtC (use "Show phone" and the desktop view)
 
-Items marked **[Andy]** were decided by Andy. Items marked **[call]** are Claude's calls, listed for Andy in the PM version so he can overrule them.
+Items marked **[decided]** were decided by the product owner. Items marked **[call]** were chosen while writing this, and are listed in the PM version so they can be overruled.
 
 ## 1. Intent
 
@@ -15,11 +15,11 @@ This project replaces every screen of the web app with one consistent design tha
 
 ### Principles
 
-1. **Function over form. [Andy]** Looks are welcome when they cost nothing in clarity.
-2. **Only what is needed is on screen. [Andy]** On a phone, something stays on the table only if a player needs it to make the next play or understand the last one. Everything else is behind the menu.
-3. **The look-away test. [Andy]** A player who looks away for 10 seconds can look back and tell what happened from the table alone. The play history is a record, never the way to follow the game.
-4. **Nothing moves during play. [Andy]** With the window left alone, no element changes size or position because of what happens in the game. Resizing the window may change the layout.
-5. **Players sit in their real order around the table. [Andy]**
+1. **Function over form. [decided]** Looks are welcome when they cost nothing in clarity.
+2. **Only what is needed is on screen. [decided]** On a phone, something stays on the table only if a player needs it to make the next play or understand the last one. Everything else is behind the menu.
+3. **The look-away test. [decided]** A player who looks away for 10 seconds can look back and tell what happened from the table alone. The play history is a record, never the way to follow the game.
+4. **Nothing moves during play. [decided]** With the window left alone, no element changes size or position because of what happens in the game. Resizing the window may change the layout.
+5. **Players sit in their real order around the table. [decided]**
 
 ### Goals
 
@@ -38,7 +38,7 @@ This project replaces every screen of the web app with one consistent design tha
 
 - A design that looks better but takes longer to read.
 - Buttons on the phone table "in case someone needs them".
-- One-tap card play. **[Andy]** It was tried in the mock-up and rejected.
+- One-tap card play. **[decided]** It was tried in the mock-up and rejected.
 
 ## 2. Approaches considered
 
@@ -47,7 +47,7 @@ This project replaces every screen of the web app with one consistent design tha
 | Option | Trade-off | Outcome |
 |---|---|---|
 | A. Players in a row across the top | Largest cards, but loses the order of the table | Rejected |
-| B. Round table | Players are where you expect; needs care with space on phones | **Picked by Andy** |
+| B. Round table | Players are where you expect; needs care with space on phones | **Chosen** |
 | C. Cards in play order | Clearest record of a trick, but seats move every trick | Rejected |
 
 **How to build it:**
@@ -62,10 +62,10 @@ This project replaces every screen of the web app with one consistent design tha
 
 Taken from version B of the mock-up.
 
-- **Color:** dark green surround, lighter green table, near-black green for panels and name plates, white text. Yellow has one job: whose turn it is, on the name and the info line. It is never a button. **[Andy, after playing it]** The main button on a screen is white, and yellow does not mark the winning card. Red is only for red suits and for errors.
+- **Color:** dark green surround, lighter green table, near-black green for panels and name plates, white text. Yellow has one job: whose turn it is, on the name and the info line. It is never a button. **[decided after playing it]** The main button on a screen is white, and yellow does not mark the winning card. Red is only for red suits and for errors.
 - **Contrast:** all text meets WCAG AA. Suits always appear on a white card or tile, never on green. This resolves #39.
-- **Type:** Inter, served from our own site, for text and numbers. The zero must be plain, with no slash or dot. **[Andy]** Nothing is smaller than 13px.
-- **Card faces:** the existing card art **[Andy]**. In small places (test-mode hands, card lists) use a plain tile with a large rank and suit, because the art cannot be read at that size. The current images are far larger than needed, so ship resized copies that stay sharp on high-density screens, and load them before the first hand so cards never appear blank.
+- **Type:** Inter, served from our own site, for text and numbers. The zero must be plain, with no slash or dot. **[decided]** Nothing is smaller than 13px.
+- **Card faces:** the existing card art **[decided]**. In small places (test-mode hands, card lists) use a plain tile with a large rank and suit, because the art cannot be read at that size. The current images are far larger than needed, so ship resized copies that stay sharp on high-density screens, and load them before the first hand so cards never appear blank.
 - **Touch targets:** at least 44px, except cards in the hand, which are larger.
 - **Design values** (colors, spacing, type sizes, card proportions) live in one place and are used everywhere. No one-off inline styles.
 - Pico CSS is removed. No other component library replaces it. **[call]**
@@ -75,7 +75,7 @@ Taken from version B of the mock-up.
 
 - **Phone layout:** below 800px wide. On tablets in this range the content is centered with a maximum width. **[call]**
 - **Desktop layout:** 800px and wider: table on the left, side panel on the right.
-- **Phone held sideways:** a short notice asks the player to turn the phone upright. The game continues behind it. **[call]** A real sideways layout may be added later. The table and hand must therefore take their size from the space they are given, so it can be added as a third layout. **[Andy]**
+- **Phone held sideways:** a short notice asks the player to turn the phone upright. The game continues behind it. **[call]** A real sideways layout may be added later. The table and hand must therefore take their size from the space they are given, so it can be added as a third layout. **[decided]**
 - The layout fits the visible part of the browser window, including when a phone browser shows or hides its bars. The table never needs scrolling on the sizes in section 11.
 
 ## 4. The game table
@@ -99,11 +99,11 @@ Phone, top to bottom:
 +--------------------------------+
 ```
 
-- **Table:** an oval that stretches to fit the space left on the screen **[Andy]**. It is taller on tall phones and wider on short ones. All five players stay on it at every size.
-- **Your hand on a phone:** two rows, no overlap **[Andy]**. Six cards show as three and three, eight cards as four and four. Cards are the same size for six and eight. This resolves #117.
+- **Table:** an oval that stretches to fit the space left on the screen **[decided]**. It is taller on tall phones and wider on short ones. All five players stay on it at every size.
+- **Your hand on a phone:** two rows, no overlap **[decided]**. Six cards show as three and three, eight cards as four and four. Cards are the same size for six and eight. This resolves #117.
 - **Your hand on desktop:** one row, no overlap, room for eight.
 - **Played cards keep their slot.** When a card leaves the hand, the others do not slide over. The hand is re-sorted only when it changes as a whole: after picking up the blind and after burying.
-- **No face-down cards for other players. [Andy]**
+- **No face-down cards for other players. [decided]**
 - **Desktop side panel, always visible:** last trick, scores (this game, today, lifetime), and the game options. The other menu items are behind the menu button. In test mode the test controls take the place of the options, which stay reachable in the menu.
 
 ### 4.2 Seats
@@ -111,18 +111,18 @@ Phone, top to bottom:
 Each seat has a name plate, a score, one line of marks, and a place for the card played.
 
 - You are always at the bottom (`seat-bottom`). The other players follow clockwise in seat order.
-- **Scores next to the name [Andy]:** today's score on phones, today's and lifetime on desktop. Labels are "Today" and "Lifetime". The word "Day" is not used as a score label anywhere in the app, including the account table.
-- **Marks show everything that applies at once [Andy]:** Picker or Alone, Partner, Passed (during picking), Dealer, Admin. Each has its own color. Words are used whenever they fit. On a phone, a seat with three or more marks shortens Dealer to "D" and Admin to a star. A declared blitz is marked at the picker's seat, as today.
+- **Scores next to the name [decided]:** today's score on phones, today's and lifetime on desktop. Labels are "Today" and "Lifetime". The word "Day" is not used as a score label anywhere in the app, including the account table.
+- **Marks show everything that applies at once [decided]:** Picker or Alone, Partner, Passed (during picking), Dealer, Admin. Each has its own color. Words are used whenever they fit. On a phone, a seat with three or more marks shortens Dealer to "D" and Admin to a star. A declared blitz is marked at the picker's seat, as today.
 - **Partner is shown to others only when the existing Partner Visibility option allows it** and the partner has been revealed. The partner always sees their own role. The mock-up ignored this option; the real table must not.
 - The plate of the player whose turn it is turns yellow.
-- While players pick or pass, the blind lies face down in the middle of the table, two cards. It is gone once someone picks it up. **[Andy, after playing it]**
-- **Bots have a shaded name plate instead of a BOT mark. [Andy]** This includes a seat run by a stand-in bot. On a bot's turn the plate turns yellow like anyone else's and keeps a border in the bot color. Hovering over the plate with a mouse shows "Bot player", and screen readers say the same. Phones cannot hover, so the scores list also writes "(bot)" after the name.
+- While players pick or pass, the blind lies face down in the middle of the table, two cards. It is gone once someone picks it up. **[decided after playing it]**
+- **Bots have a shaded name plate instead of a BOT mark. [decided]** This includes a seat run by a stand-in bot. On a bot's turn the plate turns yellow like anyone else's and keeps a border in the bot color. Hovering over the plate with a mouse shows "Bot player", and screen readers say the same. Phones cannot hover, so the scores list also writes "(bot)" after the name.
 - An absent player is marked too. Each mark has a text label for screen readers.
 - Long usernames are cut with an ellipsis. The full name appears in the scores list.
 
 ### 4.3 Top bar
 
-- Left: what was called ("Called: A♣"), who plays alone ("Emma is alone", "You are alone"), or "Leaster". The called card is larger than the text beside it. **[Andy, after playing it]**
+- Left: what was called ("Called: A♣"), who plays alone ("Emma is alone", "You are alone"), or "Leaster". The called card is larger than the text beside it. **[decided after playing it]**
 - Middle: trick number, or the phase before play starts.
 - Stakes: a single "×N" marker when anything has raised them (doubler, crack, recrack, blitz). Tapping it lists why. Its space is reserved at all times. **[call]**
 - Right: the menu.
@@ -133,7 +133,7 @@ One line with a fixed height between the table and the hand. It always says what
 
 ### 4.5 Playing a card
 
-- Tap a card to lift it. Tap it again to play it. Tap another card to switch. **[Andy]**
+- Tap a card to lift it. Tap it again to play it. Tap another card to switch. **[decided]**
 - On desktop a click works the same way. With a keyboard, Enter or Space lifts and then plays.
 - Cards that cannot legally be played are dimmed and do nothing.
 - A lifted card is put back if the turn or phase changes.
@@ -143,8 +143,8 @@ One line with a fixed height between the table and the hand. It always says what
 ### 4.6 Following the trick
 
 - Each card lands in front of the player who played it.
-- Nothing marks the card that is currently winning: players work that out themselves, and the status line names the winner when the trick ends. **[Andy, after playing it]** In the last trick the winner's card has a "Winning" tag. In the hand recap and its step by step view the winning card has a white outline, and the under card is face up with an "Under" label.
-- A finished trick stays on the table for about 1.7 seconds (1 second today), with the status line naming the winner, the winning card, and the points in the trick. **[call]** The time is an untested first guess kept as a single value, to be tuned once Andy has played it live. Cards from the next trick wait until it clears.
+- Nothing marks the card that is currently winning: players work that out themselves, and the status line names the winner when the trick ends. **[decided after playing it]** In the last trick the winner's card has a "Winning" tag. In the hand recap and its step by step view the winning card has a white outline, and the under card is face up with an "Under" label.
+- A finished trick stays on the table for about 1.7 seconds (1 second today), with the status line naming the winner, the winning card, and the points in the trick. **[call]** The time is an untested first guess kept as a single value, to be tuned once it has been played live. Cards from the next trick wait until it clears.
 - **Last trick:** a fixed-size button on the phone table always shows who won the last trick and its points, for example "Last: Emma, 26", and opens the full trick. On desktop it is always in the side panel. It shows the five cards in play order, who played each, who led and with what, and who won. The picker is marked, and so is the partner if the option is on and they were revealed by the end of that trick.
 - When a trick is won by someone and a new one starts, the status line keeps the result in view, for example "You took 36 points. Your lead".
 
@@ -155,9 +155,9 @@ These appear in the lower middle of the table, where cards will later land, so n
 - **Pick or pass:** "Pass" and "Pick", with "Pick the blind?" in the status line. Any blitz the player holds appears as an extra button. Players who passed are marked at their seat. The current stakes are visible.
 - **Bury:** tap two cards in the hand to lift them. The prompt shows how many are chosen and their points. The bury button names the two cards.
 - **Call:** large white tiles with rank and suit, for the cards that may be called. The same layout serves ace, ten, and king calls, with one line of explanation when the picker must call a ten or king.
-- **Under call:** offered only when no normal call exists, as today. It uses the current app's wording **[Andy]**, and each ace button reads "Under" below the ace, for example "A♣ Under". "Under" is the name of the call. It does not mean placing one card beneath another. After choosing the suit, the player lifts one card from the hand and confirms, with a way back. The placed under card shows the normal card back art, with no text on it **[Andy]**, at the end of the picker's hand and is played the same way as any other card.
+- **Under call:** offered only when no normal call exists, as today. It uses the current app's wording **[decided]**, and each ace button reads "Under" below the ace, for example "A♣ Under". "Under" is the name of the call. It does not mean placing one card beneath another. After choosing the suit, the player lifts one card from the hand and confirms, with a way back. The placed under card shows the normal card back art, with no text on it **[decided]**, at the end of the picker's hand and is played the same way as any other card.
 - **Go alone:** a button beside the call tiles, with a second step to confirm.
-- **Crack and recrack:** before the first card, a player who may crack or recrack sees the button. For a player who may crack, the status line turns yellow and asks, with what the picker did: "Emma picked with a Black Blitz and called A♣. Crack?" **[Andy, after playing it]** Nothing waits for the answer; that is #257. Who may do so does not change. This fixes a bug: a picker or partner who leads the first trick can recrack on the server, but today the screen hides the button because it is their turn to play. They may recrack first or simply play a card.
+- **Crack and recrack:** before the first card, a player who may crack or recrack sees the button. For a player who may crack, the status line turns yellow and asks, with what the picker did: "Emma picked with a Black Blitz and called A♣. Crack?" **[decided after playing it]** Nothing waits for the answer; that is #257. Who may do so does not change. This fixes a bug: a picker or partner who leads the first trick can recrack on the server, but today the screen hides the button because it is their turn to play. They may recrack first or simply play a card.
 - **Bot suggestion:** when the player has turned it on, the suggested card or button gets a labelled mark that is clearly different from the "your turn" marks.
 
 ### 4.8 End of a hand
@@ -176,7 +176,7 @@ These appear in the lower middle of the table, where cards will later land, so n
 
 **Data:** the panel uses the existing hand recap endpoint, which any signed-in viewer can already read once a hand is finished. That response lacks the team points, the winner, the reasons the stakes were raised, and Schwanzer points. These are added to it. The stored deal and actions already contain what is needed, so no database change is required. The screen must not work them out from the text of the game log.
 
-No-pick results use the same panel for a Schwanzer (including each player's Schwanzer points). It starts with "Everyone passed". **[Andy, after playing it]** A Doubler and a Leaster are announced in a panel over the table that waits for the player: "Everyone passed", then "Stakes are now ×N" or "Leaster: fewest points wins". During a Doubler the old cards stay in the hand until the player taps "Next hand", so the new ones are not mistaken for them. If a result is still open, the announcement follows it. A Leaster ends with the panel naming the winner.
+No-pick results use the same panel for a Schwanzer (including each player's Schwanzer points). It starts with "Everyone passed". **[decided after playing it]** A Doubler and a Leaster are announced in a panel over the table that waits for the player: "Everyone passed", then "Stakes are now ×N" or "Leaster: fewest points wins". During a Doubler the old cards stay in the hand until the player taps "Next hand", so the new ones are not mistaken for them. If a result is still open, the announcement follows it. A Leaster ends with the panel naming the winner.
 
 ### 4.9 Misdeal
 
@@ -184,11 +184,11 @@ All five hands and the blind are shown face up, with the misdealt hand marked, t
 
 ### 4.10 The menu
 
-A sheet from the bottom on phones, a panel on desktop. At the top is the game's name with its game, hand, and trick number, to quote when reporting a problem. **[Andy, after playing it]** Then, in this order:
+A sheet from the bottom on phones, a panel on desktop. At the top is the game's name with its game, hand, and trick number, to quote when reporting a problem. **[decided after playing it]** Then, in this order:
 
-1. Game options, listed directly in the menu with their current values. **[Andy]** The game admin taps one to change it, then "Done" or "Cancel". Nothing is sent until "Done", as today. Other players see the values only.
-2. Scores in three labelled columns: this game, today, lifetime. A bot's name is followed by "(bot)". **[Andy]** The desktop side panel shows the same list.
-3. Hand history, for this game only. At the top is what has happened in the current hand besides card plays (passes, blitz, crack, calls, bots taking over), which is what today's play history shows. Playing the under card is not listed, like any other card play. **[Andy]** Below it are the finished hands, newest first, each with a one-line result. Doublers and misdeals are listed as one line too. Opening a hand shows its recap.
+1. Game options, listed directly in the menu with their current values. **[decided]** The game admin taps one to change it, then "Done" or "Cancel". Nothing is sent until "Done", as today. Other players see the values only.
+2. Scores in three labelled columns: this game, today, lifetime. A bot's name is followed by "(bot)". **[decided]** The desktop side panel shows the same list.
+3. Hand history, for this game only. At the top is what has happened in the current hand besides card plays (passes, blitz, crack, calls, bots taking over), which is what today's play history shows. Playing the under card is not listed, like any other card play. **[decided]** Below it are the finished hands, newest first, each with a one-line result. Doublers and misdeals are listed as one line too. Opening a hand shows its recap.
 4. Rules: opens the rules page.
 5. My settings: bot suggestion on or off.
 6. Leave after this hand / Stay after this hand.
@@ -211,7 +211,7 @@ Same capabilities as today: see every hand, play for any player, undo a card or 
 - **Phone:** the hand at the bottom becomes the hand of whoever's turn it is, with a label. All hands are listed in the menu.
 - Picking, burying, and calling for a bot use the normal prompts, labelled with the bot's name.
 
-This is an admin tool. It should work and be readable. It does not need polish. **[Andy]**
+This is an admin tool. It should work and be readable. It does not need polish. **[decided]**
 
 ## 5. Watching a game
 
@@ -246,7 +246,7 @@ Implements the view in #234 and the read-only part of #75.
 
 ## 8. Game options and house rules
 
-When creating a game, options are grouped so most people never open the second group. **[Andy]** In the in-game menu and side panel, all six are listed without grouping, so they can be read at a glance.
+When creating a game, options are grouped so most people never open the second group. **[decided]** In the in-game menu and side panel, all six are listed without grouping, so they can be read at a glance.
 
 | Group | Options | Shown |
 |---|---|---|
@@ -258,7 +258,7 @@ When creating a game, options are grouped so most people never open the second g
 - Who can edit, and that changes apply from the next hand, stay the same. Players who are not the game admin see the same screen read-only.
 - Bot suggestion is personal, not a game option, so it moves to "My settings".
 
-**House rules glossary [Andy asked for a decision]:** one "Rules" page inside the app. **[call]** It has a short summary of the game, then one entry per option with an example, then the scoring table. Each option links to its entry. It opens over the table during a game and has its own address outside one. Its content follows `docs/RULES.md`. Double on the bump is missing from `docs/RULES.md` and is added there as part of this work.
+**House rules glossary [decision requested]:** one "Rules" page inside the app. **[call]** It has a short summary of the game, then one entry per option with an example, then the scoring table. Each option links to its entry. It opens over the table during a game and has its own address outside one. Its content follows `docs/RULES.md`. Double on the bump is missing from `docs/RULES.md` and is added there as part of this work.
 
 ## 9. Other screens
 
@@ -273,7 +273,7 @@ When creating a game, options are grouped so most people never open the second g
 - Browser pop-up confirmations become panels inside the page, with the action named on the button.
 - An error never replaces the whole table, as it does today. Failed actions show in the status line. If the connection drops, the status line says so, the table stays visible, and it recovers by itself.
 - "Game not found" and "This game has ended" have their own messages.
-- All wording lives in one place, so it can be changed without touching the screens. Andy has reservations about the mock-up wording, so the PM version lists every phrase for him to edit. **[Andy]**
+- All wording lives in one place, so it can be changed without touching the screens. The mock-up wording is not final, so the PM version lists every phrase for editing. **[decided]**
 
 ## 11. How it is built
 
@@ -324,7 +324,7 @@ Nothing is removed from or changed in existing responses. Both additions are use
 3. After any 10-second pause, the table alone shows: whose turn it is, what was played in this trick, what was called, who won the last trick, and how the last hand ended if the player has not dismissed it.
 4. Everything a player or admin can do today can still be done.
 5. A new player can create a game without opening the options, and can read what any house rule means from the options screen.
-6. All tests pass, and Andy has played on his own phone and desktop before the merge.
+6. All tests pass, and it has been played on a real phone and desktop before the merge.
 
 ## 13. Out of scope or deferred
 
@@ -352,11 +352,11 @@ File names and folder layout, styling technique, exact spacing, the browser test
 
 **State:** the design is approved. No build plan exists and no app code has changed.
 
-**How Andy wants this run:**
+**How to run this:**
 
-- The plan is written next, then the whole thing is built unattended and ends in one PR. He does not want design questions along the way. Make small calls, and list them in the PR.
-- The wording in the PM version has been reviewed. Do not reword it or widen a wording change beyond what he asked for. Show him new text before building it in.
-- He plays the result on his own phone and desktop before any merge.
+- The plan is written next, then the whole thing is built unattended and ends in one PR, with no design questions along the way. Make small calls, and list them in the PR.
+- The wording in the PM version has been reviewed. Do not reword it or widen a wording change beyond what was asked for. Get approval for new text before building it in.
+- The result is played on a real phone and desktop before any merge.
 
 **The mock-up** is throwaway and is the visual reference, not code to build on.
 
@@ -366,7 +366,7 @@ File names and folder layout, styling technique, exact spacing, the browser test
 - Remove `mockups/` before the PR.
 - Where the mock-up and this document differ, this document wins. Known differences: the mock-up ignores the Partner Visibility option, has no blitz, crack, Leaster, or misdeal, and has a simplified bot.
 
-**Waiting for Andy's go-ahead, not part of the build:**
+**Waiting for a go-ahead, not part of the build:**
 
 - GitHub cleanup: record the definition of #72 (nothing moves during play, window resizing may change the layout) and drop its "more info needed" label; correct the problem statement of #118; combine #75 and #234; move the #75 extras to a new Multiplayer issue; update the stale scope list in #220 (#116 and #137 are done); open an Icebox issue for deck styles.
 - Security: the server sends the partner's identity to the picker's browser before the partner is revealed (`getPlayerView` in `shared/gameEngine.js`). The screen does not show it. Belongs in #238.

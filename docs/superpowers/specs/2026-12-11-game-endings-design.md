@@ -65,13 +65,13 @@ How a bot plays out a hand for someone who left:
 ### 1. Leave after this hand
 
 - Available to a human in an `active` game. A toggle: on and off as many times as they like until the hand ends.
-- Turning it on adds a Play History line: "**{name} will leave the game after this hand.**" Turning it off adds: "**{name} will stay in the game.**" (The app has no chat; Play History is the closest thing. The line wording is fixed by Andy.)
+- Turning it on adds a Play History line: "**{name} will leave the game after this hand.**" Turning it off adds: "**{name} will stay in the game.**" (The app has no chat; Play History is the closest thing. The line wording is fixed.)
 - When the hand ends, the player is removed (see section 4).
 - The player keeps playing their own cards for the rest of the hand.
 
 ### 2. Leave now
 
-- Available to a human in an `active` game. The frontend asks for confirmation first ("Leave now? A bot will finish this hand for you, and its result counts toward your score." Wording fixed by Andy; keep it visually light, it is long for a dialog.).
+- Available to a human in an `active` game. The frontend asks for confirmation first ("Leave now? A bot will finish this hand for you, and its result counts toward your score." The wording is fixed; keep it visually light, it is long for a dialog.).
 - On confirm: the seat's `stand_in` becomes `left`, a Play History line says "{name} left. A bot will finish the hand.", and the leaver goes to the lobby.
 - If this leaves no humans without a `stand_in` value at the table, the game ends immediately instead (section 6). The unfinished hand doesn't count. The same check runs after Replace with bot.
 - The leaver may join or create another game right away. Seats with a `stand_in` value don't count toward the one-game-per-player rule. A replaced player who joins another game can no longer take their old seat back.
