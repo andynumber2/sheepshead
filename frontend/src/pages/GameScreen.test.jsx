@@ -547,3 +547,26 @@ describe('test mode', () => {
     expect(screen.queryByText('Undo card')).toBeNull()
   })
 })
+
+describe('polling a game where nothing happens', () => {
+  const pollsIn = async ms => {
+    const before = api.games.get.mock.calls.length
+    await wait(ms)
+    return api.games.get.mock.calls.length - before
+  }
+  const FOUR_MINUTES = 240000
+
+  test('slows down on the viewer\'s own turn', async () => {
+    await open()
+    expect(game.actor).toBe('1')
+    await act(() => vi.advanceTimersByTimeAsync(FOUR_MINUTES))
+    expect(await pollsIn(10000)).toBe(1)
+  })
+
+  test('does not slow down while another person picks and the viewer may still crack', async () => {
+    await open({ dealerSeat: 3 })
+    expect(game.actor).toBe('5')
+    await act(() => vi.advanceTimersByTimeAsync(FOUR_MINUTES))
+    expect(await pollsIn(10000)).toBe(5)
+  })
+})

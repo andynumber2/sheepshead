@@ -3,6 +3,7 @@ import { computeBotSuggestion } from '@shared/botSuggestion.js'
 import { readSettings } from '@shared/gameSettings.js'
 import { api } from '../lib/api.js'
 import { useGameState } from '../hooks/useGameState.js'
+import { awaitsCrackChance } from './decisions.js'
 import { currentTurnPlayer, legalCardIds } from './turns.js'
 import { useTableFlow } from './useTableFlow.js'
 
@@ -26,7 +27,9 @@ function momentOf(game) {
  */
 export function useGameControl({ gameId, user, onNavigate }) {
   const [failure, setFailure]               = useState(null)   // { message, moment } of the last action that did not work
-  const { game: gameData, error: hookError, refresh } = useGameState(gameId, api.games.get)
+  const { game: gameData, error: hookError, refresh } = useGameState(
+    gameId, api.games.get, game => awaitsCrackChance(game, String(user.id))
+  )
   const [actionLoading, setActionLoading]   = useState(false)
   const actionInFlightRef                   = useRef(false)
   const [redealError, setRedealError]       = useState(null)   // { handNumber, message } of a failed redeal
