@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { mockApi, openGame } from './support/mockApi.js'
+import { mockApi, openGame, run } from './support/mockApi.js'
 import { SIZES, sizeName, expectNoOverflow } from './support/checks.js'
 import { FakeGame } from './support/fakeGame.js'
 import { longNames } from './support/states.js'
@@ -142,6 +142,11 @@ test('leaving the menu open does not stop the game', async ({ page }) => {
   await press('Menu')(page)
   api.game.step()
   const before = api.calls.length
-  await page.clock.runFor(4100)
+  await run(page, 4100)
   await expect.poll(() => api.calls.length).toBeGreaterThan(before)
+})
+
+// The app reads any "200 OK" as success, so a call that a test forgot to answer must be refused.
+test('a call that no test answers is refused', async ({ request }) => {
+  expect((await request.get('/api/auth/me')).status()).toBe(404)
 })

@@ -16,8 +16,9 @@
     "test": "vitest run && npm test -w frontend",
     "sim:pick": "node scripts/simulate-pick.mjs",
     "postinstall": "git config core.hooksPath .githooks",
-    "test:e2e": "playwright test -c e2e/playwright.config.js",
-    "e2e:server": "npm run build && node scripts/e2e-server.mjs"
+    "test:e2e": "npm run build && node scripts/e2e.mjs",
+    "test:e2e:screens": "npm run build && playwright test -c e2e/playwright.config.js",
+    "test:e2e:full-game": "npm run build && playwright test -c e2e/full-game.config.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

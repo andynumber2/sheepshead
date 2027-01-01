@@ -1,7 +1,5 @@
-import { expect } from '@playwright/test'
-
 // Answers every /api call in the browser from a FakeGame, so no server state is involved.
-export async function mockApi(page, { user = { id: 1, username: 'Andy', is_admin: 0 }, game = null, games = [], users = [], signedIn = true } = {}) {
+export async function mockApi(page, { user = { id: 1, username: 'Andy', is_admin: 0 }, game = null, games = [], users = [], signedIn = true, delay = 0 } = {}) {
   const api = { user, game, games, users, signedIn, offline: false, calls: [], gamesFail: false }
 
   await page.route('**/api/**', async route => {
@@ -11,6 +9,7 @@ export async function mockApi(page, { user = { id: 1, username: 'Andy', is_admin
     const method = request.method()
     const body = request.postDataJSON()
     api.calls.push({ method, path, body })
+    if (delay) await new Promise(done => setTimeout(done, delay))
     if (api.offline) return route.abort('internetdisconnected')
     const reply = (json, status = 200) => route.fulfill({ status, json })
 
@@ -63,30 +62,38 @@ export async function mockApi(page, { user = { id: 1, username: 'Andy', is_admin
 // Waits until every request the page has sent is answered and drawn. The clock is
 // frozen, so a timer that starts after a late reply would otherwise never run.
 export async function settle(page) {
-  await expect.poll(() => waiting.get(page).size).toBe(0)
   await page.evaluate(async () => {
-    for (let i = 0; i < 3; i++) {
-      await new Promise(done => {
-        const { port1, port2 } = new MessageChannel()
-        port1.onmessage = done
-        port2.postMessage(null)
-      })
-    }
+    const draw = () => new Promise(done => {
+      const { port1, port2 } = new MessageChannel()
+      port1.onmessage = done
+      port2.postMessage(null)
+    })
+    do {
+      await Promise.allSettled([...window.unanswered])
+      for (let i = 0; i < 3; i++) await draw()
+    } while (window.unanswered.size > 0)   // drawing a reply can send another request
   })
 }
 
-const waiting = new WeakMap()   // page -> its requests with no answer yet
-function trackRequests(page) {
-  const open = new Set()
-  waiting.set(page, open)
-  page.on('request', r => { if (r.url().includes('/api/')) open.add(r) })
-  page.on('requestfinished', r => open.delete(r))
-  page.on('requestfailed', r => open.delete(r))
+// Runs in the page. Counting from the test instead would miss a request sent a moment
+// ago, because the news of it can arrive after the clock has finished moving.
+function trackRequests() {
+  const unanswered = window.unanswered = new Set()
+  const send = window.fetch
+  window.fetch = (...args) => {
+    const reply = send(...args)
+    const answered = reply.then(r => r.clone().text()).catch(() => {}).finally(() => unanswered.delete(answered))
+    unanswered.add(answered)
+    return reply
+  }
 }
 
 // Moves the page's clock on, so polls and timers run without real waiting.
-export async function pass(page, ms) {
+// Use this, not page.clock.runFor, so that a slow reply cannot change what a test sees.
+export async function run(page, ms) {
+  await settle(page)
   await page.clock.runFor(ms)
+  await settle(page)
 }
 
 const OPENED_AT = new Date('2026-12-29T20:00:00Z')
@@ -96,7 +103,7 @@ export async function openGame(page, options) {
   // reach timers (a bot's next card, a poll) that a fast one does not.
   await page.clock.install({ time: OPENED_AT })
   await page.clock.pauseAt(OPENED_AT)
-  trackRequests(page)
+  await page.addInitScript(trackRequests)
   const api = await mockApi(page, options)
   await page.goto('/#/game/7', { waitUntil: 'networkidle' })
   return api

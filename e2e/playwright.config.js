@@ -1,10 +1,14 @@
+// The screen tests. They answer every /api call themselves (support/mockApi.js), so they
+// need only the built files, and a Wrangler crash cannot fail them. Tests that need the
+// real server go in full-game.config.js: Playwright starts every server in a config.
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 8790
+const PORT = 8791
 
 export default defineConfig({
   testDir: '.',
-  outputDir: './results',
+  testIgnore: 'flow.spec.js',
+  outputDir: './results/screens',
   fullyParallel: true,
   workers: '75%',
   forbidOnly: !!process.env.CI,
@@ -22,10 +26,9 @@ export default defineConfig({
     { name: 'webkit', grep: /@phone|@table/, use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
-    command: 'npm run e2e:server',
+    command: `npm run preview -w frontend -- --port ${PORT} --strictPort`,
     cwd: '..',
     url: `http://localhost:${PORT}`,
-    timeout: 120_000,
     reuseExistingServer: false,
   },
 })

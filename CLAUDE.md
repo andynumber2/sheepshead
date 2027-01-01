@@ -20,9 +20,14 @@ npm run dev
 # Run the unit tests (server, shared rules, and frontend)
 npm test
 
-# Run the browser tests: every screen at eight sizes, on a throwaway local database.
-# Needs once: npx playwright install chromium webkit
+# Run all the browser tests. Needs once: npx playwright install chromium webkit
 npm run test:e2e
+
+# Only the screen tests: every screen at eight sizes, with made-up server replies
+npm run test:e2e:screens
+
+# Only the full game, against the real server and a throwaway local database
+npm run test:e2e:full-game
 
 # Build frontend only
 npm run build
