@@ -125,6 +125,15 @@ test('the status line is a live region that marks when the player must act', () 
   expect(screen.getByRole('status')).toHaveClass('is-urgent')
 })
 
+test('the status line can show one text and speak another', () => {
+  const { container } = render(<StatusLine text="Kim leads in 8 seconds" spoken="Kim's turn" />)
+  const shown = screen.getByText('Kim leads in 8 seconds')
+  expect(shown).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.getByText("Kim's turn")).toHaveClass('visually-hidden')
+  // The screen tests measure this one box.
+  expect(container.querySelectorAll('.status > span')).toHaveLength(1)
+})
+
 test('a field ties its error and hint to the input', () => {
   render(<Field label="Username" hint="Letters only." error="Username already taken." value="" onChange={() => {}} />)
   const input = screen.getByLabelText('Username')

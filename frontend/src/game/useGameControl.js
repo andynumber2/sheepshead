@@ -3,13 +3,12 @@ import { computeBotSuggestion } from '@shared/botSuggestion.js'
 import { readSettings } from '@shared/gameSettings.js'
 import { api } from '../lib/api.js'
 import { useGameState } from '../hooks/useGameState.js'
-import { awaitsCrackChance } from './decisions.js'
 import { currentTurnPlayer, legalCardIds } from './turns.js'
+import { useFirstLead } from './useFirstLead.js'
 import { useTableFlow } from './useTableFlow.js'
 
 const LAST_CARD_MS = 500
 const BOT_CARD_MS = 700
-const FIRST_LEAD_MS = 5000   // time to crack before a bot leads the first trick
 
 // Changes whenever the game moves on, so a message about one moment does not
 // outlive it.
@@ -27,9 +26,7 @@ function momentOf(game) {
  */
 export function useGameControl({ gameId, user, onNavigate }) {
   const [failure, setFailure]               = useState(null)   // { message, moment } of the last action that did not work
-  const { game: gameData, error: hookError, refresh } = useGameState(
-    gameId, api.games.get, game => awaitsCrackChance(game, String(user.id))
-  )
+  const { game: gameData, error: hookError, refresh } = useGameState(gameId, api.games.get)
   const [actionLoading, setActionLoading]   = useState(false)
   const actionInFlightRef                   = useRef(false)
   const [redealError, setRedealError]       = useState(null)   // { handNumber, message } of a failed redeal
@@ -63,6 +60,7 @@ export function useGameControl({ gameId, user, onNavigate }) {
   const botPlayRef    = useRef({ key: null, timer: null })
   const flow = useTableFlow(gameData)
   const { paused } = flow
+  const lead = useFirstLead({ gameId, game: gameData, caughtUp: flow.caughtUp, refresh })
 
   const myUserId = String(user.id)
 
@@ -129,7 +127,8 @@ export function useGameControl({ gameId, user, onNavigate }) {
 
   // ── Play bot card trigger ───────────────────────────────────────────────────
   // When the current player is a play bot, wait 700 ms then fire a bot_play
-  // action so their card appears sequentially rather than all at once.
+  // action so their card appears sequentially rather than all at once. Before
+  // the first card the server may want more time, so that people can crack.
   // Test mode is excluded: admins drive bot plays manually there.
   useEffect(() => {
     const state   = gameData?.state
@@ -150,16 +149,24 @@ export function useGameControl({ gameId, user, onNavigate }) {
     const currentPlayerData = players?.find(p => String(p.user_id) === turnUserId)
     if (currentPlayerData?.bot_type !== 'play' && !currentPlayerData?.stand_in) return
 
-    const key = `${state.handNumber}:${turnUserId}:${state.tricks?.length ?? 0}:${state.currentTrick?.length ?? 0}`
+    const isLeadingTrick1 = (state.tricks?.length ?? 0) === 0
+                         && (state.currentTrick?.length ?? 0) === 0
+    // The server must know first that this player is here: it may give them time.
+    if (isLeadingTrick1 && lead.waitsForYou) {
+      stopTimer(botPlayRef)
+      return
+    }
+    let delay = BOT_CARD_MS
+    let key = `${state.handNumber}:${turnUserId}:${state.tricks?.length ?? 0}:${state.currentTrick?.length ?? 0}`
+    if (isLeadingTrick1 && lead.endsAt !== null) {
+      delay = Math.max(BOT_CARD_MS, lead.endsAt - Date.now())
+      key += `:${lead.endsAt}`   // a new time starts a new timer
+    }
     if (botPlayRef.current.key === key) return
     if (botPlayRef.current.timer) clearTimeout(botPlayRef.current.timer)
     botPlayRef.current.key = key
     // Says which card this asks for, so a second open screen cannot play an extra one.
     const at = { hand_number: state.handNumber, tricks: state.tricks?.length ?? 0, cards: state.currentTrick?.length ?? 0 }
-    const isLeadingTrick1 = (state.tricks?.length ?? 0) === 0
-                         && (state.currentTrick?.length ?? 0) === 0
-    let delay = BOT_CARD_MS
-    if (isLeadingTrick1) delay = FIRST_LEAD_MS
     botPlayRef.current.timer = setTimeout(async () => {
       botPlayRef.current.timer = null
       try {
@@ -173,7 +180,7 @@ export function useGameControl({ gameId, user, onNavigate }) {
       }
     }, delay)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameData, gameId, myUserId, refresh, paused])
+  }, [gameData, gameId, myUserId, refresh, paused, lead.endsAt, lead.waitsForYou])
 
   // Cancel any pending bot-play timer on unmount.
   useEffect(() => () => stopTimer(botPlayRef), [])
@@ -320,7 +327,7 @@ export function useGameControl({ gameId, user, onNavigate }) {
   if (failure?.moment === momentOf(gameData)) message = failure.message
   if (hookError && !offline && !notFound) message = hookError.message
   return {
-    game: gameData, flow,
+    game: gameData, flow, lead,
     notFound, offline, failure: message, clearFailure: () => setFailure(null),
     settings: localSettings ?? readSettings(gameData?.settings), saveOptions,
     busy: actionLoading, leaving,

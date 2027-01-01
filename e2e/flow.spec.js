@@ -32,7 +32,7 @@ for (const [where, viewport] of Object.entries(DEVICES)) {
     const pick = page.getByRole('button', { name: 'Pick', exact: true })
     const nextHand = button(/^Next hand/)
     const visible = async locator => (await locator.count()) > 0 && locator.first().isVisible()
-    for (let i = 0; i < 400 && !(await visible(nextHand)); i++) {
+    for (let i = 0; i < 600 && !(await visible(nextHand)); i++) {
       if (await visible(pick)) {
         await pick.click()
         await expect(pick).toHaveCount(0)

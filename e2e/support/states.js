@@ -22,6 +22,12 @@ const game = (options = {}) => {
 const bury = ['10S', 'KS']
 const calling = (deal, cardIds, options) => game({ deal, ...options }).act('pick', 1).act('bury', 1, { cardIds })
 const playing = options => calling(PICK, bury, options).act('call_ace', 1, { suit: 'C' })
+// Kim, a bot, leads; Andy picked. The time stands still, so every size shows the same.
+const waiting = (g, seconds) => { g.firstLead = { msLeft: seconds * 1000, waitsForYou: false }; return g }
+const kimLeads = (players = bots) => {
+  const withKim = { ...players, 4: { ...players[4], is_bot: 1, bot_type: 'play' } }
+  return game({ dealerSeat: 3, players: withKim }).act('pass', 5).act('pick', 1).act('bury', 1, { cardIds: bury }).act('call_ace', 1, { suit: 'C' })
+}
 const passAll = g => { for (let i = 0; i < 5; i++) g.act('pass', g.actor); return g }
 const press = name => async page => { await page.getByRole('button', { name, exact: true }).click() }
 const LONGEST_REFUSAL = 'You have no replaced seat to take back.'   // of the server's reasons, when a seat is not given back
@@ -72,6 +78,13 @@ export const STATES = {
     const g = new FakeGame({ deal, dealerSeat: 0, players: longNames, settings: { johnny_blitz: true } }).act('blitz', 2, { type: 'johnny' })
     return { game: g.act('bury', 2, { cardIds: ['10H', '9S'] }).act('call_ace', 2, { suit: 'C' }) }
   },
+  'crack-countdown': () => {
+    const g = game({ deal: PICK, dealerSeat: 0 }).act('pick', 2)
+    return { game: waiting(g.stepUntil(x => x.state.phase === 'playing'), 8) }
+  },
+  'lead-countdown': () => ({ game: waiting(kimLeads(), 10) }),
+  'lead-countdown-long-names': () => ({ game: waiting(kimLeads(longNames), 30) }),
+  'recrack-countdown-long-names': () => ({ game: waiting(kimLeads(longNames).act('crack', 2), 30) }),
   'recrack': () => ({ game: playing().act('crack', 2) }),
   'lead': () => ({ game: playing(), then: press('Ace of diamonds') }),
   'follow-dimmed': () => {

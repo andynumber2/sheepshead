@@ -4,6 +4,7 @@
 // Functions take text that is ready to show: names, and card labels such as "A♣".
 
 const points = n => (n === 1 ? '1 point' : `${n} points`)
+const seconds = n => (n === 1 ? '1 second' : `${n} seconds`)
 
 const withPoints = (text, n) => (n === null ? text : `${text}, ${points(n)}`)
 
@@ -68,12 +69,14 @@ export const words = {
   yourTurn: 'Your turn',
   yourLead: 'Your lead',
   theirTurn: name => `${name}'s turn`,
+  leadsIn: (name, s) => `${name} leads in ${seconds(s)}`,
   // The points are left out when a hidden under card makes them unknown.
   takesIt: (name, card, n) => withPoints(`${name} takes it with ${card}`, n),
   youTakeIt: (card, n) => withPoints(`You take it with ${card}`, n),
   youTookLead: n => `You took ${points(n)}. Your lead`,
-  cracked: (name, n) => `${name} cracked. Stakes are now ×${n}`,
-  recracked: (name, n) => `${name} recracked. Stakes are now ×${n}`,
+  // The stakes are in the top corner.
+  cracked: name => `${name} cracked`,
+  recracked: name => `${name} recracked`,
   // Asked of a player who may crack. `blitz` is a blitz mark, or null; `card` is
   // null when the picker plays alone.
   mayCrack: (name, blitz, card) => {
@@ -113,6 +116,7 @@ export const words = {
   aloneQuestion: 'Play alone against all four?',
   crack: 'Crack (×2)',
   recrack: 'Recrack (×4)',
+  secondsLeft: s => `${seconds(s)} left`,   // under those two buttons
   suggested: 'Suggested',
 
   // Last trick
@@ -224,7 +228,7 @@ export const words = {
   misdealt: 'Misdealt',
   blind: 'Blind',
   dealAgain: 'Deal again',
-  dealAgainIn: s => (s === 1 ? 'You can deal again in 1 second' : `You can deal again in ${s} seconds`),
+  dealAgainIn: s => `You can deal again in ${seconds(s)}`,
   waitingForRedeal: 'Waiting for a player to deal again',
 
   // Test mode

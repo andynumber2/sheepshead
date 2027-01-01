@@ -185,13 +185,13 @@ describe('useGameState when nothing happens', () => {
   }
 
   // `answer.now` is what the server says; a test changes it to change the game.
-  async function open(first = active(), keepsNormalRate) {
+  async function open(first = active()) {
     const answer = { now: first }
     const fetchGame = vi.fn(async () => {
       if (answer.now instanceof Error) throw answer.now
       return structuredClone(answer.now)
     })
-    const view = renderHook(() => useGameState('1', fetchGame, keepsNormalRate))
+    const view = renderHook(() => useGameState('1', fetchGame))
     await waitFor(() => expect(fetchGame).toHaveBeenCalledTimes(1))
     return { answer, fetchGame, ...view }
   }
@@ -211,10 +211,9 @@ describe('useGameState when nothing happens', () => {
     expect(await fetchesDuring(fetchGame, () => wait(30000))).toBe(3)
   })
 
-  // A start can deal, pick and call in one step, and then only 5 seconds are left to crack.
-  it('a waiting game does not slow down', async () => {
+  it('a waiting game slows down too', async () => {
     const { fetchGame } = await openSlow({ id: 1, status: 'waiting' })
-    expect(await fetchesDuring(fetchGame, () => wait(30000))).toBe(6)
+    expect(await fetchesDuring(fetchGame, () => wait(30000))).toBe(3)
   })
 
   it('a changed answer brings back the normal rate', async () => {
@@ -282,23 +281,6 @@ describe('useGameState when nothing happens', () => {
     await fire(document.body, 'keydown')
     await act(async () => { await result.current.refresh() })
     expect(await fetchesDuring(fetchGame, () => wait(30000))).toBe(0)
-  })
-
-  it('does not slow down while keepsNormalRate says so', async () => {
-    const keepsNormalRate = vi.fn(() => true)
-    const { fetchGame } = await openSlow(active(), keepsNormalRate)
-    expect(await fetchesDuring(fetchGame, () => wait(10000))).toBe(5)
-    expect(keepsNormalRate).toHaveBeenCalledWith(active())
-  })
-
-  it('slows down after 10 minutes even if keepsNormalRate says not to', async () => {
-    const { fetchGame } = await open(active(), () => true)
-    await wait(590000)
-    expect(await fetchesDuring(fetchGame, () => wait(4000))).toBe(2)
-    await wait(11000)
-    expect(await fetchesDuring(fetchGame, () => wait(30000))).toBe(3)
-    expect(await fetchesDuring(fetchGame, () => fire(document.body, 'pointerdown'))).toBe(1)
-    expect(await fetchesDuring(fetchGame, () => wait(10000))).toBe(5)
   })
 
   it('hands over a new object for an unchanged answer', async () => {

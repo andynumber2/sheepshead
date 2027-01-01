@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 
 const IDLE_AFTER_MS = 3 * 60 * 1000
-const ABANDONED_AFTER_MS = 10 * 60 * 1000
 const IDLE_POLL_MS = 10000
 
 function intervalForStatus(status) {
@@ -17,16 +16,11 @@ function intervalForStatus(status) {
  *
  * Every answer is handed over as a new object, even an unchanged one: retries
  * in useGameControl run when `game` changes.
- *
- * `keepsNormalRate(game)` is optional and may return true to put off the slowdown,
- * but not for longer than ABANDONED_AFTER_MS.
  */
-export function useGameState(gameId, fetchFn, keepsNormalRate) {
+export function useGameState(gameId, fetchFn) {
   const [game, setGame]       = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError]     = useState(null)
-  const keepsNormalRateRef = useRef(keepsNormalRate)
-  keepsNormalRateRef.current = keepsNormalRate
   // Told about the end of every fetch, so the polling below can choose its rate.
   const onFetchedRef = useRef(null)
 
@@ -60,12 +54,7 @@ export function useGameState(gameId, fetchFn, keepsNormalRate) {
       if (document.hidden) return null
       const normal = intervalForStatus(latest?.status)
       if (normal === null) return null
-      // A waiting game never slows down: starting it can deal, pick and call in one
-      // step, and a slow page would then miss the chance to crack.
-      if (latest.status !== 'active') return normal
-      const quietMs = Date.now() - lastSignOfLife
-      if (quietMs < IDLE_AFTER_MS) return normal
-      if (quietMs < ABANDONED_AFTER_MS && keepsNormalRateRef.current?.(latest)) return normal
+      if (Date.now() - lastSignOfLife < IDLE_AFTER_MS) return normal
       return IDLE_POLL_MS
     }
 

@@ -1,5 +1,4 @@
 import { effectiveSuit } from '@shared/gameEngine.js'
-import { currentTurnPlayer } from './turns.js'
 
 const FAIL_SUITS = ['C', 'S', 'H']
 const CALLED_RANK = { ace: 'A', ten: '10', king: 'K' }
@@ -31,25 +30,4 @@ export function crackChoice(state, userId) {
   const passed = state.pickOrder.slice(0, state.pickIndex).includes(userId)
   if (!pickerSide && !passed && state.crackState === null) return 'crack'
   return null
-}
-
-/**
- * Whether the table waits for another person while this player may still get to
- * crack. A bot can lead 5 seconds after the call, so a page that polls slowly
- * would miss the chance. Can go once the server holds the first card (#257).
- */
-export function awaitsCrackChance(game, userId) {
-  const { state, players } = game
-  if (!state || state.isLeaster) return false
-  const isOtherPerson = p => String(p.user_id) !== userId && !p.is_bot && !p.stand_in
-  if (state.tricks?.length > 0 || state.currentTrick?.length > 0) return false
-  const place = state.pickOrder?.indexOf(userId) ?? -1
-  if (place === -1) return false
-  // Anyone may deal again after a misdeal, and bots can then pick and call at once.
-  if (state.phase === 'misdeal') return players.some(isOtherPerson)
-
-  const hadTurn = place < state.pickIndex || userId === state.picker
-  if (hadTurn) return false
-  const next = players.find(p => String(p.user_id) === currentTurnPlayer(state))
-  return !!next && isOtherPerson(next)
 }

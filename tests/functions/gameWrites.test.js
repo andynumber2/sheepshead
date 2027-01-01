@@ -267,7 +267,8 @@ describe('fill-with-bots', () => {
 
     expect(results.map(r => r.seq)).toEqual(results.map((_, i) => i))
     const { rewindHistory: _dropped, ...replayed } = replayActions(results)
-    expect(state).toEqual(replayed)
+    const { firstLead: _times, ...moves } = state   // when things happened, not moves
+    expect(moves).toEqual(replayed)
   })
 })
 

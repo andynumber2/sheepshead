@@ -117,6 +117,9 @@ A test fails when a game option has no entry on the page. That is a reminder to 
 
 `docs/BOTS.md` uses a conditions-first bullet format: each branch is a bullet starting with the trigger condition (`condition → action`), with rationale in indented sub-bullets only. Maintain that format when adding or updating sections.
 
+## TABLE Sync
+`docs/TABLE.md` describes how the app runs a table: waits, timers, who moves the bots, and what happens when a player leaves. **Whenever you change or add such behavior, also update `docs/TABLE.md` to match.** Card rules belong in `docs/RULES.md`, and bot strategy in `docs/BOTS.md`.
+
 ## General Rules
 
 When implementing any new game feature in `gameEngine.js`, write corresponding tests in `gameEngine.test.js` — unit tests for pure functions, state-construction tests for stateful functions.

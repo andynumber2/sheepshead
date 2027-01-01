@@ -9,6 +9,7 @@ import { replayActions } from '../../../../shared/actionReplay.js'
 import { finishHand, dealNextHand, processBotTurns } from '../../_botHelpers.js'
 import { loadSeats, isPlayingHuman, isBotDriven, reassignAdminStatement, endGameStatement, replaceableUserIds } from '../../_seats.js'
 import { loadGameState, actionInsert, commitGame, ConflictError } from '../../_gameWrites.js'
+import { firstLeadWait, noteAtTable, noteCrack } from '../../_firstLead.js'
 
 const MAX_TRIES = 3
 const CONFLICT_MESSAGE = 'The game changed. Please try again.'
@@ -16,8 +17,9 @@ const NOTHING_TO_REWIND = 'There is nothing to rewind during a misdeal.'
 
 // Requests that must never be replayed against newer state.
 const NEVER_RETRY = new Set(['rewind_play', 'rewind_trick'])
-// Requests that only advance a bot and are safe to drop if the turn moved on.
-const TURN_BASED = new Set(['bot_play', 'next_hand'])
+// Requests that are safe to drop if the turn moved on: they only advance a bot,
+// or report something about a moment that has passed.
+const TURN_BASED = new Set(['bot_play', 'next_hand', 'at_table'])
 // Seat changes do not depend on which hand is in progress, so a retry re-applies
 // them to the fresh state instead of failing when the hand number moved on.
 const SEAT_ACTIONS = new Set(['leave_after_hand', 'leave_now', 'replace_with_bot', 'take_seat_back'])
@@ -240,7 +242,7 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       break
 
     case 'crack':
-      state = crack(state, userId)
+      state = noteCrack(crack(state, userId), Date.now())
       statements.push(actionInsert(DB, gameId, state.handNumber, 'crack', userId, null))
       break
 
@@ -265,8 +267,23 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       if (state.phase !== 'playing') return err('Game is not in playing phase.')
       const botId = currentPlayer(state)
       if (!botId) return err('No current player.')
-      const botSeat = (await loadSeats(DB, gameId)).find(seat => seat.user_id === String(botId))
+      const seats = await loadSeats(DB, gameId)
+      const botSeat = seats.find(seat => seat.user_id === String(botId))
       if (!botSeat || !isBotDriven(botSeat)) return err('Current player is not a play bot.', 400)
+      // An error, not ok: a page that is told ok does not ask for this card again.
+      const wait = firstLeadWait(state, seats, Date.now(), settings.is_test_mode)
+      if (wait?.msLeft > 0) return err('It is too early for the first card.')
+      break
+    }
+
+    // This player's screen shows the table. Not a move, so it is not in hand_actions.
+    case 'at_table': {
+      if (payload?.hand_number !== state.handNumber) return json({ ok: true })
+      const callerId = String(user.user_id)
+      const now = Date.now()
+      const wait = firstLeadWait(state, await loadSeats(DB, gameId), now, settings.is_test_mode)
+      if (!wait?.unseen.includes(callerId)) return json({ ok: true })
+      state = noteAtTable(state, callerId, now)
       break
     }
 
@@ -415,7 +432,7 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
       return err(`Unknown action type: ${type}`)
   }
 
-  const skipsBots = type === 'play_card' || type === 'rewind_play' || type === 'rewind_trick'
+  const skipsBots = type === 'at_table' || type === 'play_card' || type === 'rewind_play' || type === 'rewind_trick'
   // Seat changes never advance a bot, except those that hand a seat to a bot or take it back.
   const seatAdvancesBots = type === 'leave_now' || type === 'replace_with_bot' || type === 'take_seat_back'
   const advancesBots = !SEAT_ACTIONS.has(type) || (seatAdvancesBots && !gameEnded)

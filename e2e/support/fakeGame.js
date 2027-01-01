@@ -70,7 +70,20 @@ export class FakeGame {
     const { reveal_partner, double_on_bump, brent_rule } = this.settings
     state = { ...state, reveal_partner, double_on_bump, brent_rule, log: [...log], lastTrick }
     this.state = state
+    this.firstLead = null   // what the server says about the wait before a bot's first lead
     this.actions = [{ seq: 0, type: 'deal', user_id: null, payload_json: JSON.stringify(state) }]
+  }
+
+  // Starts a wait that runs down with the clock. Set `firstLead` by hand for one that stands still.
+  waitForFirstLead(ms, { waitsForYou = false } = {}) {
+    const end = Date.now() + ms
+    this.firstLead = { get msLeft() { return Math.max(0, end - Date.now()) }, waitsForYou }
+    return this
+  }
+
+  // The player this page belongs to has reached the table.
+  atTable() {
+    if (this.firstLead?.waitsForYou) this.waitForFirstLead(10000)
   }
 
   // The player who must act, or null.
@@ -182,6 +195,7 @@ export class FakeGame {
     let state = null
     if (this.status === 'active') {
       state = this.settings.is_test_mode && isAdmin ? structuredClone(this.state) : getPlayerView(this.state, uid)
+      state.firstLead = this.firstLead && { ...this.firstLead }
       if (state.misdeal) state.misdeal = { ...state.misdeal, secondsLeft: this.misdealSeconds ?? 0 }
     }
     const adminId = this.players[this.adminSeat]?.user_id ?? null

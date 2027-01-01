@@ -280,6 +280,71 @@ describe('the end of a hand', () => {
   })
 })
 
+describe('whether the player is caught up with the table', () => {
+  test('yes, on the first look at a game and during a hand', async () => {
+    start()
+    untilTricks(1)
+    const flow = follow()
+    await settle()
+    expect(flow.now.caughtUp).toBe(true)
+    game.step()
+    await flow.poll()
+    expect(flow.now.caughtUp).toBe(true)
+  })
+
+  test('not from the moment a hand has ended until its result is closed', async () => {
+    start()
+    untilTricks(5)
+    const seen = []
+    const hook = renderHook(props => {
+      const flow = useTableFlow(props.game)
+      seen.push({ lastHand: props.game.last_hand_number, caughtUp: flow.caughtUp })
+      return flow
+    }, { initialProps: { game: game.response('1') } })
+    await settle()
+    untilHand(1)
+    hook.rerender({ game: game.response('1') })
+    await settle()
+    await wait(TRICK_HOLD_MS)
+    expect(hook.result.current.result).not.toBeNull()
+    const afterTheEnd = seen.filter(s => s.lastHand === 1)
+    expect(afterTheEnd.length).toBeGreaterThan(1)
+    expect(afterTheEnd.some(s => s.caughtUp)).toBe(false)
+    act(() => hook.result.current.closeResult())
+    expect(hook.result.current.caughtUp).toBe(true)
+  })
+
+  test('not while a finished trick or a notice shows', async () => {
+    start({ settings: { no_pick_variant: 'leasters' } })
+    const flow = follow()
+    passAll()
+    await flow.poll()
+    expect(flow.now.notice).toEqual({ kind: 'leaster' })
+    expect(flow.now.caughtUp).toBe(false)
+    act(() => flow.now.closeNotice())
+    expect(flow.now.caughtUp).toBe(true)
+    untilTricks(1)
+    await flow.poll()
+    expect(flow.now.hold).not.toBeNull()
+    expect(flow.now.caughtUp).toBe(false)
+  })
+
+  test('not while the result cannot be loaded, and yes once it is given up', async () => {
+    start()
+    untilTricks(5)
+    const flow = follow()
+    await settle()
+    api.recap.getDigest.mockRejectedValue(new Error('offline'))
+    untilHand(1)
+    for (let i = 0; i < 9; i++) {
+      await flow.poll()
+      expect(flow.now.caughtUp).toBe(false)
+    }
+    await flow.poll()
+    expect(flow.now.caughtUp).toBe(true)
+  })
+})
+
 describe('a hand nobody picked is announced', () => {
   test('a Doubler keeps the old cards on the table until it is closed', async () => {
     start()

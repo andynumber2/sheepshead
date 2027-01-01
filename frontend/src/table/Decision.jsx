@@ -13,8 +13,9 @@ const CALL_ACTION = { ace: 'call_ace', ten: 'call_ten', king: 'call_king' }
  * lifted    - cards lifted from the hand (for burying and for the under card)
  * underSuit - the suit chosen for an Under call while its card is being chosen
  * suggestion - the bot's choice as a label, such as 'pick' or 'ace:C', or null
+ * secondsLeft - how long a crack or recrack is still possible, or 0 without a limit
  */
-export default function Decision({ state, userId, lifted, underSuit, setUnderSuit, onAct, busy = false, suggestion = null }) {
+export default function Decision({ state, userId, lifted, underSuit, setUnderSuit, onAct, busy = false, suggestion = null, secondsLeft = 0 }) {
   const isTurn = currentTurnPlayer(state) === userId
   const shared = { state, userId, lifted, onAct, busy, suggestion }
   if (state.phase === 'picking' && isTurn) return <PickOrPass {...shared} />
@@ -25,7 +26,12 @@ export default function Decision({ state, userId, lifted, underSuit, setUnderSui
   }
   const choice = crackChoice(state, userId)
   if (!choice) return null
-  return <Button kind="primary" onClick={() => onAct(choice)} disabled={busy}>{words[choice]}</Button>
+  return (
+    <>
+      <Button kind="primary" onClick={() => onAct(choice)} disabled={busy}>{words[choice]}</Button>
+      {secondsLeft > 0 && <p className="numbers">{words.secondsLeft(secondsLeft)}</p>}
+    </>
+  )
 }
 
 function PickOrPass({ state, userId, onAct, busy, suggestion }) {

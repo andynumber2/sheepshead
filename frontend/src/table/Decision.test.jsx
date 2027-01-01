@@ -114,6 +114,20 @@ describe('crack and recrack', () => {
     expect(act).toHaveBeenCalledWith('recrack')
   })
 
+  test('the time left shows under the button, when there is a limit', () => {
+    const textOf = (game, props) => {
+      const { container, unmount } = show(game, props)
+      const text = container.textContent
+      unmount()
+      return text
+    }
+    const cracked = buried(PICK_DEAL, ['10S', 'KS']).act('call_ace', 1, { suit: 'C' }).act('crack', 2)
+    expect(textOf(cracked, { secondsLeft: 8 })).toBe('Recrack (×4)8 seconds left')
+    const emmaPicked = new FakeGame({ deal: PICK_DEAL, dealerSeat: 0 }).act('pick', 2).act('bury', 2, { cardIds: ['KC', '8H'] }).act('call_ace', 2, { suit: 'C' })
+    expect(textOf(emmaPicked, { secondsLeft: 1 })).toBe('Crack (×2)1 second left')
+    expect(textOf(emmaPicked)).toBe('Crack (×2)')
+  })
+
   test('nothing to decide shows nothing', () => {
     const { container } = show(buried(PICK_DEAL, ['10S', 'KS']).act('call_ace', 1, { suit: 'C' }))
     expect(container).toBeEmptyDOMElement()

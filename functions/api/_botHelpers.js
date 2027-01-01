@@ -18,6 +18,7 @@ import {
 } from '../../shared/botStrategy.js'
 
 import { actionInsert } from './_gameWrites.js'
+import { noteWaitStart } from './_firstLead.js'
 import { notTestGameSql } from './_helpers.js'
 
 // ─── finishHand ───────────────────────────────────────────────────────────────
@@ -207,8 +208,8 @@ export async function processBotTurns(state, gameId, DB, game, statements, { all
   const botDriven = new Set(seats.filter(isBotDriven).map(seat => seat.user_id))
 
   let current = state
-  // canLeadTrick1 starts true only for bot_play; resets to false on each hand
-  // boundary so that subsequent hands always get the full 5s crack window.
+  // canLeadTrick1 starts true only for bot_play, and resets to false on each
+  // hand boundary: every hand gets its own wait (see _firstLead.js).
   let canLeadTrick1 = allowTrick1Lead
   const MAX_ITERS = 60  // safety cap; one full hand is ~37 actions
 
@@ -216,7 +217,7 @@ export async function processBotTurns(state, gameId, DB, game, statements, { all
     // Handle scoring phase entered when a bot plays the final card of a hand
     if (current.phase === 'scoring') {
       current = await finishHand(DB, gameId, current, statements, seatOverrides)
-      canLeadTrick1 = false  // new hand — trick-1 delay applies again
+      canLeadTrick1 = false
       continue
     }
 
@@ -226,11 +227,12 @@ export async function processBotTurns(state, gameId, DB, game, statements, { all
 
     const wasPlayingPhase = current.phase === 'playing'
 
-    // Stop before leading trick 1 — frontend needs 5s for the crack window.
-    // canLeadTrick1 is only true for the current hand's initial bot_play lead.
+    // Stop before leading trick 1, and start the wait for people who may still
+    // get to crack. canLeadTrick1 is only true for a bot_play that asks for this lead.
     if (wasPlayingPhase && !canLeadTrick1 &&
         (current.tricks?.length ?? 0) === 0 &&
         (current.currentTrick?.length ?? 0) === 0) {
+      current = noteWaitStart(current, Date.now())
       break
     }
 
@@ -256,7 +258,7 @@ export async function processBotTurns(state, gameId, DB, game, statements, { all
       // If the bot played the last card of the hand, score and deal the next hand.
       if (current.phase === 'scoring') {
         current = await finishHand(DB, gameId, current, statements, seatOverrides)
-        canLeadTrick1 = false  // new hand — trick-1 delay applies again
+        canLeadTrick1 = false
       }
       // If still in playing phase, stop — the frontend drives the next bot card.
       // If a new hand was dealt (picking phase), continue so picking-phase bots run.

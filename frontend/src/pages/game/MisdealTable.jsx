@@ -1,11 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Button from '../../ui/Button.jsx'
 import CardTile from '../../ui/CardTile.jsx'
 import { sortCards } from '../../lib/cards.js'
 import { words } from '../../lib/wording.js'
 import { arrangeSeats } from '../../game/tableModel.js'
-
-const TICK_MS = 250
+import { useSecondsLeft } from '../../game/useSecondsLeft.js'
 
 function endTimeFor(state) {
   return { handNumber: state.handNumber, endsAt: Date.now() + (state.misdeal?.secondsLeft ?? 0) * 1000 }
@@ -17,12 +16,10 @@ function endTimeFor(state) {
  *
  * The server sends the seconds left rather than a time, so client clocks never
  * matter. The end time is fixed locally the first time a hand number appears;
- * later polls for the same hand do not restart it. Each tick recomputes the
- * remaining time from that end time, so a tab that slept catches up at once.
+ * later polls for the same hand do not restart it.
  */
 export default function MisdealTable({ state, players, viewerId, canRedeal, onRedeal, busy, error = null }) {
   const [deadline, setDeadline] = useState(() => endTimeFor(state))
-  const [now, setNow] = useState(() => Date.now())
 
   // A new misdeal (new hand number) gets a fresh end time. Set during render so
   // the first paint of the new hand already shows the full countdown.
@@ -31,17 +28,10 @@ export default function MisdealTable({ state, players, viewerId, canRedeal, onRe
     const next = endTimeFor(state)
     endsAt = next.endsAt
     setDeadline(next)
-    setNow(Date.now())
   }
 
-  const secondsLeft = Math.max(0, Math.ceil((endsAt - now) / 1000))
+  const secondsLeft = useSecondsLeft(endsAt)
   const timeIsUp = secondsLeft === 0
-
-  useEffect(() => {
-    if (timeIsUp) return
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS)
-    return () => clearInterval(timer)
-  }, [timeIsUp, endsAt])
 
   const misdealtId = String(state.misdeal?.userId)
   const seated = arrangeSeats(players, viewerId).filter(Boolean)

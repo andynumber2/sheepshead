@@ -38,6 +38,7 @@ export async function mockApi(page, { user = { id: 1, username: 'Andy', is_admin
         return reply({ error }, status)
       }
       if (body.type === 'bot_play') api.game.step()
+      else if (body.type === 'at_table') api.game.atTable()
       else if (body.type === 'redeal') api.game.redeal()
       else if (body.type === 'take_seat_back') api.game.players.find(p => p.user_id === api.user.id).stand_in = null
       else if (body.type === 'leave_after_hand') {
