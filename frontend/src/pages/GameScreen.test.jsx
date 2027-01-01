@@ -35,6 +35,7 @@ async function open(options = {}, as = { id: 1, username: 'Andy' }) {
   api.games.get.mockImplementation(async () => game.response(user.id, { isAdmin }))
   api.games.action.mockImplementation(async (id, type, payload, actAs) => {
     if (type === 'bot_play') game.step()
+    else if (type === 'at_table') game.atTable()
     else if (type === 'redeal') game.redeal()
     else if (!['leave_now', 'take_seat_back', 'leave_after_hand', 'replace_with_bot', 'rewind_play', 'rewind_trick'].includes(type)) game.act(type, actAs ?? user.id, payload)
   })
@@ -328,6 +329,134 @@ describe('the end of a hand', () => {
   })
 })
 
+describe('the wait before a bot leads the first card', () => {
+  const bot = { is_bot: 1, bot_type: 'play' }
+  // Kim, a bot, leads. Andy picked.
+  const kimLeads = () => new FakeGame({ deal: PICK_DEAL, dealerSeat: 3, players: { 4: bot } })
+    .act('pass', 5).act('pick', 1).act('bury', 1, { cardIds: ['10S', 'KS'] }).act('call_ace', 1, { suit: 'C' })
+  const openWaiting = (ms, options) => open(kimLeads().waitForFirstLead(ms, options))
+
+  test('the card is asked for when the time is up', async () => {
+    await openWaiting(8000)
+    await wait(7000)
+    expect(sent('bot_play')).toHaveLength(0)
+    await wait(1500)
+    expect(sent('bot_play')).toEqual([['7', 'bot_play', { hand_number: 1, tricks: 0, cards: 0 }]])
+  })
+
+  test('a longer time replaces the one it was waiting for', async () => {
+    await openWaiting(8000)
+    await wait(5000)
+    game.waitForFirstLead(10000)
+    await wait(4000)
+    expect(sent('bot_play')).toHaveLength(0)
+    await wait(6500)
+    expect(sent('bot_play')).toHaveLength(1)
+  })
+
+  test('the card is asked for soon when the wait ends early', async () => {
+    await openWaiting(30000)
+    await wait(1000)
+    game.firstLead = null
+    await wait(3000)
+    expect(sent('bot_play')).toHaveLength(1)
+  })
+
+  test('without a wait the bot leads after its usual pause', async () => {
+    await open(kimLeads())
+    await wait(600)
+    expect(sent('bot_play')).toHaveLength(0)
+    await wait(200)
+    expect(sent('bot_play')).toHaveLength(1)
+  })
+
+  test('a refused card is asked for again', async () => {
+    await open(kimLeads())
+    api.games.action.mockRejectedValueOnce(new Error('It is too early for the first card.'))
+    await wait(1000)
+    expect(sent('bot_play')).toHaveLength(1)
+    await wait(3000)
+    expect(sent('bot_play')).toHaveLength(2)
+  })
+
+  test('no card is asked for before the server knows this player is at the table', async () => {
+    const g = kimLeads().waitForFirstLead(0, { waitsForYou: true })
+    const answer = { works: false }
+    await open(g)
+    const act = api.games.action.getMockImplementation()
+    api.games.action.mockImplementation(async (...args) => {
+      if (args[1] === 'at_table' && !answer.works) throw new Error('offline')
+      return act(...args)
+    })
+    game.waitForFirstLead(0, { waitsForYou: true })
+    await wait(6000)
+    expect(sent('bot_play')).toHaveLength(0)
+    answer.works = true
+    await wait(8000)
+    expect(sent('bot_play')).toHaveLength(0)
+    await wait(5000)
+    expect(sent('bot_play')).toHaveLength(1)
+  })
+
+  const shownStatus = () => screen.getByRole('status').querySelector('[aria-hidden]')?.textContent
+
+  test('everyone sees the time run down, and go up when it does', async () => {
+    await openWaiting(8000)
+    expect(shownStatus()).toBe('Kim leads in 8 seconds')
+    await wait(3000)
+    expect(shownStatus()).toBe('Kim leads in 5 seconds')
+    game.waitForFirstLead(10000)
+    await wait(1000)
+    expect(shownStatus()).toBe('Kim leads in 9 seconds')
+  })
+
+  test('a player who may crack sees how long they have', async () => {
+    const g = new FakeGame({ deal: PICK_DEAL, dealerSeat: 0, players: { 1: bot } }).act('pick', 2).act('bury', 2, { cardIds: ['KC', '8H'] }).act('call_ace', 2, { suit: 'C' })
+    await open(g.waitForFirstLead(8000))
+    expect(button('Crack (×2)')).toBeEnabled()
+    expect(screen.getByText('8 seconds left')).toBeInTheDocument()
+    await wait(7000)
+    expect(screen.getByText('1 second left')).toBeInTheDocument()
+  })
+
+  describe('after a hand', () => {
+    const leadsNext = { players: { 1: bot } }
+    // The next hand is dealt, and Emma, a bot, has picked and called before Andy had a turn.
+    async function endHand({ failures = 0 } = {}) {
+      await open(calledClubs(leadsNext).stepUntil(g => g.state.tricks.length === 5))
+      for (let i = 0; i < failures; i++) api.recap.getDigest.mockRejectedValueOnce(new Error('offline'))
+      game.alwaysPicks = 2
+      game.stepUntil(g => g.lastHand === 1)
+      game.stepUntil(g => g.state.phase === 'playing')
+      game.waitForFirstLead(30000, { waitsForYou: true })
+      await poll()
+    }
+
+    test('the player is reported at the table once the summary is closed, and only once', async () => {
+      await endHand()
+      await wait(20_000)
+      expect(screen.getByRole('heading', { name: / won with / })).toBeInTheDocument()
+      expect(sent('at_table')).toHaveLength(0)
+      await press(/^Next hand/)
+      expect(sent('at_table')).toEqual([['7', 'at_table', { hand_number: 2 }]])
+      await wait(6000)
+      expect(sent('at_table')).toHaveLength(1)
+    })
+
+    test('not while the summary cannot be loaded yet', async () => {
+      await endHand({ failures: 2 })
+      await wait(1000)
+      expect(screen.queryByRole('heading', { name: / won with / })).toBeNull()
+      expect(sent('at_table')).toHaveLength(0)
+      await wait(8000)
+      expect(screen.getByRole('heading', { name: / won with / })).toBeInTheDocument()
+      expect(sent('at_table')).toHaveLength(0)
+      await press(/^Next hand/)
+      expect(sent('at_table')).toHaveLength(1)
+    })
+  })
+})
+
 describe('the menu', () => {
   test('starts with the game, hand, and trick, to quote when something goes wrong', async () => {
     await open(calledClubs({ handNumber: 8 }).stepUntil(g => g.state.tricks.length === 1))
@@ -561,12 +690,5 @@ describe('polling a game where nothing happens', () => {
     expect(game.actor).toBe('1')
     await act(() => vi.advanceTimersByTimeAsync(FOUR_MINUTES))
     expect(await pollsIn(10000)).toBe(1)
-  })
-
-  test('does not slow down while another person picks and the viewer may still crack', async () => {
-    await open({ dealerSeat: 3 })
-    expect(game.actor).toBe('5')
-    await act(() => vi.advanceTimersByTimeAsync(FOUR_MINUTES))
-    expect(await pollsIn(10000)).toBe(5)
   })
 })

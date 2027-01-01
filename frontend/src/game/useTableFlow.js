@@ -25,6 +25,9 @@ const MAX_TRIES = 10     // then the result is given up; hand history still has 
  *            { kind: 'doubler', times } or { kind: 'leaster' }, or null
  *  oldHand - the hand everyone passed is still on the table, behind the notice
  *  paused  - nothing may be played, by this player or for a bot
+ *  caughtUp - the newest hand is on the table and there is nothing to read first.
+ *            Not the opposite of paused: right after a hand ends, and while its
+ *            result cannot be loaded, the table is free but a result still follows.
  */
 export function useTableFlow(game) {
   const [shown, setShown] = useState(null)
@@ -186,11 +189,14 @@ export function useTableFlow(game) {
   }
 
   const drawn = shown ?? game
+  const paused = !!hold || frozen || !!result || !!notice
+  const isNewest = !!game?.state && drawn.state?.handNumber === game.state.handNumber
+  const isSettled = settled.current >= (game?.last_hand_number ?? 0)
   return {
     shown: drawn,
     trick: hold?.plays ?? drawn?.state?.currentTrick ?? [],
     hold, frozen, result, closeResult, notice, closeNotice, oldHand,
-    paused: !!hold || frozen || !!result || !!notice,
+    paused, caughtUp: !paused && isNewest && isSettled,
   }
 }
 

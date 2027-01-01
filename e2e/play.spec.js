@@ -102,7 +102,7 @@ test('one hand can be played with the keyboard alone @phone', async ({ page, bro
   await expect(page.locator('.table-cover')).toHaveCount(0)
 })
 
-const CHECKED = ['pick-with-blitz', 'pick-suggested', 'doubler', 'trick-held', 'bury', 'call-under', 'middle', 'follow-dimmed', 'result', 'schwanzer-result', 'misdeal-waiting', 'spectating', 'stand-in-for-you', 'absent-player', 'test-mode', 'connection-lost', 'stakes-explained']
+const CHECKED = ['pick-with-blitz', 'pick-suggested', 'doubler', 'trick-held', 'bury', 'call-under', 'crack-countdown', 'middle', 'follow-dimmed', 'result', 'schwanzer-result', 'misdeal-waiting', 'spectating', 'stand-in-for-you', 'absent-player', 'test-mode', 'connection-lost', 'stakes-explained']
 for (const name of CHECKED) {
   test(`accessibility: ${name}`, async ({ page }) => {
     const { game, user, then } = STATES[name]()

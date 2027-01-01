@@ -20,6 +20,7 @@ import { legalCardIds, withUnderCard } from '../../game/turns.js'
 import { nextSlots } from '../../game/handSlots.js'
 import { statusFor } from '../../game/statusLine.js'
 import { crackChoice } from '../../game/decisions.js'
+import { useSecondsLeft } from '../../game/useSecondsLeft.js'
 import { useSelection } from '../../game/useSelection.js'
 import { useWide } from '../../game/useWide.js'
 
@@ -72,9 +73,13 @@ export default function ActiveGame({ control, user, onNavigate }) {
   if (isTestAdmin && !wide && viewer.actorId) handId = viewer.actorId
   const slots = useHandSlots(state, handId, handId ? handOf(handId) : [])
 
+  // The live game can already be in the next hand while the last one is shown.
+  const { lead } = control
+  const leadSeconds = useSecondsLeft(lead.handNumber === state.handNumber ? lead.endsAt : null)
+
   const status = statusFor({
     // Behind an open result the line still speaks to the player whose turn it is.
-    state, players, actorId: hold || flow.frozen ? null : viewer.actorId, viewerId, hold, over: flow.oldHand, underSuit,
+    state, players, actorId: hold || flow.frozen ? null : viewer.actorId, viewerId, hold, over: flow.oldHand, underSuit, leadSeconds,
     offline: control.offline, failure: control.failure,
   })
   const coveredNow = covered && !hold && !control.offline
@@ -114,7 +119,7 @@ export default function ActiveGame({ control, user, onNavigate }) {
 
   let prompt = null
   if (actorId && !coveredNow) {
-    prompt = decisionFor({ state, actorId, isTestAdmin, lifted: selection.lifted, underSuit, setUnderSuit, act, busy: control.busy, suggestion: suggestion?.actionLabel })
+    prompt = decisionFor({ state, actorId, isTestAdmin, lifted: selection.lifted, underSuit, setUnderSuit, act, busy: control.busy, suggestion: suggestion?.actionLabel, secondsLeft: leadSeconds })
   }
 
   // The bot plays cards for this player, so the way back cannot sit on the table,

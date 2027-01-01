@@ -1,10 +1,11 @@
 import { cardLabel } from '../lib/cards.js'
 import { words } from '../lib/wording.js'
 import { currentTurnPlayer } from './turns.js'
-import { calledCardId, stakesOf, trickPoints } from './tableModel.js'
+import { calledCardId, trickPoints } from './tableModel.js'
 import { callChoices, crackChoice } from './decisions.js'
 
-const LONGEST_NAME = 12   // in the crack question, which has the most to say
+// Longer names are cut in the lines with the most to say, so they fit a phone.
+const LONGEST_NAME = 12
 
 const plain = text => ({ text, urgent: false, error: false })
 const urgent = text => ({ text, urgent: true, error: false })
@@ -17,9 +18,13 @@ const failed = text => ({ text, urgent: false, error: true })
  *            test mode whoever's turn it is), or null for someone watching
  * hold     - the finished trick being shown: { winnerId, cardId, points }
  * over     - the hand on the table has ended, so nobody has the turn
+ * leadSeconds - how long a bot still waits before it leads the first card
  * failure  - why the last action did not work
+ *
+ * `spoken` is set when a screen reader should hear something else: a countdown
+ * would be read out every second.
  */
-export function statusFor({ state, players, actorId, viewerId, hold = null, over = false, underSuit = null, offline = false, failure = null }) {
+export function statusFor({ state, players, actorId, viewerId, hold = null, over = false, underSuit = null, leadSeconds = 0, offline = false, failure = null }) {
   if (offline) return failed(words.connectionLost)
   if (failure) return failed(failure)
   const nameOf = uid => players.find(p => String(p.user_id) === uid)?.username ?? uid
@@ -35,9 +40,15 @@ export function statusFor({ state, players, actorId, viewerId, hold = null, over
 
   const turn = currentTurnPlayer(state)
   if (!turn) return plain('')
-  const news = newsLine(state, uid => (uid === viewerId ? words.you : nameOf(uid)))
+  const who = uid => (uid === viewerId ? words.you : nameOf(uid))
+  const news = newsLine(state, uid => shortName(who(uid)))
   if (turn !== actorId && actorId && crackChoice(state, actorId) === 'crack') return urgent(crackQuestion(state, nameOf(state.picker)))
-  if (turn !== actorId) return plain(news + words.theirTurn(nameOf(turn)))
+  if (turn !== actorId) {
+    let name = nameOf(turn)
+    if (news) name = shortName(name)
+    if (leadSeconds === 0 || !isBeforeFirstCard(state)) return plain(news + words.theirTurn(name))
+    return { ...plain(news + words.leadsIn(name, leadSeconds)), spoken: newsLine(state, who) + words.theirTurn(nameOf(turn)) }
+  }
 
   let task = taskFor(state, turn, underSuit)
   if (turn !== viewerId) {
@@ -51,22 +62,25 @@ export function statusFor({ state, players, actorId, viewerId, hold = null, over
 // What the picker did, for a player who may still have been reading the last
 // result while it happened.
 function crackQuestion(state, picker) {
-  let name = picker
-  if (name.length > LONGEST_NAME) name = `${name.slice(0, LONGEST_NAME - 1)}…`
   const declared = (state.blitzes ?? []).find(b => b.userId === state.picker)
   const cardId = calledCardId(state)
-  return words.mayCrack(name, declared ? words.blitzMark[declared.type] : null, cardId && cardLabel(cardId))
+  return words.mayCrack(shortName(picker), declared ? words.blitzMark[declared.type] : null, cardId && cardLabel(cardId))
 }
+
+function shortName(name) {
+  if (name.length <= LONGEST_NAME) return name
+  return `${name.slice(0, LONGEST_NAME - 1)}…`
+}
+
+const isBeforeFirstCard = state => state.phase === 'playing' && state.tricks.length === 0 && state.currentTrick.length === 0
 
 // Something the whole table should know before the first card. A Doubler and a
 // Leaster have a panel of their own.
 function newsLine(state, who) {
   const say = text => `${text}. `
-  const total = stakesOf(state).total
-  const beforeFirstCard = state.phase === 'playing' && state.tricks.length === 0 && state.currentTrick.length === 0
-  if (!beforeFirstCard) return ''
-  if (state.crackState === 'recracked') return say(words.recracked(who(state.recrackerId), total))
-  if (state.crackState === 'cracked') return say(words.cracked(who(state.crackerId), total))
+  if (!isBeforeFirstCard(state)) return ''
+  if (state.crackState === 'recracked') return say(words.recracked(who(state.recrackerId)))
+  if (state.crackState === 'cracked') return say(words.cracked(who(state.crackerId)))
   return ''
 }
 

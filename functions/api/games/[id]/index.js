@@ -3,6 +3,7 @@ import { getPlayerView } from '../../../../shared/gameEngine.js'
 import { readSettings } from '../../../../shared/gameSettings.js'
 import { touchPresenceStatement, replaceableFromRows, sweepStaleGames } from '../../_seats.js'
 import { loadGameScores } from '../../_scores.js'
+import { firstLeadView } from '../../_firstLead.js'
 
 export async function onRequestGet({ request, env, params }) {
   try {
@@ -88,6 +89,11 @@ export async function onRequestGet({ request, env, params }) {
       is_game_admin:  p.user_id === adminUserId,
     }))
 
+    // Last completed hand, null before one. The state is read after the game row,
+    // and a hand can end in between. Every hand before the current one has ended.
+    let lastHandNumber = game.last_hand_number
+    if (loadedState?.handNumber > 1) lastHandNumber = Math.max(lastHandNumber ?? 0, loadedState.handNumber - 1)
+
     let stateView = null
     if (game.status === 'active') {
       if (loadedState) {
@@ -95,7 +101,9 @@ export async function onRequestGet({ request, env, params }) {
         const userId = String(user.user_id)
         const isTestModeAdmin = settings.is_test_mode && user.is_admin
         stateView = isTestModeAdmin ? state : getPlayerView(state, userId)
-        // Clients get a countdown, not the server clock time.
+        // Clients get countdowns, not server clock times.
+        const firstLead = firstLeadView(state, playerRows, userId, Date.now(), settings.is_test_mode)
+        stateView = { ...stateView, firstLead }
         if (stateView.misdeal) {
           const { redealAt, ...misdeal } = stateView.misdeal
           const secondsLeft = Math.max(0, Math.ceil((redealAt - Date.now()) / 1000))
@@ -110,7 +118,7 @@ export async function onRequestGet({ request, env, params }) {
       status:         game.status,
       is_admin:       game.admin_user_id === user.user_id,
       admin_user_id:  adminUserId,
-      last_hand_number: game.last_hand_number,   // last completed hand, null before one
+      last_hand_number: lastHandNumber,
       settings,
       players:        playersWithScores,
       state:          stateView,

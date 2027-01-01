@@ -357,6 +357,12 @@ export async function readState(DB, gameId) {
   return { state: JSON.parse(row.state_json), version: row.version }
 }
 
+// Ends the wait before a bot's first lead by forgetting that it started.
+export async function skipFirstLeadWait(DB, gameId) {
+  await DB.prepare("UPDATE game_state SET state_json = json_remove(state_json, '$.firstLead') WHERE game_id = ?")
+    .bind(gameId).run()
+}
+
 // Plays a game forward until `done()` is true. Human actors act with the bot
 // strategy's decision (posted with their own cookie); bot cards, and cards of
 // stand-in seats, are driven with bot_play as humans[0]. Stops quietly if the game is no longer active.
@@ -378,6 +384,7 @@ export async function driveUntil(DB, gameId, humans, done, maxSteps = 400) {
       body = { type: actionType, payload }
       cookie = human.cookie
     } else if (state.phase === 'playing') {
+      if (state.firstLead) await skipFirstLeadWait(DB, gameId)
       body = { type: 'bot_play' }
     }
     if (!body) throw new Error(`driveUntil: nothing to do in phase ${state.phase}`)

@@ -77,9 +77,9 @@ describe('playing', () => {
     for (const id of [1, 2, 3, 4, 5]) leaster.act('pass', id)
     expect(status(leaster)).toEqual(mine('Your lead'))
     const cracked = calledClubs().act('crack', 2)
-    expect(status(cracked)).toEqual(mine('Emma cracked. Stakes are now ×2. Your lead'))
+    expect(status(cracked)).toEqual(mine('Emma cracked. Your lead'))
     cracked.act('recrack', 1)
-    expect(status(cracked)).toEqual(mine('You recracked. Stakes are now ×4. Your lead'))
+    expect(status(cracked)).toEqual(mine('You recracked. Your lead'))
   })
 })
 
@@ -109,7 +109,7 @@ describe('a player who may crack is asked', () => {
   test('but not once someone cracked, a card was led, or they passed', () => {
     const game = buryAny(emmaPicks()).act('call_ace', 2, { suit: 'C' })
     const cracked = buryAny(emmaPicks()).act('call_ace', 2, { suit: 'C' }).act('crack', 4)
-    expect(status(cracked).text).toBe("Sam cracked. Stakes are now ×2. Emma's turn")
+    expect(status(cracked).text).toBe("Sam cracked. Emma's turn")
     game.step()
     expect(status(game).text).toBe("Oliver's turn")
     const passed = new FakeGame({ deal: PICK_DEAL }).act('pass', 1).act('pick', 2).act('bury', 2, { cardIds: ['KC', '8H'] }).act('call_ace', 2, { suit: 'C' })
@@ -119,6 +119,44 @@ describe('a player who may crack is asked', () => {
   test('a very long name is shortened, so the question always fits', () => {
     const game = buryAny(emmaPicks({ players: { 1: { username: 'Bartholomew_Featherstonehaugh_Jr' } } })).act('call_ace', 2, { suit: 'C' })
     expect(status(game).text).toBe('Bartholomew… picked and called A♣. Crack?')
+  })
+})
+
+describe('while a bot waits before the first lead', () => {
+  // Kim leads, and Andy picked, so Andy is not asked to crack.
+  const kimLeads = (options = {}) => new FakeGame({ deal: PICK_DEAL, dealerSeat: 3, ...options })
+    .act('pass', 5).act('pick', 1).act('bury', 1, { cardIds: ['10S', 'KS'] }).act('call_ace', 1, { suit: 'C' })
+
+  test('the line counts down, and a screen reader hears only whose turn it is', () => {
+    expect(status(kimLeads(), { leadSeconds: 8 })).toEqual({ ...theirs('Kim leads in 8 seconds'), spoken: "Kim's turn" })
+    expect(status(kimLeads(), { leadSeconds: 1 }).text).toBe('Kim leads in 1 second')
+    expect(status(kimLeads(), { leadSeconds: 0 })).toEqual(theirs("Kim's turn"))
+  })
+
+  test('after a crack it says so first', () => {
+    const shown = status(kimLeads().act('crack', 2), { leadSeconds: 8 })
+    expect(shown.text).toBe('Emma cracked. Kim leads in 8 seconds')
+    expect(shown.spoken).toBe("Emma cracked. Kim's turn")
+  })
+
+  test('names over 12 characters are shortened, and only where there are two', () => {
+    const players = { 1: { username: 'Bartholomew_Featherstonehaugh_Jr' }, 4: { username: 'Maximiliana_Featherstonehaugh_Sr' } }
+    expect(status(kimLeads({ players }), { leadSeconds: 8 }).text).toBe('Maximiliana_Featherstonehaugh_Sr leads in 8 seconds')
+    const cracked = status(kimLeads({ players }).act('crack', 2), { leadSeconds: 8 })
+    expect(cracked.text).toBe('Bartholomew… cracked. Maximiliana… leads in 8 seconds')
+    expect(cracked.spoken).toBe("Bartholomew_Featherstonehaugh_Jr cracked. Maximiliana_Featherstonehaugh_Sr's turn")
+    expect(status(kimLeads({ players }).act('crack', 2)).text).toBe("Bartholomew… cracked. Maximiliana…'s turn")
+    const ordinary = { 1: { username: 'Christopher' } }
+    expect(status(kimLeads({ players: ordinary }).act('crack', 2), { leadSeconds: 8 }).text).toBe('Christopher cracked. Kim leads in 8 seconds')
+  })
+
+  test('a player who may crack is still asked', () => {
+    const game = new FakeGame({ deal: PICK_DEAL, dealerSeat: 0 }).act('pick', 2).act('bury', 2, { cardIds: ['KC', '8H'] }).act('call_ace', 2, { suit: 'C' })
+    expect(status(game, { leadSeconds: 8 })).toEqual(mine('Emma picked and called A♣. Crack?'))
+  })
+
+  test('nothing is counted down once a card is led', () => {
+    expect(status(calledClubs().act('play_card', 1, { cardId: 'AD' }), { leadSeconds: 8 })).toEqual(theirs("Emma's turn"))
   })
 })
 
