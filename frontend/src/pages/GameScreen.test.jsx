@@ -4,7 +4,7 @@ import { render, screen, fireEvent, act, within } from '@testing-library/react'
 
 vi.mock('../lib/api.js', () => ({
   api: {
-    games: Object.fromEntries(['get', 'action', 'end', 'makeAdmin', 'leave', 'updateSettings', 'fillWithBots'].map(k => [k, vi.fn()])),
+    games: Object.fromEntries(['get', 'action', 'end', 'makeAdmin', 'leave', 'updateSettings', 'fillWithBots', 'sendFeedback'].map(k => [k, vi.fn()])),
     recap: { getDigest: vi.fn(), listHands: vi.fn(), getActions: vi.fn() },
   },
 }))
@@ -12,6 +12,8 @@ vi.mock('../lib/api.js', () => ({
 import GamePage from './GamePage.jsx'
 import { api } from '../lib/api.js'
 import { FakeGame, PICK_DEAL, UNDER_DEAL } from '../game/testGames.js'
+
+globalThis.__GIT_HASH__ = 'abc1234'
 
 let game
 let user
@@ -532,7 +534,7 @@ describe('the menu', () => {
     await open({ players: { 1: { is_bot: 1, bot_type: 'play' } } })
     await press('Menu')
     const menu = screen.getByRole('dialog', { name: 'Menu' })
-    const order = ['Game options', 'Scores', 'Hand history', 'Rules', 'My settings', 'Leave after this hand', 'Leave now', 'Admin']
+    const order = ['Game options', 'Scores', 'Hand history', 'Rules', 'Send feedback', 'My settings', 'Leave after this hand', 'Leave now', 'Admin']
     const text = menu.textContent
     const found = order.map(label => text.indexOf(label))
     expect(found.every(i => i >= 0)).toBe(true)
@@ -561,6 +563,56 @@ describe('the menu', () => {
     await press('Menu')
     await act(async () => { fireEvent.click(screen.getByLabelText(/Show Bot Suggestion/)) })
     expect(localStorage.getItem('sheepshead:showBotSuggestion')).toBe('true')
+  })
+})
+
+describe('sending feedback', () => {
+  const box = () => screen.getByLabelText('Found a problem, or have an idea?')
+  const write = async message => { await act(async () => { fireEvent.change(box(), { target: { value: message } }) }) }
+  const openForm = async () => { await press('Menu'); await press('Send feedback') }
+
+  test('goes with the hand on the screen and the time since the form was opened', async () => {
+    await open(calledClubs({ handNumber: 8 }))
+    await openForm()
+    await wait(30000)
+    await write('The bots play too fast')
+    await press('Send')
+    expect(api.games.sendFeedback.mock.calls).toEqual([[7, {
+      message: 'The bots play too fast', hand_number: 8, seconds_ago: 30,
+      screen: `${window.innerWidth}x${window.innerHeight}`, build: 'abc1234',
+    }]])
+    expect(screen.getByText('Thank you! Your feedback was sent.')).toBeInTheDocument()
+    await press('Back to the table')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  test('an empty message cannot be sent', async () => {
+    await open()
+    await openForm()
+    expect(button('Send')).toBeDisabled()
+    await write('   ')
+    expect(button('Send')).toBeDisabled()
+  })
+
+  test('a message that is not sent yet is still there after the form was closed', async () => {
+    await open()
+    await openForm()
+    await write('Half a thou')
+    await press('Back to the table')
+    await openForm()
+    expect(box()).toHaveValue('Half a thou')
+  })
+
+  test('a refused message stays, with the reason, and can be sent again', async () => {
+    await open()
+    await openForm()
+    await write('One more thing')
+    api.games.sendFeedback.mockRejectedValueOnce(new Error('You have sent 10 messages today. Please try again tomorrow.'))
+    await press('Send')
+    expect(screen.getByRole('alert')).toHaveTextContent('You have sent 10 messages today. Please try again tomorrow.')
+    expect(box()).toHaveValue('One more thing')
+    await press('Send')
+    expect(screen.getByText('Thank you! Your feedback was sent.')).toBeInTheDocument()
   })
 })
 

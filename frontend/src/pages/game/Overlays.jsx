@@ -3,6 +3,7 @@ import Sheet from '../../ui/Sheet.jsx'
 import Confirm from '../../ui/Confirm.jsx'
 import GameMenu from './GameMenu.jsx'
 import HandHistory from './HandHistory.jsx'
+import FeedbackForm from './FeedbackForm.jsx'
 import HandRecap from '../../recap/HandRecap.jsx'
 import Replay from '../../recap/Replay.jsx'
 import RulesContent from '../../rules/RulesContent.jsx'
@@ -35,6 +36,7 @@ function questionFor(kind, game, viewer, control) {
 export function useOverlays({ game, viewer, control, wide }) {
   const [open, setOpen] = useState(null)       // { kind, ... }, or null
   const [question, setQuestion] = useState(null)
+  const [feedback, setFeedback] = useState(null)   // not sent yet; kept if the form is closed by accident
   const close = () => setOpen(null)
   const back = { onClose: close, closeLabel: words.backToTable }
 
@@ -67,6 +69,12 @@ export function useOverlays({ game, viewer, control, wide }) {
     )
   } else if (open?.kind === 'rules') {
     sheet = <Sheet title={words.rules} wide {...back}><RulesContent ruleId={open.ruleId} /></Sheet>
+  } else if (open?.kind === 'feedback') {
+    sheet = (
+      <Sheet title={words.feedback.title} {...back}>
+        <FeedbackForm gameId={game.id} handNumber={game.state?.handNumber} draft={feedback} onDraft={setFeedback} />
+      </Sheet>
+    )
   } else if (open?.kind === 'trick') {
     sheet = <Sheet title={words.lastTrick} {...back}><LastTrick trick={lastTrickOf(game.state, game.players, viewer.viewerId)} /></Sheet>
   }

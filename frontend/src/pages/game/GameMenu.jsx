@@ -36,6 +36,7 @@ export default function GameMenu({ game, viewer, control, wide, onOpen, ask }) {
       <div className="menu-buttons">
         <Button onClick={() => onOpen({ kind: 'history' })}>{words.handHistory}</Button>
         <Button onClick={() => onOpen({ kind: 'rules' })}>{words.rules}</Button>
+        {game.state && <Button className="is-full" onClick={() => onOpen({ kind: 'feedback' })}>{words.feedback.title}</Button>}
       </div>
       {!watching && (
         <section>
