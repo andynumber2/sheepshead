@@ -75,11 +75,15 @@ export default function ActiveGame({ control, user, onNavigate }) {
 
   // The live game can already be in the next hand while the last one is shown.
   const { lead } = control
-  const leadSeconds = useSecondsLeft(lead.handNumber === state.handNumber ? lead.endsAt : null)
+  const leadEnd = lead.handNumber === state.handNumber ? lead.endsAt : null
+  const leadSeconds = useSecondsLeft(leadEnd)
+  // The bot's card takes a moment to arrive. A player who has just reached the
+  // table is about to be given time, so for them it is not up yet.
+  const crackTimeIsUp = leadEnd !== null && leadSeconds === 0 && !lead.waitsForYou
 
   const status = statusFor({
     // Behind an open result the line still speaks to the player whose turn it is.
-    state, players, actorId: hold || flow.frozen ? null : viewer.actorId, viewerId, hold, over: flow.oldHand, underSuit, leadSeconds,
+    state, players, actorId: hold || flow.frozen ? null : viewer.actorId, viewerId, hold, over: flow.oldHand, underSuit, leadSeconds, crackTimeIsUp,
     offline: control.offline, failure: control.failure,
   })
   const coveredNow = covered && !hold && !control.offline
@@ -119,7 +123,7 @@ export default function ActiveGame({ control, user, onNavigate }) {
 
   let prompt = null
   if (actorId && !coveredNow) {
-    prompt = decisionFor({ state, actorId, isTestAdmin, lifted: selection.lifted, underSuit, setUnderSuit, act, busy: control.busy, suggestion: suggestion?.actionLabel, secondsLeft: leadSeconds })
+    prompt = decisionFor({ state, actorId, isTestAdmin, crackTimeIsUp, lifted: selection.lifted, underSuit, setUnderSuit, act, busy: control.busy, suggestion: suggestion?.actionLabel, secondsLeft: leadSeconds })
   }
 
   // The bot plays cards for this player, so the way back cannot sit on the table,
@@ -170,9 +174,9 @@ function choosable(state, uid, hand, underSuit) {
 }
 
 // In a test game each seat has its own crack button, so the prompt leaves it out.
-function decisionFor({ state, actorId, isTestAdmin, act, ...rest }) {
+function decisionFor({ state, actorId, isTestAdmin, crackTimeIsUp, act, ...rest }) {
   const beforePlay = ['picking', 'burying', 'calling'].includes(state.phase)
-  const canCrack = !isTestAdmin && crackChoice(state, actorId)
+  const canCrack = !isTestAdmin && !crackTimeIsUp && crackChoice(state, actorId)
   if (!beforePlay && !canCrack) return null
   const isActorsMove = state.phase === 'picking' ? state.pickOrder[state.pickIndex] === actorId : state.picker === actorId
   if (beforePlay && !isActorsMove) return null
