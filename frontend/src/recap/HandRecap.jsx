@@ -51,6 +51,7 @@ function Body({ digest, viewerId, onReplay }) {
   if (digest.variant === 'no_pick') return <p>{words.recap.passed}</p>
   if (digest.variant === 'misdeal') return <Misdeal digest={digest} />
   const { result, players, tricks, pickerBuried } = digest
+  const isSchwanzer = digest.variant === 'schwanzer'
   return (
     <>
       {result && (
@@ -61,8 +62,9 @@ function Body({ digest, viewerId, onReplay }) {
       )}
       {result?.kind === 'schwanzer' && <SchwanzerPoints result={result} players={players} viewerId={viewerId} />}
       {digest.picker && <Facts digest={digest} />}
+      {isSchwanzer && <DealtHands digest={digest} />}
       <div className="recap-groups">
-        {digest.blind && <Cards title={words.recap.blindPickedUp} ids={digest.blind} />}
+        {digest.blind && !isSchwanzer && <Cards title={words.recap.blindPickedUp} ids={digest.blind} />}
         {pickerBuried?.length > 0 && <Cards title={words.recap.pickerBuried} ids={pickerBuried} />}
       </div>
       {tricks.length > 0 && <Tricks digest={digest} onReplay={onReplay} />}
@@ -76,11 +78,18 @@ function Misdeal({ digest }) {
   return (
     <>
       <p>{words.recap.misdealt(nameIn(digest.players)(digest.misdeal.userId))}</p>
-      <div className="recap-hands">
-        {digest.players.map(p => <Cards key={p.userId} title={p.username} ids={digest.dealt[p.userId] ?? []} />)}
-        <Cards title={words.blind} ids={digest.blind} />
-      </div>
+      <DealtHands digest={digest} />
     </>
+  )
+}
+
+// Every dealt hand and the blind, for a hand in which nobody picked.
+function DealtHands({ digest }) {
+  return (
+    <div className="recap-hands">
+      {digest.players.map(p => <Cards key={p.userId} title={p.username} ids={digest.dealt[p.userId] ?? []} />)}
+      <Cards title={words.blind} ids={digest.blind} />
+    </div>
   )
 }
 

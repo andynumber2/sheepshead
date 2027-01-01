@@ -114,9 +114,10 @@ export function buildHandDigest(actions, players, scoreEventsByUser, storedVaria
   }
 }
 
-// Variants whose recap shows the blind: a normal hand (picked up) and a
-// misdeal (set aside before the hand was dealt again).
-const BLIND_VARIANTS = new Set(['normal', 'misdeal'])
+// Variants whose recap shows the blind: a normal hand (picked up), a misdeal
+// (set aside before the hand was dealt again), and a schwanzer (never picked up,
+// but it shows what a picker would have gotten).
+const BLIND_VARIANTS = new Set(['normal', 'misdeal', 'schwanzer'])
 
 // A misdealt hand's only action is the deal, whose payload names the player
 // with no face, no ace, no trump, no points.

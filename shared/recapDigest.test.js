@@ -100,7 +100,7 @@ describe('buildHandDigest — Schwanzer variant', () => {
     expect(digest.variant).toBe('schwanzer')
     expect(digest.tricks).toEqual([])
     expect(digest.picker).toBeNull()
-    expect(digest.blind).toBeNull()
+    expect(digest.blind).toEqual(initial.blind.map(c => c.id))
     expect(digest.pickerBuried).toBeNull()
     expect(digest.dealt['1']).toHaveLength(6)
     expect(digest.scores.find(s => s.userId === '4').scoreDelta).toBe(-4)
