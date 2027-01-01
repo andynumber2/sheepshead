@@ -130,6 +130,14 @@ test("a schwanzer lists everyone's points, highest first, and no tricks", async 
   expect(container.querySelector('.recap-tricks')).toBeNull()
 })
 
+test('a schwanzer shows every dealt hand and the blind, which nobody picked up', async () => {
+  const digest = finished({ settings: { no_pick_variant: 'schwanzers' } }, 99)
+  await show(digest)
+  for (const p of digest.players) expect(tilesIn(screen.getByRole('group', { name: p.username }))).toHaveLength(6)
+  expect(tilesIn(screen.getByRole('group', { name: 'Blind' }))).toHaveLength(2)
+  expect(screen.queryByRole('group', { name: 'Blind (picked up)' })).toBeNull()
+})
+
 test('says when a recap does not exist or cannot be loaded', async () => {
   api.recap.getDigest.mockRejectedValueOnce(Object.assign(new Error('Not found.'), { status: 404 }))
   const { unmount } = render(<RecapPage gameId="7" handNumber="9" onNavigate={nav} />)
