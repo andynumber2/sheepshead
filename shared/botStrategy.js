@@ -340,12 +340,13 @@ export function decidePlay(view, userId) {
       if (teammateSafe) return schmear(true)
 
       // Not safe — opponent could overtake.
-      if (userId === partner) {
-        // Partner role: trust picker's implied trump strength; schmear anyway.
-        return schmear()
-      }
+      // A low trump lead asks the partner to contest the trick. After any other
+      // card of the picker's, the partner trusts the picker's trump and schmears.
+      const pickerLedLowTrump = winnerPlay === first && ledSuit === 'T' &&
+        first.card.rank !== 'Q' && first.card.rank !== 'J'
+      if (userId === partner && !pickerLedLowTrump) return schmear()
 
-      // Picker role: try to secure the trick.
+      // Try to secure the trick.
       const winningLocal = realCards.filter(card => {
         for (const play of currentTrick) {
           if (!beats(card, play.card, ledSuit)) return false
