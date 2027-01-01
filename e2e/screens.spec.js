@@ -65,6 +65,7 @@ const SCREENS = {
   'menu': { path: '/#/game/7', api: { game: () => played({ players: { 1: { is_bot: 1, bot_type: 'play' }, 2: { can_be_replaced: true } } }) }, then: inMenu('Admin') },
   'menu-test-mode': { path: '/#/game/7', api: { user: admin, game: () => played({ settings: { is_test_mode: true } }) }, then: press('Menu') },
   'history': { path: '/#/game/7', api: { game: () => played({ players: longNames }).stepUntil(g => g.lastHand === 2) }, then: inMenu('Hand history') },
+  'feedback': { path: '/#/game/7', api: { game: () => played() }, then: async page => { await inMenu('Send feedback')(page); await page.getByRole('textbox').fill('The bots play too fast to follow.') } },
   'leave-now': { path: '/#/game/7', api: { game: () => played() }, then: inMenu('Leave now') },
   'recap-over-table': { path: '/#/game/7', api: { game: () => played({ players: longNames }) }, then: async page => { await inMenu('Hand history')(page); await press(/^Hand 1:/)(page) } },
   'recap': { path: '/#/recap/7/1', api: { game: () => played() } },

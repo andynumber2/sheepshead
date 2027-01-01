@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), summary, [tabindex="0"]'
+const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]'
 
 // What every dialog needs: focus moves in, Tab stays in, Escape closes, and
 // focus goes back to where it was. Returns props for the dialog element.

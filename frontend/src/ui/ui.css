@@ -97,10 +97,11 @@ button.card[aria-disabled=true] { cursor: default; }
 /* Forms */
 .field { display: grid; gap: var(--space-1); }
 .field-label { font-weight: 700; }
-.field input {
+.field input, .field textarea {
   width: 100%; min-height: var(--tap); padding: var(--space-2) var(--space-3);
   border: 2px solid var(--line); border-radius: var(--radius-s); background: var(--bg); color: var(--ink);
 }
-.field input[aria-invalid=true] { border-color: var(--error-edge); }
+.field textarea { min-height: 140px; resize: vertical; }
+.field input[aria-invalid=true], .field textarea[aria-invalid=true] { border-color: var(--error-edge); }
 .check { display: flex; gap: var(--space-3); align-items: center; min-height: var(--tap); cursor: pointer; }
 .check input { flex: none; width: 24px; height: 24px; accent-color: var(--ink); }

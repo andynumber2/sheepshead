@@ -33,6 +33,7 @@ export const api = {
     makeAdmin:      (id, userId)                    => request('POST',  `/games/${id}/admin`, { user_id: userId }),
     action:         (id, type, payload, actAs)      => request('POST',  `/games/${id}/action`, { type, payload, ...(actAs ? { act_as: actAs } : {}) }),
     updateSettings: (id, settings)                  => request('PATCH', `/games/${id}/settings`, settings),
+    sendFeedback:   (id, feedback)                  => request('POST',  `/games/${id}/feedback`, feedback),
   },
   admin: {
     listUsers:    ()          => request('GET',   '/admin/users'),
