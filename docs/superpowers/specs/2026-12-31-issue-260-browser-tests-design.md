@@ -73,6 +73,8 @@ The `browser` check becomes three that run side by side: Chromium screen tests, 
 
 **Expected wait (estimate):** about 2 min 50 s, against 5 min 5 s in the latest run. That is the Chromium check: 51 s of setup, 9 s to build and start, 304 s of tests shared by 3 workers, and about 10 s to upload and finish. The plan on the issue said 2:15 against 4:15, based on a faster run. The saving is similar: about 2 minutes.
 
+**Measured in the first run:** the slowest browser check took 2 min 23 s: https://github.com/andynumber2/sheepshead/actions/runs/53065678517
+
 ## Part 3: wait for replies before moving the clock
 
 These tests freeze the page's clock and move it by hand. If a reply arrives after the clock has moved, the timer it starts never runs, and the test waits for something that cannot happen.
@@ -101,6 +103,13 @@ The image already has the browsers and the Ubuntu packages, so a run would not d
 - The image version must match the installed Playwright version. If the image is kept, a unit test will fail when the two differ.
 
 This part can only be measured on GitHub, so it comes last and needs pushes.
+
+### Result: not used
+
+- **Setup was fast enough in the one run measured:** 37 to 43 s: https://github.com/andynumber2/sheepshead/actions/runs/53066043342
+- **The tests failed in it.** At 360x600, "Called: A♣︎ Under" was 3 px too wide in both browsers, in the same three states. The likely cause is different fonts in the image. That was not confirmed.
+- Using the image would need a change to the app, or fonts installed on every run. Runs 2 and 3 were skipped, because more timings would not change that.
+- **Still open:** a slow download from Ubuntu's servers can still hold up a run.
 
 ## Approaches not taken
 

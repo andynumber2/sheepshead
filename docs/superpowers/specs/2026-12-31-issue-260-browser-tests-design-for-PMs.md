@@ -18,13 +18,13 @@ Every change to the app is tested in real browsers before it is merged. We are r
 1. **Separate the tests that need the real server.** Only the test that plays a full game needs it. The other 159 of 162 test runs will use a much simpler one, so a crash can no longer take them down.
 2. **Run three groups side by side.** One for Chrome's engine, one for Safari's engine, and one for the full game.
 3. **Remove a timing weakness.** In eight places, a slow reply can make a test wait for something that will never happen. Those places will wait for the reply first.
-4. **Try a ready-made test machine.** Today each run downloads 187 software packages, and a slow download has held up a run before. We will keep the ready-made version only if it is ready in under a minute, three times out of three.
+4. **Try a ready-made test machine.** Today each run downloads 187 software packages, and a slow download has held up a run before. The ready-made version started quickly, but one label on the table came out slightly too wide there and failed its tests, so we are not using it. A slow download can still hold up a run.
 
 ## Expected result
 
 | | Now | After (estimate) |
 |---|---|---|
-| Wait for the browser tests | about 5 minutes | about 3 minutes |
+| Wait for the browser tests | about 5 minutes | about 3 minutes (2 min 23 s in the first run) |
 | Test runs that a server crash can fail | all 162 | 3 |
 
 ## What players will notice
