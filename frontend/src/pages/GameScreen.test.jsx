@@ -419,6 +419,64 @@ describe('the wait before a bot leads the first card', () => {
     expect(screen.getByText('1 second left')).toBeInTheDocument()
   })
 
+  describe('when the time to crack is up', () => {
+    const mayCrack = () => new FakeGame({ deal: PICK_DEAL, dealerSeat: 0, players: { 1: bot } })
+      .act('pick', 2).act('bury', 2, { cardIds: ['KC', '8H'] }).act('call_ace', 2, { suit: 'C' })
+    const crackButton = () => screen.queryByRole('button', { name: 'Crack (×2)' })
+    // The server takes `ms` to answer, as a real one does.
+    const answerActionsAfter = ms => {
+      const act = api.games.action.getMockImplementation()
+      api.games.action.mockImplementation(async (...args) => {
+        await new Promise(done => setTimeout(done, ms))
+        return act(...args)
+      })
+    }
+
+    test('the button and the question go with the number, however slow the server is', async () => {
+      await open(mayCrack().waitForFirstLead(3000))
+      answerActionsAfter(3000)
+      await wait(2900)
+      expect(screen.getByText('1 second left')).toBeInTheDocument()
+      expect(crackButton()).toBeInTheDocument()
+      await wait(400)
+      expect(game.state.currentTrick).toHaveLength(0)
+      expect(screen.queryByText(/left$/)).toBeNull()
+      expect(crackButton()).toBeNull()
+      expect(status()).toBe("Emma's turn")
+    })
+
+    test('they come back if the time goes up', async () => {
+      await open(mayCrack().waitForFirstLead(3000))
+      answerActionsAfter(20000)
+      await wait(3400)
+      expect(crackButton()).toBeNull()
+      game.waitForFirstLead(10000)
+      await wait(1000)
+      expect(crackButton()).toBeInTheDocument()
+      expect(screen.getByText('10 seconds left')).toBeInTheDocument()
+    })
+
+    test('a player who arrives after that keeps the button while the server gives them time', async () => {
+      await open(mayCrack().waitForFirstLead(5000))
+      answerActionsAfter(1000)
+      game.waitForFirstLead(0, { waitsForYou: true })
+      await wait(2200)
+      expect(crackButton()).toBeInTheDocument()
+      await wait(1000)
+      expect(screen.getByText('10 seconds left')).toBeInTheDocument()
+    })
+
+    test('the card is asked for on time, also when a poll just before moves the end a little', async () => {
+      await open(mayCrack().waitForFirstLead(8500))
+      await wait(7000)
+      game.waitForFirstLead(1400)
+      await wait(1200)
+      expect(sent('bot_play')).toHaveLength(0)
+      await wait(300)
+      expect(sent('bot_play')).toHaveLength(1)
+    })
+  })
+
   describe('after a hand', () => {
     const leadsNext = { players: { 1: bot } }
     // The next hand is dealt, and Emma, a bot, has picked and called before Andy had a turn.

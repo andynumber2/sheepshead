@@ -159,7 +159,8 @@ export function useGameControl({ gameId, user, onNavigate }) {
     let delay = BOT_CARD_MS
     let key = `${state.handNumber}:${turnUserId}:${state.tricks?.length ?? 0}:${state.currentTrick?.length ?? 0}`
     if (isLeadingTrick1 && lead.endsAt !== null) {
-      delay = Math.max(BOT_CARD_MS, lead.endsAt - Date.now())
+      // No usual pause on top: a poll just before the end would add it to the wait.
+      delay = Math.max(0, lead.endsAt - Date.now())
       key += `:${lead.endsAt}`   // a new time starts a new timer
     }
     if (botPlayRef.current.key === key) return

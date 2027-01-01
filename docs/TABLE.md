@@ -51,7 +51,7 @@ Nobody can crack once the first card is led. Bots pick and call at once, so with
 
 - The server keeps the times and refuses a bot's card that comes too early.
 - A page sends `at_table` when its player can see the newest hand and has nothing left to read first. It sends nothing from a hidden tab. Only the first message of each person in a hand counts, so a reload does not restart the 10 seconds.
-- Everyone sees the time left. It can go up as well as down, because someone arrives late or cracks. The server never says who it is waiting for, except to that person.
+- Everyone sees the time left. It can go up as well as down, because someone arrives late or cracks. At zero the Crack or Recrack button goes too, although the bot's card takes a moment to arrive. The server never says who it is waiting for, except to that person.
 - **Every app that connects to the server must send `at_table`.** For a player whose app does not, the table waits the full 30 seconds.
 
 ## How bots move

@@ -19,12 +19,13 @@ const failed = text => ({ text, urgent: false, error: true })
  * hold     - the finished trick being shown: { winnerId, cardId, points }
  * over     - the hand on the table has ended, so nobody has the turn
  * leadSeconds - how long a bot still waits before it leads the first card
+ * crackTimeIsUp - that wait is over, so nobody is asked to crack any more
  * failure  - why the last action did not work
  *
  * `spoken` is set when a screen reader should hear something else: a countdown
  * would be read out every second.
  */
-export function statusFor({ state, players, actorId, viewerId, hold = null, over = false, underSuit = null, leadSeconds = 0, offline = false, failure = null }) {
+export function statusFor({ state, players, actorId, viewerId, hold = null, over = false, underSuit = null, leadSeconds = 0, crackTimeIsUp = false, offline = false, failure = null }) {
   if (offline) return failed(words.connectionLost)
   if (failure) return failed(failure)
   const nameOf = uid => players.find(p => String(p.user_id) === uid)?.username ?? uid
@@ -42,7 +43,8 @@ export function statusFor({ state, players, actorId, viewerId, hold = null, over
   if (!turn) return plain('')
   const who = uid => (uid === viewerId ? words.you : nameOf(uid))
   const news = newsLine(state, uid => shortName(who(uid)))
-  if (turn !== actorId && actorId && crackChoice(state, actorId) === 'crack') return urgent(crackQuestion(state, nameOf(state.picker)))
+  const mayCrack = actorId && !crackTimeIsUp && crackChoice(state, actorId) === 'crack'
+  if (turn !== actorId && mayCrack) return urgent(crackQuestion(state, nameOf(state.picker)))
   if (turn !== actorId) {
     let name = nameOf(turn)
     if (news) name = shortName(name)
