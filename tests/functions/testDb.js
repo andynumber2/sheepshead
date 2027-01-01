@@ -6,10 +6,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 //
 // Starting one is slow, so a test file starts only one, and createTestDb() empties it.
 //
-// Wrangler's getPlatformProxy() gives a D1 database too, but it sends one request for
-// prepare(), one for bind(), and one for the query. A test that plays a hand runs about
-// 400 queries, so this client sends each query, or each batch, as a single request to
-// the worker in d1Worker.js.
+// Wrangler's getPlatformProxy() gives a D1 database too, but it sends three HTTP requests
+// for each query: prepare(), bind(), and the query. A test that plays a hand runs about
+// 400 queries, and nearly all of that time went into the requests. So this client keeps
+// one WebSocket open to the worker in d1Worker.js, and sends each query as one message.
 const server = createTestHarness({
   workers: [{
     config: {
@@ -20,20 +20,43 @@ const server = createTestHarness({
     },
   }],
 })
-let started = null
+let connected = null
+let lastId = 0
+// Queries that have no answer yet, by id. Several can be open at the same time.
+const waiting = new Map()
+
+async function connect() {
+  const { url } = await server.listen()
+  const socket = new WebSocket(url)
+  socket.addEventListener('message', ({ data }) => {
+    const { id, result, error } = JSON.parse(data)
+    const { resolve, reject } = waiting.get(id)
+    waiting.delete(id)
+    if (error) reject(new Error(error))
+    else resolve(result)
+  })
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve)
+    socket.addEventListener('error', reject)
+  })
+  return socket
+}
 
 afterAll(async () => {
-  if (started) await server.close()
+  if (!connected) return
+  const socket = await connected
+  socket.close()
+  await server.close()
 })
 
 async function send(batch, statements) {
-  const response = await server.getWorker().fetch('/', {
-    method: 'POST',
-    body: JSON.stringify({ batch, statements }),
+  const socket = await connected
+  lastId++
+  const id = lastId
+  return new Promise((resolve, reject) => {
+    waiting.set(id, { resolve, reject })
+    socket.send(JSON.stringify({ id, batch, statements }))
   })
-  const { result, error } = await response.json()
-  if (error) throw new Error(error)
-  return result
 }
 
 // D1 refuses every other type. Without this check, JSON would turn undefined into null,
@@ -90,8 +113,7 @@ function readMigrations() {
 // Returns an empty database with every migration applied. A test file has only one
 // database, so this also removes everything that earlier tests in the file stored.
 export async function createTestDb() {
-  if (!started) started = server.listen()
-  await started
+  if (!connected) connected = connect()
   const { results: tables } = await DB.prepare(
     `SELECT name FROM sqlite_master
      WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'
