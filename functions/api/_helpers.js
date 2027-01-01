@@ -148,18 +148,29 @@ export function notTestGameSql(gameId) {
   return `(SELECT json_extract(settings_json, '$.is_test_mode') FROM games WHERE id = ${gameId}) IS NOT 1`
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// The first moment of a date in the timezone. The offset from UTC can be different before
+// and after it, when the clocks change that day, so this tries both. A day whose midnight
+// is skipped starts when the clocks change.
 function _localMidnightUTC(y, m, d, timezone) {
-  // Noon UTC of the given date (JS handles day-overflow in Date.UTC, e.g. day=32 → next month)
-  const noonRef = new Date(Date.UTC(y, m - 1, d, 12, 0, 0))
-  // What local time does noon UTC correspond to in the timezone?
+  // Date.UTC handles a day past the end of the month: day 32 is in the next month.
+  const midnight = Date.UTC(y, m - 1, d)
+  const offsets = [midnight - DAY_MS, midnight + DAY_MS].map(time => _localTime(time, timezone) - time)
+  const inThatDay = offsets
+    .map(offset => midnight - offset)
+    .filter(time => _localTime(time, timezone) >= midnight)
+  return new Date(Math.min(...inThatDay))
+}
+
+// What a clock in the timezone shows at `time`, as if that reading were UTC.
+function _localTime(time, timezone) {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
-  }).formatToParts(noonRef)
-  const h   = parseInt(parts.find(p => p.type === 'hour').value)
-  const min = parseInt(parts.find(p => p.type === 'minute').value)
-  const sec = parseInt(parts.find(p => p.type === 'second').value)
-  // Local midnight = noonRef minus the local time at noonRef
-  return new Date(noonRef.getTime() - (h * 3600 + min * 60 + sec) * 1000)
+    timeZone: timezone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: 'numeric', second: 'numeric',
+  }).formatToParts(new Date(time))
+  const read = type => Number(parts.find(part => part.type === type).value)
+  return Date.UTC(read('year'), read('month') - 1, read('day'), read('hour'), read('minute'), read('second'))
 }
 
 let cachedScoreTimezone = null
