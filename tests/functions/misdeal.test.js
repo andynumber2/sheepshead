@@ -11,19 +11,15 @@ import { playerMarker } from '../../shared/gameEngine.js'
 import { onRequestGet as digestGet } from '../../functions/api/recap/[gameId]/[handNumber].js'
 
 let DB
-let dispose
 let spy = null
 
 beforeEach(async () => {
-  const db = await createTestDb()
-  DB = db.DB
-  dispose = db.dispose
+  DB = await createTestDb()
 })
 
-afterEach(async () => {
+afterEach(() => {
   if (spy) spy.mockRestore()
   spy = null
-  await dispose()
 })
 
 async function seatUser(gameId, seat) {

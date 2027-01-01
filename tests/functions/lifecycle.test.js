@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, test, expect, beforeEach, vi } from 'vitest'
 import {
   createTestDb, createHuman, seedHumanGame, callHandler, getGame, post, count, driveUntil, pauseAfterStateRead,
 } from './helpers.js'
@@ -8,16 +8,9 @@ import { onRequestPost as fillWithBots } from '../../functions/api/games/[id]/fi
 import { onRequestPost as joinPost } from '../../functions/api/games/[id]/join.js'
 
 let DB
-let dispose
 
 beforeEach(async () => {
-  const db = await createTestDb()
-  DB = db.DB
-  dispose = db.dispose
-})
-
-afterEach(async () => {
-  await dispose()
+  DB = await createTestDb()
 })
 
 async function readState(gameId) {

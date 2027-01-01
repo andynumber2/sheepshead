@@ -1,18 +1,11 @@
-import { describe, test, expect, beforeEach, afterEach } from 'vitest'
+import { describe, test, expect, beforeEach } from 'vitest'
 import { createTestDb, seedHumanGame } from './helpers.js'
 import { onRequestGet as gameGet } from '../../functions/api/games/[id]/index.js'
 
 let DB
-let dispose
 
 beforeEach(async () => {
-  const db = await createTestDb()
-  DB = db.DB
-  dispose = db.dispose
-})
-
-afterEach(async () => {
-  await dispose()
+  DB = await createTestDb()
 })
 
 describe('game GET query budget', () => {

@@ -1,5 +1,3 @@
-import { getPlatformProxy } from 'wrangler'
-import { readdirSync, readFileSync } from 'node:fs'
 import { onRequestPost as actionHandler } from '../../functions/api/games/[id]/action.js'
 import { SESSION_COOKIE, newLoginExpiry } from '../../functions/api/_helpers.js'
 import { onRequestPost as fillWithBots } from '../../functions/api/games/[id]/fill-with-bots.js'
@@ -8,34 +6,8 @@ import { getNextActor, applyBotDecision } from '../../functions/api/_botHelpers.
 import { getPlayerView } from '../../shared/gameEngine.js'
 import { loadSeats } from '../../functions/api/_seats.js'
 
+export { createTestDb } from './testDb.js'
 export { rigDeals, MISDEAL_DEAL, PLAIN_DEAL } from './riggedDeals.js'
-
-// Splits a migration file into single statements. Comment lines are dropped
-// first so that a semicolon inside a comment cannot split a statement.
-function splitStatements(sql) {
-  const withoutComments = sql
-    .split('\n')
-    .filter(line => !line.trim().startsWith('--'))
-    .join('\n')
-  return withoutComments
-    .split(';')
-    .map(s => s.replace(/\s+/g, ' ').trim())
-    .filter(s => s.length > 0)
-}
-
-// In-memory D1 with every migration applied.
-export async function createTestDb() {
-  const proxy = await getPlatformProxy({ persist: false })
-  const DB = proxy.env.DB
-  const files = readdirSync('migrations').filter(f => f.endsWith('.sql')).sort()
-  for (const file of files) {
-    const sql = readFileSync(`migrations/${file}`, 'utf8')
-    for (const statement of splitStatements(sql)) {
-      await DB.prepare(statement).run()
-    }
-  }
-  return { DB, dispose: () => proxy.dispose() }
-}
 
 let userCounter = 0
 

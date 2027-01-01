@@ -12,19 +12,15 @@ import { onRequestPost as fillWithBots } from '../../functions/api/games/[id]/fi
 const TOO_EARLY = 'It is too early for the first card.'
 
 let DB
-let dispose
 let spy
 
 beforeEach(async () => {
-  const db = await createTestDb()
-  DB = db.DB
-  dispose = db.dispose
+  DB = await createTestDb()
 })
 
-afterEach(async () => {
+afterEach(() => {
   spy?.mockRestore()
   spy = null
-  await dispose()
 })
 
 async function storeState(gameId, state) {

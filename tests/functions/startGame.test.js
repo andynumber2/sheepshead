@@ -29,17 +29,13 @@ vi.mock('../../shared/botStrategy.js', async importOriginal => {
 const CONFLICT = 'The game changed. Please try again.'
 
 let DB
-let dispose
 
 beforeEach(async () => {
-  const db = await createTestDb()
-  DB = db.DB
-  dispose = db.dispose
+  DB = await createTestDb()
 })
 
-afterEach(async () => {
+afterEach(() => {
   allPass.on = false
-  await dispose()
 })
 
 // A waiting game with `humans` human seats (0..n-1) and no deal yet.

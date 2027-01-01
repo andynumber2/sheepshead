@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, afterEach } from 'vitest'
+import { describe, test, expect, beforeEach } from 'vitest'
 import {
   createTestDb, seedGame, post, pauseAfterStateRead, conflictOnEveryStateRead,
   cookieFor, count, readState, seedDrivenGame, seedHumanGame,
@@ -10,16 +10,9 @@ import { commitGame, ConflictError } from '../../functions/api/_gameWrites.js'
 import { applyBotDecision } from '../../functions/api/_botHelpers.js'
 
 let DB
-let dispose
 
 beforeEach(async () => {
-  const db = await createTestDb()
-  DB = db.DB
-  dispose = db.dispose
-})
-
-afterEach(async () => {
-  await dispose()
+  DB = await createTestDb()
 })
 
 const playCount = (gameId, hand = 1) => count(

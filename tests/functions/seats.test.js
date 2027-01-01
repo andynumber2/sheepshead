@@ -1,20 +1,13 @@
-import { describe, test, expect, beforeEach, afterEach } from 'vitest'
+import { describe, test, expect, beforeEach } from 'vitest'
 import { createTestDb, createHuman, seedHumanGame, callHandler, getGame } from './helpers.js'
 import { onRequestPost as adminPost } from '../../functions/api/games/[id]/admin.js'
 import { onRequestPost as leavePost } from '../../functions/api/games/[id]/leave.js'
 import { loadSeats, isPlayingHuman, isBotDriven } from '../../functions/api/_seats.js'
 
 let DB
-let dispose
 
 beforeEach(async () => {
-  const db = await createTestDb()
-  DB = db.DB
-  dispose = db.dispose
-})
-
-afterEach(async () => {
-  await dispose()
+  DB = await createTestDb()
 })
 
 describe('admin role', () => {

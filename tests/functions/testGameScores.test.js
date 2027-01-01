@@ -1,5 +1,5 @@
 // Test games keep their own scores but never change day or lifetime scores (#250).
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { beforeAll, describe, expect, test } from 'vitest'
 import { createTestDb, count, driveUntil, getGame, readState, seedHumanGame } from './helpers.js'
 import { getDayScoreRange } from '../../functions/api/_helpers.js'
 import { onRequestGet as meGet } from '../../functions/api/auth/me.js'
@@ -8,15 +8,10 @@ import { onRequest as userHandler } from '../../functions/api/admin/users/[id]/i
 import { onRequestGet as recapGet } from '../../functions/api/recap/[gameId]/[handNumber].js'
 
 let DB
-let dispose
 
 beforeAll(async () => {
-  const created = await createTestDb()
-  DB = created.DB
-  dispose = created.dispose
+  DB = await createTestDb()
 })
-
-afterAll(() => dispose())
 
 // Plays hand 1 to the end and returns everything that shows a score.
 async function playOneHand(isTestMode) {
