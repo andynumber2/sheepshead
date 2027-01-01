@@ -194,12 +194,12 @@ export const words = {
   deleteAccount: 'Delete account',
   removeAccess: 'Remove my admin access',
 
-  // NEW: every phrase in this group still needs approval. The server sends the
-  // reason when it refuses a message; see functions/api/games/[id]/feedback.js.
+  // The server sends the reason when it refuses a message; see
+  // functions/api/games/[id]/feedback.js.
   feedback: {
     title: 'Send feedback',
     label: 'Found a problem, or have an idea?',
-    hint: 'Your place in the game is sent with it.',
+    hint: 'Your game information is sent with the report.',
     send: 'Send',
     sent: 'Thank you! Your feedback was sent.',
   },
