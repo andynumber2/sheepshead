@@ -1,20 +1,13 @@
-import { describe, test, expect, beforeEach, afterEach } from 'vitest'
+import { describe, test, expect, beforeEach } from 'vitest'
 import { createTestDb, createHuman, seedHumanGame, callHandler, getGame, readState } from './helpers.js'
 import { onRequest as lobby } from '../../functions/api/games/index.js'
 import { onRequestPatch as settingsPatch } from '../../functions/api/games/[id]/settings.js'
 import { dealNextHand } from '../../functions/api/_botHelpers.js'
 
 let DB
-let dispose
 
 beforeEach(async () => {
-  const db = await createTestDb()
-  DB = db.DB
-  dispose = db.dispose
-})
-
-afterEach(async () => {
-  await dispose()
+  DB = await createTestDb()
 })
 
 async function storedJohnnyBlitz(cookie, settings) {

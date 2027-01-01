@@ -5,17 +5,13 @@ import { onRequestGet as listGet } from '../../functions/api/recap/[gameId]/inde
 import { onRequestGet as actionsGet } from '../../functions/api/recap/[gameId]/[handNumber]/actions.js'
 
 let DB
-let dispose
 
 beforeEach(async () => {
-  const db = await createTestDb()
-  DB = db.DB
-  dispose = db.dispose
+  DB = await createTestDb()
 })
 
-afterEach(async () => {
+afterEach(() => {
   vi.restoreAllMocks()
-  await dispose()
 })
 
 function recapRequest(handler, gameId, cookie) {

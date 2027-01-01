@@ -1,18 +1,15 @@
-import { describe, test, expect, beforeEach, afterEach } from 'vitest'
+import { describe, test, expect, beforeEach } from 'vitest'
 import { createTestDb, seedHumanGame, createHuman, callHandler } from './helpers.js'
 import { onRequestPost as sendFeedback } from '../../functions/api/games/[id]/feedback.js'
 import { MAX_FEEDBACK_LENGTH, MAX_FEEDBACK_PER_USER_PER_DAY, MAX_FEEDBACK_PER_DAY } from '../../shared/feedback.js'
 
 let DB
-let dispose
 let gameId
 let cookie
 let userId
 
 beforeEach(async () => {
-  const db = await createTestDb()
-  DB = db.DB
-  dispose = db.dispose
+  DB = await createTestDb()
   const seeded = await seedHumanGame(DB)
   gameId = seeded.gameId
   cookie = seeded.humans[0].cookie
@@ -23,8 +20,6 @@ beforeEach(async () => {
   await addAction(1, 2, 100)
   await addAction(2, 0, 50)
 })
-afterEach(() => dispose())
-
 const addAction = (hand, seq, secondsAgo) => DB.prepare(
   "INSERT INTO hand_actions (game_id, hand_number, seq, type, created_at) VALUES (?, ?, ?, 'pass', datetime('now', ?))"
 ).bind(gameId, hand, seq, `-${secondsAgo} seconds`).run()

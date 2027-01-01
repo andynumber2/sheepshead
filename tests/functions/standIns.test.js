@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, afterEach } from 'vitest'
+import { describe, test, expect, beforeEach } from 'vitest'
 import {
   createTestDb, createHuman, seedHumanGame, callHandler, getGame, driveUntil, post, readState, count,
 } from './helpers.js'
@@ -8,16 +8,9 @@ import { getNextActor } from '../../functions/api/_botHelpers.js'
 import { finishHand } from '../../functions/api/_botHelpers.js'
 
 let DB
-let dispose
 
 beforeEach(async () => {
-  const db = await createTestDb()
-  DB = db.DB
-  dispose = db.dispose
-})
-
-afterEach(async () => {
-  await dispose()
+  DB = await createTestDb()
 })
 
 async function seatOf(gameId, userId) {

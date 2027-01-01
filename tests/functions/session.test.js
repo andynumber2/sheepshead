@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
 import { createTestDb, cookieFor, seedHumanGame } from './helpers.js'
 import { getSessionToken, getUser, sessionCookie } from '../../functions/api/_helpers.js'
 import { onRequestPost as logout } from '../../functions/api/auth/logout.js'
@@ -43,17 +43,15 @@ describe('sessionCookie', () => {
 })
 
 describe('session lookups with a lookalike cookie ahead of session', () => {
-  let DB, dispose, userId
+  let DB, userId
 
   beforeAll(async () => {
-    ({ DB, dispose } = await createTestDb())
+    DB = await createTestDb()
     const result = await DB.prepare(
       "INSERT INTO users (username, password_hash, salt) VALUES ('cookie-user', 'x', 'cookie-salt')"
     ).run()
     userId = result.meta.last_row_id
   })
-
-  afterAll(() => dispose())
 
   it('getUser finds the logged-in user', async () => {
     const cookie = await cookieFor(DB, userId)
@@ -72,17 +70,15 @@ describe('session lookups with a lookalike cookie ahead of session', () => {
 
 describe('login renewal', () => {
   const DAY = 24 * 60 * 60 * 1000
-  let DB, dispose, gameId, player, token
+  let DB, gameId, player, token
 
   beforeAll(async () => {
-    ({ DB, dispose } = await createTestDb())
+    DB = await createTestDb()
     const seeded = await seedHumanGame(DB, { humans: 2 })
     gameId = seeded.gameId
     player = seeded.humans[0]
     token = getSessionToken(requestWithCookie(player.cookie))
   })
-
-  afterAll(() => dispose())
 
   const setTimeLeft = ms => DB.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?').bind(new Date(Date.now() + ms).toISOString(), token).run()
   const expiresAt = async () => (await DB.prepare('SELECT expires_at FROM sessions WHERE id = ?').bind(token).first()).expires_at

@@ -1,6 +1,6 @@
 // Every open game page polls the game GET, so its cost must not grow with the
 // players' history (#273), and the scores it shows must stay the same.
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vitest'
 import { countRowsRead, createTestDb, getGame, seedHumanGame } from './helpers.js'
 import { getDayScoreRange } from '../../functions/api/_helpers.js'
 import { loadGameScores } from '../../functions/api/_scores.js'
@@ -10,15 +10,10 @@ const LONG_AGO = "datetime('now', '-10 days')"
 const TWO_DAYS_AGO = "datetime('now', '-2 days')"
 
 let DB
-let dispose
 
 beforeEach(async () => {
-  const created = await createTestDb()
-  DB = created.DB
-  dispose = created.dispose
+  DB = await createTestDb()
 })
-
-afterEach(() => dispose())
 
 async function seed(settings = {}) {
   const { gameId, humans } = await seedHumanGame(DB, { humans: 2, settings })
