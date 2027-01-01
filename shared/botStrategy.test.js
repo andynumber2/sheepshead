@@ -1765,6 +1765,51 @@ describe('decidePlay — schmear falls back to trump A/10/K when no high-point f
   })
 })
 
+describe('decidePlay — partner plays high when the picker leads a low trump (#255)', () => {
+  const card = id => c(id, id.slice(-1), id.slice(0, -1))
+  const trick = (...plays) => ({ plays: plays.map(([userId, id]) => ({ userId, card: card(id) })) })
+
+  // Picker u1 leads, partner u2 plays second, and three opponents are still to play.
+  function pickerLedView(led, hand, tricks = []) {
+    return {
+      phase: 'playing',
+      hands: { u1: [], u2: hand.map(card), u3: [], u4: [], u5: [] },
+      currentTrick: [{ userId: 'u1', card: card(led) }],
+      tricks,
+      picker: 'u1', partner: 'u2', partnerRevealed: true,
+      calledSuit: 'S', calledAce: { aceId: 'AS' }, calledTen: null, calledKing: null,
+      crackerId: null, recrackerId: null, isLeaster: false, lastTrick: [],
+    }
+  }
+
+  it('plays its highest trump when none is guaranteed (the hand in the issue)', () => {
+    const tricks = [
+      trick(['u5', '8S'], ['u1', '9S'], ['u2', 'AS'], ['u3', 'KS'], ['u4', 'AD']),
+      trick(['u4', '7C'], ['u5', '8C'], ['u1', 'JS'], ['u2', 'AC'], ['u3', '10C']),
+    ]
+    expect(decidePlay(pickerLedView('8D', ['10S', '10D', 'JD', 'JC'], tricks), 'u2')).toBe('JC')
+  })
+
+  it('plays the guaranteed winner with the fewest points', () => {
+    // The other three queens are gone, so QC and JC both win for sure. JC costs less.
+    const tricks = [trick(['u1', 'QS'], ['u2', '7D'], ['u3', 'QH'], ['u4', 'QD'], ['u5', '9D'])]
+    expect(decidePlay(pickerLedView('8D', ['QC', 'JC', 'JD'], tricks), 'u2')).toBe('JC')
+  })
+
+  it('keeps its high trump when the picker leads a queen or a jack', () => {
+    expect(decidePlay(pickerLedView('QH', ['7D', 'AD', 'QC']), 'u2')).toBe('7D')
+    expect(decidePlay(pickerLedView('JD', ['7D', 'AD', 'JC']), 'u2')).toBe('7D')
+  })
+
+  it('plays its lowest card when it cannot beat the lead', () => {
+    expect(decidePlay(pickerLedView('KD', ['9D', '7D']), 'u2')).toBe('7D')
+  })
+
+  it('never gives up a trump A, 10 or K while an opponent can still win', () => {
+    expect(decidePlay(pickerLedView('JH', ['AD', '7D']), 'u2')).toBe('7D')
+  })
+})
+
 describe('decidePlay — picker schmears trump when guaranteed to take fail-led trick', () => {
   // When the picker takes a fail-led trick with trump and the outcome is secured —
   // either by being last out OR by holding guaranteed-winning trump — they should

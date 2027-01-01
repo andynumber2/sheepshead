@@ -8,7 +8,7 @@ Each branch is written in conditions-first bullet format: trigger condition → 
 
 ## Overview
 
-Bots operate only on their own player view — they can see their own hand, all played cards, and known game state (picker, partner if revealed, called suit, etc.). They cannot see opponents' hands.
+Bots operate only on their own player view — they can see their own hand, all played cards, and known game state (picker, partner if revealed, called suit, etc.). They cannot see opponents' hands. A picker bot knows who the partner is from the start.
 
 ---
 
@@ -71,7 +71,8 @@ The threshold drops by 2 for each seat that has already passed:
 
 Priority order:
 
-1. Burying 2 non-trump cards would void a non-trump suit AND the pair is worth > 10 card points combined AND no card is must-hold → bury that pair to void the suit
+1. Burying 2 non-trump cards would use up every card the bot may bury in a non-trump suit AND the pair is worth > 10 card points combined AND no card is must-hold → bury that pair to void the suit
+   - A must-hold card in that suit is not counted, so the suit is not always void afterwards
 2. Otherwise → sort non-trump cards to front (by card points descending), bury the top 2 candidates
    - Trump is never buried if avoidable
 
@@ -107,13 +108,15 @@ Priority order:
 
 ## Play Decision (`decidePlay`)
 
+**"Lowest card" definition:** any non-trump before any trump; then fewest card points; then the weaker trump. A fail ace is "lower" than the 7 of diamonds.
+
 ### Under Card
 
 - Under card is the only legal card → play it
 
 ### Leaster
 
-- Always → play lowest-value card
+- Always → play lowest card
   - Goal is to avoid winning tricks
 
 ---
@@ -128,7 +131,6 @@ Priority order:
 - No trump, bot is not partner, safe fail suits available → lead highest-value card among safe suits
   - "Safe" = no opponent known void in that suit from completed trick history
 - No trump, not partner, all suits risky → lead highest-value fail card overall
-- No non-trump cards → lead lowest card overall
 
 #### Opponent Bot Leading
 
@@ -136,7 +138,7 @@ Priority order:
   - "Guaranteed" = every higher same-suit card is seen AND no opponent can trump it
 - Partner not yet deduced AND bot holds ≥ 1 called-suit fail card → lead lowest called-suit card
   - Forces partner to play called card, revealing identity
-- Picker-team member known void in a fail suit AND bot holds non-trump, non-called-card cards in that suit → lead lowest qualifying card
+- Partner known AND picker-team member known void in a fail suit AND bot holds non-trump, non-called-card cards in that suit → lead lowest qualifying card
   - Draws trump cheaply without gifting points to the picker team
 - Otherwise → lead lowest non-trump card
 - No non-trump cards → lead lowest card overall
@@ -157,11 +159,13 @@ Priority order:
   - Fail A/10/K available → dump highest-point fail A/10/K
   - No fail A/10/K → dump trump A/10/K (never J or Q)
   - Neither → play lowest card
-- Not safe AND bot is the partner → schmear anyway
-  - Partner trusts picker's implied trump strength to handle any overtake
+- Not safe AND bot is the partner AND picker led a diamond other than a queen or jack AND that card is winning AND bot can beat it → play lowest-point guaranteed winner; if none, play highest trump
+  - A low trump lead asks the partner to win the trick or force out a bigger trump
+- Not safe AND bot is the partner, all other cases → dump highest-point fail A/10/K; if none, play lowest card (never a trump A/10/K)
+  - Partner trusts picker's implied trump strength to handle any overtake, but does not risk the points of a trump A/10/K
 - Not safe AND bot is the picker AND guaranteed-winning card exists among trick-winning cards → play lowest-point such card
 - Not safe AND bot is the picker AND no guaranteed winner → play highest winning trump
-- Not safe AND bot is the picker AND no winning trump → fall back to schmear
+- Not safe AND bot is the picker AND no winning trump → dump highest-point fail A/10/K; if none, play lowest card (never a trump A/10/K)
 
 **Branch 2: Win efficiently (no teammate winning, bot can win)**
 
@@ -170,7 +174,7 @@ Non-trump winner available:
 - Otherwise → play lowest-point non-trump winner
 
 Only trump can win — trump-led trick:
-- No opponents remain to play → play cheapest winning trump
+- No opponents remain to play → win with the weakest of AD/10D/KD; if none, the weakest of 9D/8D/7D; if none, the weakest jack or queen
 - Guaranteed-winning trump exists → play lowest-point guaranteed-winning trump
 - No guaranteed winner → play highest trump
 
@@ -192,7 +196,7 @@ Only trump can win — fail-led trick, bot is partner (void in led suit), picker
 
 **Branch 3: Can't win**
 
-- Trump-led trick → shed weakest trump (highest rank index; points as tiebreak)
+- Trump-led trick → shed weakest trump
 - Fail-led trick → play lowest card
 
 ---
@@ -202,7 +206,7 @@ Only trump can win — fail-led trick, bot is partner (void in led suit), picker
 **Branch 1: Schmear (confirmed teammate winning)**
 
 *Teammate identity rules:*
-- Partner identity deduced (via `deducedPartner`) OR picker went alone → any non-picker winner is a teammate
+- Partner identity deduced (via `deducedPartner`) OR picker went alone → any winner who is neither the picker nor the partner is a teammate
 - Partner still unknown in normal call → cannot confirm teammate → skip schmear branch entirely
 
 *Once teammate is confirmed:*
@@ -215,8 +219,9 @@ Only trump can win — fail-led trick, bot is partner (void in led suit), picker
   - Branch 2 is also skipped (it requires the called suit was NOT led); Branch 3 is the landing point
   - Checked before guaranteed-takeover: Branch 3's schmear priority picks a better trump (e.g. 10D over QC) than cheapestGuaranteedWin would
 - Not safe AND bot can win with a guaranteed card → play lowest-point guaranteed winning card
-- Not safe AND bot void in led fail suit AND has trump that beats current winner → trump in with cheapest winning trump
-  - Forces picker to spend a higher trump to retake the trick, or steals the trick outright; preserves premium trump (J/Q) for later
+- Not safe AND bot void in led fail suit AND has trump that beats current winner → trump in with the winning trump worth the fewest card points
+  - Forces picker to spend a higher trump to retake the trick, or steals the trick outright
+  - A jack or queen is worth fewer points than AD/10D/KD, so it is spent before them
 - Not safe AND all other cases → play lowest non-trump (lowest card if only trump remain); do not schmear
   - Prevents donating A/10/K to a trick the picker team may still win
 
@@ -247,7 +252,7 @@ Bot must follow non-called fail (only fail winners available):
 Fires when the picker team is currently winning OR predicted to win the trick. Two entry paths:
 
 - **Direct**: a picker-team player holds the current trick
-- **Predicted** (via Branch 1 fallthrough): called suit led AND called card not yet played this trick AND no trump played in this trick
+- **Predicted** (from Branch 1, or directly when no teammate is confirmed): called suit led AND called card not yet played this trick AND no trump played in this trick
   - Partner is forced to play the called card later this trick, overtaking any fail winner
   - No-trump guard prevents firing when a fellow opponent has already trumped in (their trump beats the forced card, so the picker team will not actually win)
 
@@ -257,7 +262,7 @@ Fires when the picker team is currently winning OR predicted to win the trick. T
 
 **Branch 4: Default**
 
-- Trump-led trick → shed weakest trump (highest rank index; points as tiebreak)
+- Trump-led trick → shed weakest trump
 - Fail-led trick → play lowest card
 
 ---
@@ -292,7 +297,8 @@ allow the partner to be deduced earlier:
 - **Called-suit-led elimination** — the partner is forced to play the called
   card on the first called-suit-led trick. Any seat that plays a non-called
   card on such a trick is not the partner. Once 3 of the 4 non-picker seats
-  are ruled out, the remaining seat is the partner.
+  are ruled out, the remaining seat is the partner. A trick the picker led with
+  the face-down under card is skipped.
 
 `deducedPartner(view, userId)` returns the partner if knowable from any of
 these signals, else `null`. Opponent-bot identity checks consult it for "who
