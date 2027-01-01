@@ -21,7 +21,22 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  # Three checks side by side. Only the full game uses Wrangler, so a crash there cannot fail the others.
   browser:
+    name: browser (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: chromium
+            browsers: chromium
+            command: npm run test:e2e:screens -- --project=chromium
+          - name: webkit
+            browsers: webkit
+            command: npm run test:e2e:screens -- --project=webkit
+          - name: full-game
+            browsers: chromium webkit
+            command: npm run test:e2e:full-game
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -31,13 +46,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm run test:e2e
+      - run: npx playwright install --with-deps ${{ matrix.browsers }}
+      - run: ${{ matrix.command }}
       # Kept with the run on GitHub for a week. Never committed to the repo.
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.name }}
           path: |
             e2e/shots/
             e2e/results/

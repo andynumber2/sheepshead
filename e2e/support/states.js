@@ -1,6 +1,7 @@
 // Every table state in section 11 of the design, by name. Each returns the
 // options for openGame, plus what to do on the page to reach the state.
 import { FakeGame } from './fakeGame.js'
+import { run } from './mockApi.js'
 
 const PICK = { blind: 'QH 7C', hands: ['QC JD AD 10S KS 9H', 'QS JC 10D 9D KC 8H', 'QD 7D AC 9C KH 8S', 'JS 8D AH 10C 9S 7H', 'JH KD AS 10H 8C 7S'] }
 const UNDER = { blind: 'QH 10D', hands: ['QC JD AD 10S KS 9D', 'QS JC 9H 8H KC 7C', 'QD 7D AC 9C KH 8S', 'JS 8D AH 10C 9S 7H', 'JH KD AS 10H 8C 7S'] }
@@ -36,10 +37,10 @@ const ownLastCardPlayed = g => g.state.tricks.length === 5 && g.state.currentTri
 // Lets the hand end while the page watches: the final trick, then the result.
 const endHand = ({ seeResult }) => async (page, api) => {
   api.game.stepUntil(g => g.lastHand === 1)
-  await page.clock.runFor(2100)
+  await run(page, 2100)
   await page.getByRole('status').filter({ hasText: /takes? it with/ }).waitFor()
   if (!seeResult) return
-  await page.clock.runFor(1800)
+  await run(page, 1800)
   await page.locator('.table-cover').waitFor()
 }
 
@@ -85,7 +86,7 @@ export const STATES = {
   'under-card-played': () => ({ game: calling(UNDER, bury).act('call_ace_under', 1, { suit: 'C', underCardId: '9D' }).act('play_card', 1, { cardId: 'UNDER_CARD' }) }),
   'trick-held': () => ({
     game: playing().stepUntil(g => g.state.tricks.length === 1 && g.state.currentTrick.length === 4),
-    then: async (page, api) => { api.game.step(); await page.clock.runFor(2100) },
+    then: async (page, api) => { api.game.step(); await run(page, 2100) },
   }),
   'final-trick': () => ({ game: playing().stepUntil(g => g.state.tricks.length === 5), then: endHand({ seeResult: false }) }),
   'result': () => ({ game: playing({ multiplier: 2 }).act('crack', 2).stepUntil(g => g.state.tricks.length === 5), then: endHand({ seeResult: true }) }),
@@ -93,14 +94,14 @@ export const STATES = {
   'leaster': () => ({ game: passAll(game({ settings: { no_pick_variant: 'leasters' } })) }),
   'leaster-announced': () => ({
     game: game({ settings: { no_pick_variant: 'leasters' } }),
-    then: async (page, api) => { passAll(api.game); await page.clock.runFor(2100); await page.locator('.table-cover').waitFor() },
+    then: async (page, api) => { passAll(api.game); await run(page, 2100); await page.locator('.table-cover').waitFor() },
   }),
   'leaster-result': () => ({ game: passAll(game({ settings: { no_pick_variant: 'leasters' } })).stepUntil(ownLastCardPlayed), then: endHand({ seeResult: true }) }),
   'schwanzer-result': () => ({
     game: game({ settings: { no_pick_variant: 'schwanzers' } }),
-    then: async (page, api) => { passAll(api.game); await page.clock.runFor(2100); await page.locator('.table-cover').waitFor() },
+    then: async (page, api) => { passAll(api.game); await run(page, 2100); await page.locator('.table-cover').waitFor() },
   }),
-  'doubler': () => ({ game: game(), then: async (page, api) => { passAll(api.game); await page.clock.runFor(2100); await page.locator('.table-cover').waitFor() } }),
+  'doubler': () => ({ game: game(), then: async (page, api) => { passAll(api.game); await run(page, 2100); await page.locator('.table-cover').waitFor() } }),
   'pick-suggested': () => ({
     game: game(),
     then: async page => {
@@ -128,6 +129,6 @@ export const STATES = {
   'test-mode': () => ({ user: admin, game: playing({ settings: { is_test_mode: true } }).act('play_card', 1, { cardId: 'AD' }) }),
   'test-mode-crack': () => ({ user: admin, game: playing({ settings: { is_test_mode: true } }) }),
   'test-mode-bury': () => ({ user: admin, game: game({ settings: { is_test_mode: true } }).act('pass', 1).act('pick', 2) }),
-  'connection-lost': () => ({ game: playing(), then: async (page, api) => { api.offline = true; await page.clock.runFor(2100) } }),
+  'connection-lost': () => ({ game: playing(), then: async (page, api) => { api.offline = true; await run(page, 2100) } }),
   'stakes-explained': () => ({ game: playing({ multiplier: 2 }).act('crack', 2), then: async page => { await page.locator('.top-stakes button').click() } }),
 }

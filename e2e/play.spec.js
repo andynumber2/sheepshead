@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { openGame, settle } from './support/mockApi.js'
+import { openGame, run, settle } from './support/mockApi.js'
 import { SIZES, sizeName, rects } from './support/checks.js'
 import { FakeGame } from './support/fakeGame.js'
 import { STATES } from './support/states.js'
@@ -12,11 +12,6 @@ async function freshGame(page) {
   const game = new FakeGame({ deal: DEAL, settings: { reveal_partner: true }, players: { 1: { is_bot: 1 } } })   // shown as a bot, but moved by the test
   game.alwaysPicks = 1
   return openGame(page, { game })
-}
-const run = async (page, ms) => {
-  await settle(page)
-  await page.clock.runFor(ms)
-  await settle(page)
 }
 const poll = page => run(page, 2100)
 

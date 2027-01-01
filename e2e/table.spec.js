@@ -44,3 +44,16 @@ test('your score is under your name unless the table is too short', async ({ pag
     expect.soft(isUnder, sizeName(size)).toBe(size.height > 600)
   }
 })
+
+// Without this, a slow reply leaves the tests above checking the moment before the one they are named for.
+const REACHED = { 'trick-held': /takes? it with/, 'connection-lost': /^Connection lost/ }
+for (const [name, text] of Object.entries(REACHED)) {
+  test(`${name} is reached even when replies are slow @table`, async ({ page }) => {
+    const { game, then } = STATES[name]()
+    const api = await openGame(page, { game, delay: 300 })
+    await page.locator('.game').waitFor()
+    await then(page, api)
+    // Looks once, without waiting for the text to appear.
+    expect(await page.getByRole('status').filter({ hasText: text }).isVisible()).toBe(true)
+  })
+}
