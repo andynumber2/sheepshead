@@ -19,6 +19,12 @@ export function currentTurnPlayer(state) {
   return null
 }
 
+// Which card of the game is played next. Sent with a card, so that the server can
+// ignore it when another screen has already played that card.
+export function cardPosition(state) {
+  return { hand_number: state.handNumber, tricks: state.tricks?.length ?? 0, cards: state.currentTrick?.length ?? 0 }
+}
+
 // Legal plays (the engine owns the rules).
 export function legalCardIds(state, userId) {
   return getLegalCards(state, userId).map(c => c.id)

@@ -52,10 +52,12 @@ function isRedealPending(game, loaded, handNumber) {
   return loaded.state.phase === 'misdeal' && loaded.state.handNumber === handNumber
 }
 
-// A bot's card is asked for by every screen that has the game open. Each says
-// which card it means, so only the first request plays it. A request that does
-// not say (an older page) is never late.
-function isLateBotPlay(state, at) {
+// Several screens can send the same card: each asks for a bot's card, and a
+// player can have the game open twice, where each screen plays the last card by
+// itself. A request says which card it means, so only the first one plays it. A
+// request that does not say (an older page) is never late.
+function isLateCard(type, state, at) {
+  if (type !== 'bot_play' && type !== 'play_card') return false
   if (!Number.isInteger(at?.hand_number)) return false
   return at.hand_number !== state.handNumber || at.tricks !== (state.tricks?.length ?? 0) || at.cards !== (state.currentTrick?.length ?? 0)
 }
@@ -119,6 +121,9 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
     // after the first lands here, including one from a player the first removed.
     return json({ ok: true })
   }
+  // Before the checks below: the card that made this one late may have paused or
+  // ended the game, or taken the player's seat away.
+  if (loaded && isLateCard(type, loaded.state, payload)) return json({ ok: true })
   if (game.status !== 'active') return err('Game is not active.')
 
   const settings = JSON.parse(game.settings_json)
@@ -263,7 +268,6 @@ async function attemptAction({ DB, user, gameId, type, payload, actAsRaw, firstR
     }
 
     case 'bot_play': {
-      if (isLateBotPlay(state, payload)) return json({ ok: true })
       if (state.phase !== 'playing') return err('Game is not in playing phase.')
       const botId = currentPlayer(state)
       if (!botId) return err('No current player.')

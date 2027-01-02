@@ -67,7 +67,7 @@ describe('playing a card', () => {
     await press('Jack of diamonds')
     expect(button('Ace of diamonds')).toHaveAttribute('aria-pressed', 'false')
     await press('Jack of diamonds')
-    expect(sent('play_card')).toEqual([['7', 'play_card', { cardId: 'JD' }, null]])
+    expect(sent('play_card')).toEqual([['7', 'play_card', { cardId: 'JD', hand_number: 1, tricks: 0, cards: 0 }, null]])
     expect(within(seat('Andy')).getByRole('img', { name: /Jack of diamonds/ })).toBeInTheDocument()
   })
 
@@ -132,8 +132,11 @@ describe('playing a card', () => {
     await poll()
     await wait(1700)
     expect(sent('play_card')).toHaveLength(0)
+    const cards = game.state.currentTrick.length
     await wait(500)
     expect(sent('play_card')).toHaveLength(1)
+    // Says which card it is, so the server can ignore it if another screen was first.
+    expect(sent('play_card')[0][2]).toMatchObject({ hand_number: 1, tricks: 5, cards })
   })
 })
 
@@ -192,7 +195,7 @@ describe('decisions', () => {
     expect([...container.querySelectorAll('.hand > *')].map(el => el.dataset.card).at(-1)).toBe('UNDER_CARD')
     await press('Under card')
     await press('Under card')
-    expect(sent('play_card')[0][2]).toEqual({ cardId: 'UNDER_CARD' })
+    expect(sent('play_card')[0][2]).toMatchObject({ cardId: 'UNDER_CARD' })
   })
 
   test('a picker who leads the first trick can recrack, or simply play', async () => {
@@ -760,7 +763,7 @@ describe('test mode', () => {
     expect(status()).toBe('Acting for Emma')
     await press('Queen of spades')
     await press('Queen of spades')
-    expect(sent('play_card')).toEqual([['7', 'play_card', { cardId: 'QS' }, '2']])
+    expect(sent('play_card')).toEqual([['7', 'play_card', { cardId: 'QS', hand_number: 1, tricks: 0, cards: 1 }, '2']])
   })
 
   test('a card or a whole trick can be undone, and every hand is listed', async () => {

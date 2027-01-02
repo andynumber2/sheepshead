@@ -16,7 +16,7 @@ import { useOverlays } from './Overlays.jsx'
 import { words } from '../../lib/wording.js'
 import { sortCards } from '../../lib/cards.js'
 import { arrangeSeats, buildSeats, calledText, lastTrickOf, phaseText, stakesOf, viewerOf } from '../../game/tableModel.js'
-import { legalCardIds, withUnderCard } from '../../game/turns.js'
+import { cardPosition, legalCardIds, withUnderCard } from '../../game/turns.js'
 import { nextSlots } from '../../game/handSlots.js'
 import { statusFor } from '../../game/statusLine.js'
 import { crackChoice } from '../../game/decisions.js'
@@ -60,7 +60,7 @@ export default function ActiveGame({ control, user, onNavigate }) {
   function tap(id) {
     if (control.busy) return
     control.clearFailure()
-    if (state.phase === 'playing' && selection.lifted.includes(id)) return act('play_card', { cardId: id })
+    if (state.phase === 'playing' && selection.lifted.includes(id)) return act('play_card', { cardId: id, ...cardPosition(state) })
     selection.toggle(id)
   }
 

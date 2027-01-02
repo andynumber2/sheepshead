@@ -74,6 +74,8 @@ The server moves on at once: when the last card of a hand falls, the next hand i
 - While any of these shows, that page asks for no bot card, and its player cannot act. Other pages are not held up.
 - **The last card of a hand plays itself** after 0.5 seconds, since there is nothing left to choose.
 
+**One player, two screens:** a player can have the game open twice, for example on a phone and a computer. Each screen then plays that last card. So every card a page sends says which card it is: the hand, how many tricks are finished, and how many cards are in the current trick. The server plays the first one and ignores a late one without an error, even if the game has paused or ended since. This also holds for a card the player taps. Every app that connects to the server should send these three numbers. Without them, a late card gets an error.
+
 ## After a misdeal
 
 Files: `functions/api/_deal.js`, `functions/api/games/[id]/action.js` (`redeal`)

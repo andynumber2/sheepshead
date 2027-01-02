@@ -3,7 +3,7 @@ import { computeBotSuggestion } from '@shared/botSuggestion.js'
 import { readSettings } from '@shared/gameSettings.js'
 import { api } from '../lib/api.js'
 import { useGameState } from '../hooks/useGameState.js'
-import { currentTurnPlayer, legalCardIds } from './turns.js'
+import { cardPosition, currentTurnPlayer, legalCardIds } from './turns.js'
 import { useFirstLead } from './useFirstLead.js'
 import { useTableFlow } from './useTableFlow.js'
 
@@ -114,9 +114,10 @@ export function useGameControl({ gameId, user, onNavigate }) {
     if (autoPlayRef.current.key === key) return
     if (autoPlayRef.current.timer) clearTimeout(autoPlayRef.current.timer)
     autoPlayRef.current.key = key
+    const at = cardPosition(state)
     autoPlayRef.current.timer = setTimeout(() => {
       autoPlayRef.current.timer = null
-      act('play_card', { cardId }, isActingForBot ? turnUserId : null)
+      act('play_card', { cardId, ...at }, isActingForBot ? turnUserId : null)
         .then(worked => { if (!worked) stopTimer(autoPlayRef) })   // try again on the next poll
     }, LAST_CARD_MS)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -167,7 +168,7 @@ export function useGameControl({ gameId, user, onNavigate }) {
     if (botPlayRef.current.timer) clearTimeout(botPlayRef.current.timer)
     botPlayRef.current.key = key
     // Says which card this asks for, so a second open screen cannot play an extra one.
-    const at = { hand_number: state.handNumber, tricks: state.tricks?.length ?? 0, cards: state.currentTrick?.length ?? 0 }
+    const at = cardPosition(state)
     botPlayRef.current.timer = setTimeout(async () => {
       botPlayRef.current.timer = null
       try {

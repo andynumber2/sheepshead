@@ -37,7 +37,8 @@ const watcher = { id: 99, username: 'Pat', is_admin: 0 }
 const admin = { id: 1, username: 'Andy', is_admin: 1 }
 
 // The page plays its player's last card by itself. If the test plays that card
-// too, the page is late and shows an error (#259), so these start after it.
+// too, the page is late, and the made-up server, unlike the real one, answers
+// with an error. So these start after it.
 const ownLastCardPlayed = g => g.state.tricks.length === 5 && g.state.currentTrick.some(p => p.userId === '1')
 
 // Lets the hand end while the page watches: the final trick, then the result.

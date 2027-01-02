@@ -72,19 +72,21 @@ describe('GamePage: the under card is the picker\'s only card left', () => {
   })
   afterEach(() => { vi.useRealTimers() })
 
+  const { state } = stuckGame()
+  const underCard = { cardId: 'UNDER_CARD', hand_number: state.handNumber, tricks: state.tricks.length, cards: state.currentTrick.length }
   const renderPage = () => render(<GamePage gameId={7} user={{ id: 5, username: 'Player 5' }} onNavigate={() => {}} />)
 
   test('auto-plays it for a human picker', async () => {
     renderPage()
     expect(api.games.action).not.toHaveBeenCalled()
     await act(() => vi.advanceTimersByTimeAsync(500))
-    expect(api.games.action).toHaveBeenCalledWith(7, 'play_card', { cardId: 'UNDER_CARD' }, null)
+    expect(api.games.action).toHaveBeenCalledWith(7, 'play_card', underCard, null)
   })
 
   test('tapping it twice plays it', async () => {
     renderPage()
     await playUnderCard()
-    expect(api.games.action).toHaveBeenCalledWith(7, 'play_card', { cardId: 'UNDER_CARD' }, null)
+    expect(api.games.action).toHaveBeenCalledWith(7, 'play_card', underCard, null)
   })
 
   test('a second click while the first play is being sent is ignored', async () => {
