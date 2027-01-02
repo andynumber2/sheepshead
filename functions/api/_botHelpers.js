@@ -155,38 +155,37 @@ export async function getAvailablePlayBots(DB, count) {
   return [...available, ...newBots]
 }
 
+const EXTRA_NAMES = [
+  'Lucas', 'Mia', 'Liam', 'Harper', 'Ethan', 'Lily', 'Noah', 'Grace',
+  'Mason', 'Chloe', 'Logan', 'Zoey', 'Elijah', 'Nora', 'Aiden', 'Riley',
+]
+
+// Names for new bots, without end: Lucas to Riley, then Lucas2 to Riley2, and so on.
+function* extraBotNames() {
+  yield* EXTRA_NAMES
+  for (let round = 2; ; round++) {
+    for (const name of EXTRA_NAMES) yield `${name}${round}`
+  }
+}
+
 async function createPlayBots(DB, count) {
-  // Find the highest existing play-salt index to generate new unique salts
-  const { results: existing } = await DB.prepare(
-    "SELECT salt FROM users WHERE bot_type = 'play'"
-  ).all()
-
-  const maxIdx = existing.reduce((max, r) => {
-    const m = r.salt?.match(/^play-salt-(\d+)$/)
-    return m ? Math.max(max, parseInt(m[1], 10)) : max
-  }, 0)
-
-  const EXTRA_NAMES = [
-    'Lucas', 'Mia', 'Liam', 'Harper', 'Ethan', 'Lily', 'Noah', 'Grace',
-    'Mason', 'Chloe', 'Logan', 'Zoey', 'Elijah', 'Nora', 'Aiden', 'Riley',
-  ]
+  const { results } = await DB.prepare('SELECT username FROM users').all()
+  const taken = new Set(results.map(row => row.username))
 
   const newBots = []
-  for (let i = 0; i < count; i++) {
-    const idx = maxIdx + i + 1
-    const saltPadded = String(idx).padStart(2, '0')
-    // Cycle through extra names; append index suffix if needed
-    const baseName = EXTRA_NAMES[i % EXTRA_NAMES.length]
-    const suffix = Math.floor(i / EXTRA_NAMES.length) > 0 ? String(Math.floor(i / EXTRA_NAMES.length) + 1) : ''
-    const username = `${baseName}${suffix}`
-
-    const result = await DB.prepare(
-      'INSERT INTO users (username, password_hash, salt, is_bot, bot_type) VALUES (?, ?, ?, 1, ?)'
-    ).bind(username, 'bot-no-login', `play-salt-${saltPadded}`, 'play').run()
-
-    newBots.push({ id: result.meta.last_row_id, username })
+  for (const username of extraBotNames()) {
+    if (newBots.length === count) break
+    if (taken.has(username)) continue
+    // Someone may have taken the name since it was read: another game that adds
+    // bots, or a new person. Then this adds nothing, and the next name is tried.
+    const added = await DB.prepare(
+      `INSERT INTO users (username, password_hash, salt, is_bot, bot_type)
+       VALUES (?, 'bot-no-login', ?, 1, 'play')
+       ON CONFLICT (username) DO NOTHING
+       RETURNING id`
+    ).bind(username, `play-salt-${username}`).first()
+    if (added) newBots.push({ id: added.id, username })
   }
-
   return newBots
 }
 
