@@ -63,6 +63,75 @@ describe('two screens open on one game', () => {
     expect(next.status).toBe(200)
     expect(await playCount(gameId)).toBe(plays + 2)
   })
+
+  // The request a screen sends for the player who has the turn, and that player's login.
+  async function ownCard(gameId) {
+    const saved = await readState(DB, gameId)
+    const mover = currentPlayer(saved.state)
+    const cardId = getLegalCards(saved.state, mover)[0].id
+    return {
+      mover,
+      cookie: await cookieFor(DB, Number(mover)),
+      body: { type: 'play_card', payload: { cardId, ...positionOf(saved) } },
+    }
+  }
+
+  test('both playing the same card plays it once', async () => {
+    const { gameId } = await seedDrivenGame(DB, 26)
+    const { body, cookie } = await ownCard(gameId)
+    for (let i = 0; i < 2; i++) {
+      const res = await post(DB, gameId, body, cookie)
+      expect(res.status).toBe(200)
+      expect(await playCount(gameId)).toBe(27)
+    }
+  })
+
+  test('both playing the same card at the same moment plays it once', async () => {
+    const { gameId } = await seedDrivenGame(DB, 26)
+    const { body, cookie } = await ownCard(gameId)
+    const paused = pauseAfterStateRead(DB)
+    const slower = post(paused.DB, gameId, body, cookie)
+    await paused.reached
+    const faster = await post(DB, gameId, body, cookie)
+    paused.release()
+    expect(faster.status).toBe(200)
+    expect((await slower).status).toBe(200)
+    expect(await playCount(gameId)).toBe(27)
+  })
+
+  test('the second is ignored when the first ended the hand', async () => {
+    const { gameId } = await seedDrivenGame(DB, 29)
+    const { body, cookie } = await ownCard(gameId)
+    expect((await post(DB, gameId, body, cookie)).status).toBe(200)
+    const after = await readState(DB, gameId)
+    expect(after.state.handNumber).toBe(2)
+    expect((await post(DB, gameId, body, cookie)).status).toBe(200)
+    expect((await readState(DB, gameId)).version).toBe(after.version)
+  })
+
+  test('the second is ignored when the first paused the game and its player left', async () => {
+    const { gameId } = await seedDrivenGame(DB, 29)
+    const { mover, body, cookie } = await ownCard(gameId)
+    const other = (await seatedPlayerIds(gameId)).find(id => id !== mover)
+    await DB.prepare('UPDATE users SET is_bot = 0, bot_type = NULL WHERE id = ?').bind(Number(other)).run()
+    await DB.prepare('UPDATE game_players SET leave_after_hand = 1 WHERE game_id = ? AND user_id = ?')
+      .bind(gameId, Number(mover)).run()
+    expect((await post(DB, gameId, body, cookie)).status).toBe(200)
+    const game = await DB.prepare('SELECT status FROM games WHERE id = ?').bind(gameId).first()
+    expect(game.status).toBe('waiting')
+    expect(await seatedPlayerIds(gameId)).not.toContain(mover)
+    expect((await post(DB, gameId, body, cookie)).status).toBe(200)
+  })
+
+  test('a card that is not late is still checked', async () => {
+    const { gameId } = await seedDrivenGame(DB, 26)
+    const { mover, body } = await ownCard(gameId)
+    const other = (await seatedPlayerIds(gameId)).find(id => id !== mover)
+    const res = await post(DB, gameId, body, await cookieFor(DB, Number(other)))
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toMatch(/Not your turn/)
+    expect(await playCount(gameId)).toBe(26)
+  })
 })
 
 describe('concurrent requests', () => {
