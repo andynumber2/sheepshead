@@ -107,6 +107,57 @@ function join(db, gameId, cookie) {
   return callHandler(joinPost, db, gameId, { cookie })
 }
 
+describe('more bots than the database starts with', () => {
+  // A new game with one person and four bots.
+  async function startWithBots() {
+    const { gameId, humans } = await waitingGame(1)
+    const res = await fill(DB, gameId, humans[0].cookie)
+    expect(await res.json()).toEqual({ ok: true, started: true })
+    return gameId
+  }
+
+  // Five games with four bots each use all 20.
+  async function useEveryBot() {
+    for (let i = 0; i < 5; i++) await startWithBots()
+  }
+
+  // The names of the bots that were added, oldest first. Seated ones only, so an unused bot fails a test.
+  async function addedBots() {
+    const { results } = await DB.prepare(
+      `SELECT u.username FROM users u JOIN game_players gp ON gp.user_id = u.id
+       WHERE u.bot_type = 'play' ORDER BY u.id LIMIT -1 OFFSET 20`
+    ).all()
+    return results.map(row => row.username)
+  }
+
+  test('bots can be added again and again, past the end of the name list', async () => {
+    await useEveryBot()
+    for (let i = 0; i < 5; i++) await startWithBots()
+    const names = await addedBots()
+    expect(names).toHaveLength(20)
+    expect(names.slice(0, 2)).toEqual(['Lucas', 'Mia'])
+    expect(names.slice(15, 18)).toEqual(['Riley', 'Lucas2', 'Mia2'])
+  })
+
+  test('a name that a person has is skipped', async () => {
+    const { userId } = await createHuman(DB)
+    await DB.prepare("UPDATE users SET username = 'Lucas' WHERE id = ?").bind(userId).run()
+    await useEveryBot()
+    await startWithBots()
+    expect(await addedBots()).toEqual(['Mia', 'Liam', 'Harper', 'Ethan'])
+  })
+
+  test('two games that add bots at the same moment both start, with different bots', async () => {
+    await useEveryBot()
+    const games = [await waitingGame(1), await waitingGame(1)]
+    const answers = await Promise.all(games.map(({ gameId, humans }) => fill(DB, gameId, humans[0].cookie)))
+    expect(answers.map(res => res.status)).toEqual([200, 200])
+    const names = await addedBots()
+    expect(names).toHaveLength(8)
+    expect(new Set(names).size).toBe(8)
+  })
+})
+
 describe('a failed start changes nothing', () => {
   test('fill: the game keeps its seats and stays waiting, and a retry deals', async () => {
     const { gameId, humans } = await waitingGame(2)
